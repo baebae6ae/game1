@@ -1,24 +1,85 @@
 import './style.css';
-import { buildRoster, buildSheets, markRoster } from './ui/sheets';
-import { setMuted, muted } from './core/audio';
+import { setMuted, muted, initAudio, sfx } from './core/audio';
+import { PROLOGUE, Screen, buildCards, markCards, showResult, bestLine } from './ui/screens';
+import { ORDER } from './game/data';
 
+const app = document.getElementById('app')!;
 const stage = document.getElementById('stage')!;
-const roster = document.getElementById('roster')!;
-buildSheets(document.getElementById('chars')!, document.getElementById('foes')!);
+const cards = document.getElementById('cards')!;
+let screen: Screen = 'title', back: Screen = 'title', pick = 'gangrim', storyI = 0, chapterTO = 0;
+let game: { newRun(id: string): void; toTitle(): void; setPaused(p: boolean): void } | null = null;
 
-let game: { setChar(id: string): void; start(): void } | null = null;
-buildRoster(roster, id => { if (game) { game.setChar(id); game.start(); } });
+function go(s: Screen) {
+  screen = s; app.dataset.screen = s;
+  if (s === 'title') document.getElementById('best')!.textContent = bestLine();
+  const first = app.querySelector<HTMLElement>(`.s-${s} .menu button, .s-${s} .go`);
+  if (first && s !== 'select') first.focus({ preventScroll: true });
+}
+function story(i: number) {
+  storyI = i; if (i >= PROLOGUE.length) { toSelect(); return; }
+  const el = document.getElementById('storyLine')!; el.textContent = PROLOGUE[i]; el.style.whiteSpace = 'pre-line';
+  el.classList.remove('in'); void el.offsetWidth; el.classList.add('in');
+}
+function toSelect() { go('select'); markCards(cards, pick); (cards.querySelector(`[data-id="${pick}"]`) as HTMLElement)?.focus({ preventScroll: true }); }
+function launch() {
+  if (!game) return; clearTimeout(chapterTO);
+  game.newRun(pick); go('chapter'); sfx.charge();
+  chapterTO = window.setTimeout(() => { if (screen === 'chapter') go('play'); }, 2300);
+}
+function pause() { if (screen !== 'play' && screen !== 'chapter') return; game?.setPaused(true); go('pause'); }
+function resume() { game?.setPaused(false); go('play'); }
+function toTitle() { game?.setPaused(false); game?.toTitle(); go('title'); }
 
-const muteBtn = document.getElementById('mute')!;
-muteBtn.addEventListener('click', e => { e.stopPropagation(); setMuted(!muted); muteBtn.textContent = muted ? 'SOUND OFF' : 'SOUND ON'; });
+buildCards(cards, id => { pick = id; markCards(cards, id); sfx.blink(); }, id => { pick = id; launch(); });
 
-// Load the 3D game lazily so the page (and the character sheets) appear immediately.
+app.addEventListener('click', e => {
+  const b = (e.target as HTMLElement).closest<HTMLElement>('[data-act]'); if (!b) return;
+  initAudio(); const a = b.dataset.act;
+  if (a === 'story') { go('story'); story(0); }
+  else if (a === 'help') { back = screen; go('help'); }
+  else if (a === 'close') go(back);
+  else if (a === 'sound') { setMuted(!muted); b.textContent = muted ? '소리 꺼짐' : '소리 켜짐'; }
+  else if (a === 'skip') toSelect();
+  else if (a === 'back') go('title');
+  else if (a === 'go') launch();
+  else if (a === 'resume') resume();
+  else if (a === 'restart' || a === 'retry') { game?.setPaused(false); launch(); }
+  else if (a === 'select') { game?.setPaused(false); game?.toTitle(); toSelect(); }
+  else if (a === 'title') toTitle();
+});
+document.getElementById('sStory')!.addEventListener('click', e => { if (!(e.target as HTMLElement).closest('[data-act]')) story(storyI + 1); });
+
+window.addEventListener('keydown', e => {
+  if (screen === 'story') { if (e.code === 'Escape') toSelect(); else if (['Enter', 'Space', 'KeyJ'].includes(e.code)) { e.preventDefault(); story(storyI + 1); } return; }
+  if (screen === 'select') {
+    const i = ORDER.indexOf(pick);
+    if (['ArrowLeft', 'KeyA'].includes(e.code)) { pick = ORDER[(i + 2) % 3]; markCards(cards, pick); }
+    else if (['ArrowRight', 'KeyD'].includes(e.code)) { pick = ORDER[(i + 1) % 3]; markCards(cards, pick); }
+    else if (['Digit1', 'Digit2', 'Digit3'].includes(e.code)) { pick = ORDER[+e.code.slice(5) - 1]; markCards(cards, pick); }
+    else if (['Enter', 'KeyJ', 'Space'].includes(e.code)) { e.preventDefault(); launch(); return; }
+    else if (e.code === 'Escape') go('title');
+    else return;
+    (cards.querySelector(`[data-id="${pick}"]`) as HTMLElement)?.focus({ preventScroll: true }); return;
+  }
+  if (screen === 'pause' && (e.code === 'Escape' || e.code === 'KeyP')) { e.preventDefault(); resume(); return; }
+  if (screen === 'help' && e.code === 'Escape') { go(back); return; }
+  if (['title', 'pause', 'help', 'result'].includes(screen) && ['ArrowUp', 'ArrowDown', 'KeyW', 'KeyS'].includes(e.code)) {
+    const btns = [...app.querySelectorAll<HTMLElement>(`.s-${screen} .menu button`)]; if (!btns.length) return;
+    const i = btns.indexOf(document.activeElement as HTMLElement), d = ['ArrowUp', 'KeyW'].includes(e.code) ? -1 : 1;
+    btns[(i + d + btns.length) % btns.length].focus(); e.preventDefault();
+  }
+});
+
+go('title');
 import('./game/game').then(({ startGame }) => {
   try {
-    game = startGame(stage, id => markRoster(roster, id));
+    game = startGame(stage, {
+      onCharChange: id => { pick = id; },
+      onEnd: r => { showResult(r); go('result'); },
+      onPauseRequest: pause,
+    });
   } catch (err) {
     console.error(err);
-    document.getElementById('startMsg')!.textContent = '이 기기에서 WebGL을 사용할 수 없어 게임을 실행할 수 없습니다.';
-    (document.getElementById('startBtn') as HTMLElement).hidden = true;
+    document.querySelector('.s-title .menu')!.innerHTML = '<p>이 기기에서 WebGL을 사용할 수 없어 게임을 실행할 수 없습니다.</p>';
   }
 });
