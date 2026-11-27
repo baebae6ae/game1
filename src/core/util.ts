@@ -1,0 +1,10 @@
+export const clamp = (v: number, a: number, b: number) => (v < a ? a : v > b ? b : v);
+export const lerp = (a: number, b: number, k: number) => a + (b - a) * k;
+export const rnd = (a: number, b: number) => a + Math.random() * (b - a);
+export const eOut = (k: number) => 1 - Math.pow(1 - k, 3);
+export const eIn = (k: number) => k * k;
+export const TAU = Math.PI * 2;
+export const reduceMotion = typeof matchMedia !== 'undefined' && matchMedia('(prefers-reduced-motion: reduce)').matches;
+export type RGB = [number, number, number];
+export const WHITE: RGB = [1, 1, 1], EMBER: RGB = [1, .62, .25], RED: RGB = [1, .3, .38], INK: RGB = [.08, .1, .18];
+export const JADE: RGB = [.3, 1, .88], GOLD: RGB = [1, .78, .35], FOX: RGB = [.72, .55, 1], SOUL: RGB = [.75, .4, 1];

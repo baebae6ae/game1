@@ -2,20 +2,28 @@
 
 저승문이 열린 밤의 한양. 픽셀 캐릭터가 3D 공간을 가르는 2.5D 횡스크롤 액션 게임 시안입니다.
 
-- **플레이**: GitHub Pages에서 `index.html`이 바로 열립니다. 로컬에서는 `index.html`을 브라우저로 열면 됩니다.
-- **캐릭터**: 태호(힘) · 강림(속도) · 설화(밸런스)
-- **기획**: [`docs/PLAN.md`](docs/PLAN.md)
-- **원본 코드**: [`prototype/janyeong.html`](prototype/janyeong.html) → `./tools/build.sh`로 `index.html` 생성
+## 실행
+```bash
+npm install
+npm run dev      # http://localhost:5173
+npm run build    # dist/ 에 배포용 파일 생성
+```
+
+## 구조
+| 폴더 | 내용 |
+|---|---|
+| `src/art/` | 캐릭터 렌더러(부위 실루엣 → 3단 음영 → 픽셀 변환), 스켈레톤, 캐릭터 디자인 |
+| `src/world/` | 3D 무대(한옥 거리, 저승문), 이펙트, 후처리(블룸·틸트시프트) |
+| `src/game/` | 전투·스킬·적 AI·카메라, 기술 데이터, HUD |
+| `src/ui/` | 캐릭터 선택, 캐릭터 시트 |
+| `docs/` | 기획(`PLAN.md`), 스토리·보스(`STORY.md`) |
+| `prototype/archive/` | 이전 단일 HTML 시안 |
+
+`preview.html`은 개발용 스프라이트 미리보기입니다(`npm run dev` 후 `/preview.html`).
+
+## 배포 (GitHub Pages)
+main 브랜치에 푸시하면 `.github/workflows/pages.yml`이 빌드해서 Pages에 배포합니다.
+처음 한 번 저장소 **Settings → Pages → Source**를 **GitHub Actions**로 바꿔야 합니다.
 
 ## 조작
-| 키 | 동작 |
-|---|---|
-| ← → / A D | 이동 |
-| K / Space | 점프 |
-| J | 공격 (↑+J 띄우기, 공중 ↓+J 내려찍기) |
-| L / Shift | 순간이동 |
-| U | 특수기 |
-| I | 필살기 (게이지 100%) |
-| 1 / 2 / 3 | 캐릭터 교체 |
-
-모바일에서는 화면 터치 버튼이 나타납니다.
+←→ 이동 · K/Space 점프 · J 공격 · ↑+J 띄우기 · 공중 ↓+J 내려찍기 · L/Shift 순간이동 · U 특수 · I 필살기 · 1/2/3 캐릭터 교체
