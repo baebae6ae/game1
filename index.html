@@ -13,7 +13,7 @@
 <body>
 <div class="wrap">
   <header class="mast">
-    <h1><small>JANYEONG · PROTOTYPE 0.3</small>잔영</h1>
+    <h1><small>JANYEONG · PROTOTYPE 0.4</small>잔영</h1>
     <p>저승문이 열린 밤의 한양. 세 무인이 픽셀로 3D 공간을 가르는 2.5D 횡스크롤 액션 시안입니다.</p>
   </header>
 
@@ -80,7 +80,7 @@
           <li><b>1장 · 한양 거리</b><span>세 사람의 만남. 문 주변에 남은 <em>푸른 여우불 그을음</em>을 아무도 신경 쓰지 않는다.</span></li>
           <li><b>2장 · 대숲</b><span>장산범이 잃은 사람들의 목소리를 흉내 낸다. 연화의 목소리만 "설화야, 이제 그만해"라고 말한다. 설화는 요괴의 속임수라며 웃어넘긴다.</span></li>
           <li><b>3장 · 떠 있는 섬</b><span>이무기가 "아홉 꼬리를 바친 아이가 문을 열었다"고 말한다. 설화의 여우불이 저승문의 봉인과 같은 색으로 공명하고, 강림이 그것을 본다.</span></li>
-          <li><b>4장 · 저승문 앞</b><span>수문장이 꺼낸 명부에 연화의 이름이 있다. 날짜는 <em>3년 전</em>. 기억이 돌아온 설화가 문 안으로 사라진다. 이 장부터 설화는 플레이할 수 없다.</span></li>
+          <li><b>4장 · 저승문 앞</b><span>수문장이 꺼낸 명부에 연화의 이름이 있다. 날짜는 <em>3년 전</em>. 기억이 돌아온 설화가 문 안으로 사라진다. 이 장부터 설화는 플레이할 수 없고, 태호와 강림 두 사람으로 끝까지 간다.</span></li>
           <li><b>5장 · 저승</b><span>최종 보스 설화. 마지막 순간, 연화의 넋이 나타나 동생의 손을 잡고 함께 문을 닫는다.</span></li>
         </ol>
       </details>
@@ -99,7 +99,7 @@
 
     <h2><small>03 · CAST</small>플레이 캐릭터</h2>
     <div class="body">
-      <p>세 사람은 같은 조작을 쓰지만 손맛이 전혀 다릅니다. 게임 중 <kbd>1</kbd><kbd>2</kbd><kbd>3</kbd>으로 바로 바꿔 볼 수 있습니다. 그림은 게임과 같은 렌더러로 그린 실제 스프라이트입니다(대기 · 이동 · 공격 · 특수).</p>
+      <p>세 사람은 같은 조작을 쓰지만 손맛이 전혀 다릅니다. 게임 중 <kbd>1</kbd><kbd>2</kbd><kbd>3</kbd>으로 바로 바꿔 볼 수 있습니다. 그림은 게임에 들어간 손도트 스프라이트 그대로입니다(대기 · 이동 · 공격 · 특수).</p>
       <div class="chars" id="chars"></div>
     </div>
 
@@ -120,18 +120,27 @@
 
     <h2><small>06 · BUILD</small>만드는 방식</h2>
     <div class="body">
-      <p>v0.2까지는 HTML 파일 하나에 모든 코드가 들어 있었고, 캐릭터는 굵은 선과 원을 이어 그린 막대 인형이었습니다. 이번 버전부터 구조와 그림 방식을 모두 바꿨습니다.</p>
+      <p>주인공 세 명은 <b>손으로 한 픽셀씩 찍은 도트</b>입니다. 일렌시아나 메이플스토리 시절 한국 도트 게임처럼 머리, 갓, 몸통, 다리, 팔을 따로 그려 두고 동작마다 조합합니다. 회전이나 확대 없이 찍은 픽셀이 그대로 화면에 나옵니다. 머리카락, 꼬리, 갓끈만 물리로 흔들립니다.</p>
       <div class="tbl"><table>
-        <thead><tr><th>항목</th><th>v0.2</th><th>v0.3 (지금)</th></tr></thead>
+        <thead><tr><th>캐릭터</th><th>손으로 그린 파츠</th><th>동작 프레임</th></tr></thead>
+        <tbody>
+          <tr><td class="who" style="color:var(--gold)">태호</td><td>머리(상투·망건·수염), 백호 가죽 두정갑 몸통, 월도 8방향</td><td rowspan="3">대기 2 · 달리기 4 · 점프 · 낙하 · 순간이동 · 공격 5종 × 준비/타격 · 피격 · 기 모으기 · 내려찍기 = 22</td></tr>
+          <tr><td class="who" style="color:var(--jade)">강림</td><td>머리, 갓, 도포 몸통 3종, 도포 다리 7종, 단검 든 팔 11종</td></tr>
+          <tr><td class="who" style="color:var(--fox)">설화</td><td>머리(여우 귀·큰 눈·댕기), 저고리 몸통, 색동 소매, 환도 8방향</td></tr>
+        </tbody>
+      </table></div>
+      <p>적(탈귀, 도깨비)은 아직 v0.3의 부위 렌더러로 그리되, 픽셀 크기를 주인공과 맞췄습니다. 다음 버전에서 적과 보스도 손도트로 바꿉니다.</p>
+      <div class="tbl"><table>
+        <thead><tr><th>항목</th><th>v0.2</th><th>지금</th></tr></thead>
         <tbody>
           <tr><td>프로젝트</td><td>HTML 파일 1개</td><td>Vite + TypeScript 프로젝트. 그림(art), 무대(world), 전투(game), 화면(ui) 모듈로 분리</td></tr>
-          <tr><td>캐릭터 그림</td><td>선과 원으로 그린 막대 인형</td><td>부위별 실루엣(얼굴, 머리카락, 옷자락, 소매, 신발)을 3단 음영으로 칠한 뒤 픽셀로 변환. 눈과 입은 손으로 찍은 도트</td></tr>
+          <tr><td>캐릭터 그림</td><td>선과 원으로 그린 막대 인형</td><td>손으로 찍은 도트 파츠 조합</td></tr>
           <tr><td>외곽선</td><td>모두 검은색</td><td>부위 색에 맞춘 외곽선과 부위 사이 내부선, 달빛 림 라이트</td></tr>
           <tr><td>화면 연출</td><td>기본 렌더링</td><td>블룸(빛 번짐), 틸트시프트(HD-2D 디오라마 느낌), 색 보정, 완벽 회피 때 채도 감소</td></tr>
           <tr><td>배포</td><td>파일을 직접 올림</td><td>main에 합치면 GitHub Actions가 빌드해서 Pages에 자동 배포</td></tr>
         </tbody>
       </table></div>
-      <p class="note">이 렌더러는 움직임이 부드럽고 캐릭터를 빨리 늘릴 수 있는 대신, 한 장 한 장 손으로 찍은 도트만큼 섬세하지는 않습니다. 최종 아트는 도트 작가가 Aseprite로 그린 스프라이트 시트로 바꿀 수 있게 설계하는 것이 다음 단계입니다.</p>
+
     </div>
 
     <h2><small>07 · FEEL</small>액션 쾌감의 4기둥</h2>
@@ -146,13 +155,14 @@
 
     <h2><small>08 · RELEASE</small>배포와 로드맵</h2>
     <div class="body">
-      <p>웹 빌드는 GitHub Pages로 바로 공개되고, 같은 코드를 Capacitor로 감싸면 안드로이드 앱이 됩니다. 엔진을 Godot으로 옮길지는 M1에서 다시 판단합니다.</p>
+      <p>엔진은 <b>웹(Vite + TypeScript + Three.js)으로 확정</b>했습니다. 웹 빌드는 GitHub Pages로 자동 공개되고, 같은 코드를 Capacitor로 감싸면 안드로이드 앱이 됩니다.</p>
       <div class="road">
         <div class="done"><b>M0</b>손맛 시안<span>v0.1 · 전투 감각과 화면 톤</span></div>
         <div class="done"><b>M0.5</b>캐릭터 3인 + 판타지 배경<span>v0.2</span></div>
-        <div class="now"><b>M0.6</b>프로젝트 구조 + 새 그림 방식 + 스토리·보스<span>v0.3 · 이 페이지</span></div>
+        <div class="done"><b>M0.6</b>프로젝트 구조 + 스토리·보스<span>v0.3</span></div>
+        <div class="now"><b>M0.7</b>주인공 손도트 + Pages 배포<span>v0.4 · 이 페이지</span></div>
         <div><b>M1</b>1장 버티컬 슬라이스<span>한양 거리 스테이지, 불가사리 보스, 대화 연출</span></div>
-        <div><b>M2</b>아트 교체<span>손그림 스프라이트 시트, 스테이지 아트</span></div>
+        <div><b>M2</b>아트 확장<span>적·보스 손도트, 스테이지 아트</span></div>
         <div><b>M3</b>2–4장<span>장산범, 이무기, 수문장, 설화 이탈 연출</span></div>
         <div><b>M4</b>최종장 · 안드로이드<span>설화 최종전, 엔딩, Google Play 출시</span></div>
       </div>
@@ -161,9 +171,9 @@
     <h2><small>09 · NEXT</small>다음에 정할 것</h2>
     <div class="body">
       <div class="qs">
+        <div class="q"><b>손도트 확인</b><span>주인공 세 명의 도트 스타일이 마음에 드는지. 괜찮으면 적과 보스도 같은 방식으로</span></div>
+        <div class="q"><b>1장 만들기</b><span>한양 거리 스테이지 + 불가사리 보스 + 대화 장면부터</span></div>
         <div class="q"><b>성장 방식</b><span>나중에 논의 (스킬 트리 / 장비 / 부적 장착)</span></div>
-        <div class="q"><b>4장 이후 설화의 빈자리</b><span>두 명으로 진행할지, 새 동료(예: 되찾은 태윤)를 넣을지</span></div>
-        <div class="q"><b>최종 아트 방향</b><span>지금 렌더러를 다듬을지, 도트 작가 손그림으로 갈지</span></div>
       </div>
     </div>
   </section>

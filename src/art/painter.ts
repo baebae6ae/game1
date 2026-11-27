@@ -79,6 +79,7 @@ export class Painter {
   ctx: CanvasRenderingContext2D;
   mats: MatSet;
   outline: number;
+  scale = 1;
   private palette: number[] = [];
   private palRGB: [number, number, number][] = [];
   private snap = new Map<number, number>();
@@ -144,7 +145,7 @@ export class Painter {
     }
     c.restore();
     if (!o.noLine) {
-      c.save(); c.setTransform(frame); c.lineWidth = 1.05; c.strokeStyle = m.line; c.lineJoin = 'round'; c.stroke(path); c.restore();
+      c.save(); c.setTransform(frame); c.lineWidth = 1.05 / this.scale; c.strokeStyle = m.line; c.lineJoin = 'round'; c.stroke(path); c.restore();
     }
   }
   /** Flat fill, no shading (small details: studs, stripes, eyes-adjacent marks). */
@@ -152,7 +153,7 @@ export class Painter {
     const c = this.ctx; c.save(); c.setTransform(frame); c.fillStyle = color; c.fill(path); c.restore();
   }
   line(frame: DOMMatrix, pts: Pt[], color: string, w = 1) {
-    const c = this.ctx; c.save(); c.setTransform(frame); c.strokeStyle = color; c.lineWidth = w; c.lineCap = 'round';
+    const c = this.ctx; c.save(); c.setTransform(frame); c.strokeStyle = color; c.lineWidth = w / Math.max(.7, this.scale); c.lineCap = 'round';
     c.beginPath(); pts.forEach((q, i) => (i ? c.lineTo(q[0], q[1]) : c.moveTo(q[0], q[1]))); c.stroke(); c.restore();
   }
   mark(name: string, frame: DOMMatrix, x: number, y: number) {

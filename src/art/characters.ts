@@ -2,7 +2,7 @@ import { Painter, Mat, MatSet, Stamp, blob, poly, capsule, ellipse, ribbonPath, 
 import { Rig, Pose, Solved, AnchorDef, Pt2 } from './rig';
 
 /** World units per art pixel. */
-export const PX = 0.03;
+export const PX = 0.05;
 
 export type ChainSpec = {
   anchor: string; n: number; seg: number; w: [number, number]; bulge?: number;
@@ -287,6 +287,7 @@ export const TAEHO: CharDef = {
 };
 
 // ---------------------------------------------------------------- 탈귀 TALGWI — 망자 창병
+const MASK_S: Stamp = { rows: ['k.k..', '.v...', 'r...r', '.kkk.'], pal: { k: '#2a1a14', v: '#c890ff', r: '#e2604e' } };
 const MASK_FACE: Stamp = { rows: ['.kkkk..', 'k.vv.k.', '.......', 'rr...rr', 'rr...rr', '.k...k.', '..kkk..'], pal: { k: '#2a1a14', v: '#c890ff', r: '#e2604e' } };
 export const TALGWI: CharDef = {
   id: 'grunt', name: '탈귀', en: 'TALGWI',
@@ -327,7 +328,7 @@ export const TALGWI: CharDef = {
     const H = F.head;
     P.part(H, blob([[-8.6, -4], [-9.4, -13], [-6.4, -19.4], [0, -21], [3, -17], [-2, -10], [-3, -2], [-6, 1]]), 'hood');
     P.part(H, blob([[-6, -5], [-7.4, -11], [-6, -17.2], [-1, -20], [5, -18.2], [7.2, -13.6], [7.8, -10], [7.2, -6], [4.6, -2.6], [0, -2]]), 'mask', { k: .9 });
-    P.stamp(MASK_FACE, H, .4, -14.4);
+    if (P.scale < .8) P.stamp(MASK_S, H, 1.5, -12.5); else P.stamp(MASK_FACE, H, .4, -14.4);
     P.part(H, blob([[-5.6, -17.6], [-5, -24.6], [0, -27.6], [5, -24.6], [5.6, -17.6]]), 'hat', { k: .8 });
     P.part(H, ellipse(0, -17.6, 10.6, 1.8), 'hat', { k: .5 });
     P.part(H, ellipse(0, -28.4, 1.6, 1.4), 'red', { noShade: true });
@@ -342,6 +343,8 @@ export const TALGWI: CharDef = {
 };
 
 // ---------------------------------------------------------------- 도깨비 DOKKAEBI
+const DOK_EYE_S: Stamp = { rows: ['kkk', 'kyk'], pal: { k: '#1a0606', y: '#ffe45a' } };
+const DOK_MOUTH_S: Stamp = { rows: ['kkkk', 'kwkw'], pal: { k: '#2a0606', w: '#fbf6e8' } };
 const DOK_EYE: Stamp = { rows: ['kkkkk', 'kyyyk', 'kyykk', '.kkk.'], pal: { k: '#1a0606', y: '#ffe45a' } };
 const DOK_MOUTH: Stamp = { rows: ['kkkkkkk', 'kwkkkwk', '.kkkkk.', '..w...'], pal: { k: '#2a0606', w: '#fbf6e8' } };
 export const DOKKAEBI: CharDef = {
@@ -385,7 +388,7 @@ export const DOKKAEBI: CharDef = {
     P.part(H, blob([[-8, -4], [-10, -13], [-8, -21], [-1, -25], [7, -22.6], [10, -17], [10.6, -12], [12.2, -10], [10.6, -8], [10.6, -4], [7, -.4], [-1, 0]]), 'skin', { k: 1 });
     P.part(H, blob([[1, -21.6], [4, -34], [6.6, -36.4], [6.2, -30], [5.6, -21]], .4), 'horn', { k: .6 });
     P.line(H, [[1.6, -16.6], [9.6, -15]], '#1d2b21', 2);
-    P.stamp(DOK_EYE, H, 4.4, -15); P.stamp(DOK_MOUTH, H, 3.6, -7.4);
+    if (P.scale < .8) { P.stamp(DOK_EYE_S, H, 3.4, -14); P.stamp(DOK_MOUTH_S, H, 3.4, -6.4); } else { P.stamp(DOK_EYE, H, 4.4, -15); P.stamp(DOK_MOUTH, H, 3.6, -7.4); }
     arm(F.upF, F.foF, false);
     const W = F.wpn;
     P.part(W, poly([[-1.8, -4], [1.8, -4], [2, 6], [-2, 6]]), 'wood', { k: .4 });

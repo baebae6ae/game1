@@ -1,8 +1,12 @@
 import { CHARS, CharDef } from '../art/characters';
+import type { DotDef } from '../art/dot';
+import { GANGRIM_DOT } from '../art/dots/gangrim';
+import { SEOLHWA_DOT } from '../art/dots/seolhwa';
+import { TAEHO_DOT } from '../art/dots/taeho';
 import { RGB, JADE, GOLD, FOX } from '../core/util';
 
 export type PlayerCfg = {
-  id: string; def: CharDef; role: string; hp: number; spd: number; acc: number; jumpV: number; jumps: number; armor?: boolean;
+  id: string; def: CharDef; dot: DotDef; role: string; hp: number; spd: number; acc: number; jumpV: number; jumps: number; armor?: boolean;
   accent: string; col: RGB; tex: string; ghost: number;
   blink: { dist: number; cd: number; air: number; smash?: boolean }; slam: { dmg: number; r: number };
   special: 'leap' | 'chain' | 'foxfire'; ult: 'tiger' | 'moon' | 'nine'; ultName: string; specialName: string;
@@ -10,7 +14,7 @@ export type PlayerCfg = {
 };
 export const PLAYERS: Record<string, PlayerCfg> = {
   taeho: {
-    id: 'taeho', def: CHARS.taeho, role: '힘 · 백호장군', hp: 140, spd: 7, acc: 55, jumpV: 14.5, jumps: 2, armor: true,
+    id: 'taeho', def: CHARS.taeho, dot: TAEHO_DOT, role: '힘 · 백호장군', hp: 140, spd: 7, acc: 55, jumpV: 14.5, jumps: 2, armor: true,
     accent: '#ffc24a', col: GOLD, tex: 'gold', ghost: 0xffc24a,
     blink: { dist: 3.8, cd: .42, air: 1, smash: true }, slam: { dmg: 24, r: 6 }, special: 'leap', specialName: '호천낙', ult: 'tiger', ultName: '백호강림',
     stats: { 힘: 95, 속도: 35, 연타: 30, 사거리: 85 },
@@ -18,7 +22,7 @@ export const PLAYERS: Record<string, PlayerCfg> = {
     sw: ['#283c76', '#ffc84a', '#f4f0e6', '#c92b34', '#e0a578'], combo: ['t1', 't2', 't3'], up: 'tup', air: ['ta1', 'ta2'],
   },
   gangrim: {
-    id: 'gangrim', def: CHARS.gangrim, role: '속도 · 저승차사', hp: 90, spd: 11.5, acc: 95, jumpV: 15.5, jumps: 3,
+    id: 'gangrim', def: CHARS.gangrim, dot: GANGRIM_DOT, role: '속도 · 저승차사', hp: 90, spd: 11.5, acc: 95, jumpV: 15.5, jumps: 3,
     accent: '#46f0d6', col: JADE, tex: 'jade', ghost: 0x46f0d6,
     blink: { dist: 5.6, cd: .18, air: 3 }, slam: { dmg: 10, r: 3.6 }, special: 'chain', specialName: '잔영 연쇄', ult: 'moon', ultName: '월광난무',
     stats: { 힘: 35, 속도: 100, 연타: 100, 사거리: 40 },
@@ -26,7 +30,7 @@ export const PLAYERS: Record<string, PlayerCfg> = {
     sw: ['#1d2133', '#3ee2c9', '#2a3047', '#efdcd0', '#16302f'], combo: ['k1', 'k2', 'k3', 'k4', 'k5', 'k6'], up: 'kup', air: ['ka1', 'ka2', 'ka3', 'ka4'],
   },
   seolhwa: {
-    id: 'seolhwa', def: CHARS.seolhwa, role: '밸런스 · 구미호 무녀', hp: 110, spd: 9.5, acc: 80, jumpV: 15.5, jumps: 2,
+    id: 'seolhwa', def: CHARS.seolhwa, dot: SEOLHWA_DOT, role: '밸런스 · 구미호 무녀', hp: 110, spd: 9.5, acc: 80, jumpV: 15.5, jumps: 2,
     accent: '#b88cff', col: FOX, tex: 'fox', ghost: 0xb88cff,
     blink: { dist: 5, cd: .26, air: 2 }, slam: { dmg: 14, r: 4.4 }, special: 'foxfire', specialName: '여우불', ult: 'nine', ultName: '구미호 강신',
     stats: { 힘: 60, 속도: 70, 연타: 65, 사거리: 75 },

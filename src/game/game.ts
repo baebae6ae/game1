@@ -7,6 +7,7 @@ import { PX, CHARS, CharDef, staticChains } from '../art/characters';
 import { AP, POSE, EPOSE, BPOSE, mix, Pose, Pt2 } from '../art/rig';
 import { CPOSE } from '../art/charPoses';
 import { Sprite } from '../art/sprite';
+import { DotSprite, DotDef } from '../art/dot';
 import { buildStage } from '../world/stage';
 import { FX, view } from '../world/fx';
 import { buildPost } from '../world/post';
@@ -31,9 +32,9 @@ export function startGame(stage: HTMLElement, onCharChange: (id: string) => void
   // ------------------------------------------------------------ actor visuals
   const shadowTex = (() => { const c = document.createElement('canvas'); c.width = c.height = 32; const x = c.getContext('2d')!; const g = x.createRadialGradient(16, 16, 2, 16, 16, 16); g.addColorStop(0, 'rgba(0,0,10,.7)'); g.addColorStop(1, 'rgba(0,0,10,0)'); x.fillStyle = g; x.fillRect(0, 0, 32, 32); return new THREE.CanvasTexture(c); })();
   const shadowGeo = new THREE.PlaneGeometry(2.2, .9); shadowGeo.rotateX(-Math.PI / 2);
-  type Visual = { sprite: Sprite; tex: THREE.CanvasTexture; mat: THREE.MeshPhongMaterial; mesh: THREE.Mesh; pivot: THREE.Group; group: THREE.Group; sh: THREE.Mesh; pivY: number };
-  function makeVisual(def: CharDef): Visual {
-    const sprite = new Sprite(def);
+  type Visual = { sprite: Sprite | DotSprite; tex: THREE.CanvasTexture; mat: THREE.MeshPhongMaterial; mesh: THREE.Mesh; pivot: THREE.Group; group: THREE.Group; sh: THREE.Mesh; pivY: number };
+  function makeVisual(def: CharDef, dot?: DotDef): Visual {
+    const sprite = dot ? new DotSprite(dot) : new Sprite(def);
     const tex = new THREE.CanvasTexture(sprite.canvas); tex.colorSpace = THREE.SRGBColorSpace; tex.magFilter = tex.minFilter = THREE.NearestFilter; tex.generateMipmaps = false;
     const mat = new THREE.MeshPhongMaterial({ map: tex, alphaTest: .5, side: THREE.DoubleSide, emissive: 0x8088aa, emissiveMap: tex, shininess: 0, specular: 0 });
     const mesh = new THREE.Mesh(spriteGeo, mat); mesh.position.y = -PIV; const pivot = new THREE.Group(); pivot.position.y = PIV; pivot.add(mesh);
@@ -41,7 +42,7 @@ export function startGame(stage: HTMLElement, onCharChange: (id: string) => void
     const sh = new THREE.Mesh(shadowGeo, new THREE.MeshBasicMaterial({ map: shadowTex, transparent: true, depthWrite: false })); sh.position.y = .03; scene.add(sh);
     return { sprite, tex, mat, mesh, pivot, group, sh, pivY: PIV };
   }
-  function setDef(v: Visual, def: CharDef) { v.sprite = new Sprite(def); v.tex.image = v.sprite.canvas; v.tex.needsUpdate = true; }
+  function setDot(v: Visual, dot: DotDef) { v.sprite = new DotSprite(dot); v.tex.image = v.sprite.canvas; v.tex.needsUpdate = true; }
   function disposeVisual(v: Visual) { scene.remove(v.group); scene.remove(v.sh); v.tex.dispose(); v.mat.dispose(); (v.sh.material as THREE.Material).dispose(); }
   function place(v: Visual, x: number, y: number, face: number, rot = 0, pivY = PIV) {
     v.group.position.set(x, y, 0); v.group.rotation.y = view.yaw; v.mesh.scale.x = face; v.pivot.rotation.z = rot; v.pivot.position.y = pivY;
@@ -50,14 +51,14 @@ export function startGame(stage: HTMLElement, onCharChange: (id: string) => void
 
   // ------------------------------------------------------------ state
   const G = { t: 0, stop: 0, ts: 1, tsHold: 0, shake: 0, combo: 0, comboT: 0, gauge: 0, wave: 1, perfectT: 0, started: false, active: false, intro: 0, ult: null as any, chain: null as any, kills: 0 };
-  type Chain = { s: CharDef['chains'][number]; p: { x: number; y: number; px: number; py: number }[] };
+  type Chain = { s: { anchor: string; n: number; seg: number; grav: number }; p: { x: number; y: number; px: number; py: number }[] };
   const pl = {
     cfg: PLAYERS.gangrim as PlayerCfg, x: -6, y: 0, vx: 0, vy: 0, face: 1, ground: true, jumps: 0, airBlinks: 0, airAtk: 0, st: 'move', t: 0, atk: null as string | null,
     hitSet: new Set<number>(), hitN: 0, fxDone: false, iframe: 0, flick: 0, blinkCd: 0, specCd: 0, hp: 90, rot: 0, rotV: 0, runP: 0, flash: 0,
-    lastAtkEnd: -9, lastNext: null as string | null, launched: false, arcPending: null as any, chains: [] as Chain[], v: makeVisual(CHARS.gangrim),
+    lastAtkEnd: -9, lastNext: null as string | null, launched: false, arcPending: null as any, chains: [] as Chain[], v: makeVisual(CHARS.gangrim, PLAYERS.gangrim.dot),
   };
   const ghostOf = (o: { life?: number; bomb?: boolean; color?: number } = {}) => fx.ghost(pl.v.sprite.canvas, pl.x, pl.y, pl.face, pl.v.pivot.rotation.z, { color: pl.cfg.ghost, ...o });
-  function buildChains() { pl.chains = pl.cfg.def.chains.map(s => ({ s, p: Array.from({ length: s.n }, (_, i) => ({ x: pl.x - i * s.seg, y: pl.y + 2, px: pl.x - i * s.seg, py: pl.y + 2 })) })); }
+  function buildChains() { pl.chains = pl.cfg.dot.chains.map(s => ({ s, p: Array.from({ length: s.n }, (_, i) => ({ x: pl.x - i * s.seg, y: pl.y + 2, px: pl.x - i * s.seg, py: pl.y + 2 })) })); }
   buildChains();
 
   type Enemy = { type: string; T: EType; x: number; y: number; vx: number; vy: number; face: number; hp: number; st: string; t: number; stun: number; v: Visual; flash: number; shk: number; cd: number; rot: number; bounced: boolean; dead: boolean; fade: number; poise: number; spawnT: number; killed: boolean; hitDone?: boolean; seed: number };
@@ -144,7 +145,7 @@ export function startGame(stage: HTMLElement, onCharChange: (id: string) => void
   function setChar(id: string) {
     if (id === pl.cfg.id || G.ult || G.chain || pl.st === 'leap') return;
     const ratio = pl.hp / pl.cfg.hp; pl.cfg = PLAYERS[id]; pl.hp = Math.max(1, Math.round(ratio * pl.cfg.hp));
-    pl.st = 'move'; pl.atk = null; pl.blinkCd = 0; pl.specCd = 0; pl.rot = 0; setDef(pl.v, pl.cfg.def); buildChains();
+    pl.st = 'move'; pl.atk = null; pl.blinkCd = 0; pl.specCd = 0; pl.rot = 0; setDot(pl.v, pl.cfg.dot); buildChains();
     hud.setAccent(pl.cfg.accent, pl.cfg.def.name); onCharChange(id);
     if (G.started) { fx.puff(pl.x, 1.2, 16, [.2, .18, .35], 1, 3); fx.burst(pl.x, 1.3, 24, pl.cfg.col, 9, .13, .4); fx.ring(pl.x, .1, 3, pl.cfg.col, .4); sfx.blink(); hud.banner(pl.cfg.def.name); }
   }
@@ -202,7 +203,7 @@ export function startGame(stage: HTMLElement, onCharChange: (id: string) => void
     if (G.gauge < 100 || G.ult || G.chain || pl.st === 'leap') return;
     G.gauge = 0; G.ult = { id: pl.cfg.ult, t: 0, n: 0, stepT: 0, phase: 0, cam: { yaw: .78, d: 11.5, ty: 2.2 }, release: false };
     pl.st = 'ult'; pl.t = 0; pl.iframe = 99; pl.rot = 0;
-    const s = new Sprite(pl.cfg.def); s.render(AP.g4.w, { glow: true }); hud.cutin(pl.cfg.ultName, s.canvas);
+    const s = new DotSprite(pl.cfg.dot); s.render('g4w'); hud.cutin(pl.cfg.ultName, cropSprite(s.canvas));
     sfx.charge(); hud.flash = Math.max(hud.flash, .4);
   }
 
@@ -449,32 +450,34 @@ export function startGame(stage: HTMLElement, onCharChange: (id: string) => void
   }
 
   // ------------------------------------------------------------ sprite posing / rendering
-  function playerPose(): Pose {
-    const st = pl.st, T = G.t, cp = CPOSE[pl.cfg.id];
+  // Which hand-drawn frame to show for the player's current action.
+  const ARCH: Record<string, [string, string]> = { g1: ['g1w', 'g1s'], a1: ['g1w', 'g1s'], g2: ['g2w', 'g2s'], a2: ['g2w', 'g2s'], g3: ['g3w', 'g3s'], a3: ['g1w', 'g1s'], g4: ['g4w', 'g4s'], a4: ['g4w', 'g4s'], up: ['upw', 'ups'] };
+  function playerFrame(): string {
+    const st = pl.st;
     if (st === 'atk' && pl.atk) {
-      const A = ATK[pl.atk], PP = AP[A.pose], w = A.hit[0], t = pl.t; let p: Pose;
-      if (t < w * .7) p = mix(cp.idle(T), PP.w, eOut(t / (w * .7))); else if (t < w) p = mix(PP.w, PP.s, eOut((t - w * .7) / (w * .3)));
-      else { const last = A.hit[A.hit.length - 1]; p = t < last + .06 ? PP.s : mix(PP.s, A.air ? POSE.fall : cp.idle(T), eIn(clamp((t - last - .06) / (A.dur - last - .06), 0, 1)) * .7); }
-      if (A.pose === 'g3' && t > w) p = { ...p, hx: p.hx + Math.sin(t * 90) * 1.2, aFu: p.aFu + Math.sin(t * 90) * .15 };
-      return p;
+      const A = ATK[pl.atk], [w, s] = ARCH[A.pose], last = A.hit[A.hit.length - 1];
+      if (pl.t < A.hit[0] * .8) return w;
+      if (pl.t < Math.max(last + .08, A.dur * .8)) return s;
+      return pl.ground ? 'idle0' : 'fall';
     }
-    if (st === 'blink') return POSE.blink; if (st === 'slam') return POSE.slam; if (st === 'hurt') return POSE.hurt;
-    if (st === 'leap') return pl.vy > 0 ? AP.g4.w : AP.a4.s;
-    if (st === 'chain') return G.chain && G.chain.phase === 0 ? (G.chain.i % 2 ? AP.g2.s : AP.g1.s) : POSE.charge;
+    if (st === 'blink') return 'dash'; if (st === 'slam') return 'slam'; if (st === 'hurt') return 'hurt';
+    if (st === 'leap') return pl.vy > 0 ? 'g4w' : 'g4s';
+    if (st === 'chain') return G.chain && G.chain.phase === 0 ? (G.chain.i % 2 ? 'g2s' : 'g1s') : 'charge';
     if (st === 'ult') {
-      const U = G.ult; if (!U || U.phase === 0) return POSE.charge;
-      if (U.id === 'tiger') return U.phase === 1 ? AP.g4.w : AP.g4.s;
-      if (U.id === 'nine') return U.phase === 1 ? (U.n % 2 ? AP.g2.s : AP.g1.s) : POSE.charge;
-      return U.phase >= 2 ? POSE.charge : (U.n % 2 ? AP.g2.s : AP.g4.s);
+      const U = G.ult; if (!U || U.phase === 0) return 'charge';
+      if (U.id === 'tiger') return U.phase === 1 ? 'g4w' : 'g4s';
+      if (U.id === 'nine') return U.phase === 1 ? (U.n % 2 ? 'g2s' : 'g1s') : 'charge';
+      return U.phase >= 2 ? 'charge' : (U.n % 2 ? 'g2s' : 'g3s');
     }
-    if (!pl.ground) return pl.vy > 2 ? POSE.jump : pl.vy > -3 ? mix(POSE.jump, POSE.fall, (2 - pl.vy) / 5) : POSE.fall;
-    if (Math.abs(pl.vx) > 1) return cp.run(pl.runP);
-    return cp.idle(T);
+    if (!pl.ground) return pl.vy > 1 ? 'jump' : 'fall';
+    if (Math.abs(pl.vx) > 1) return 'run' + (Math.floor(pl.runP / (Math.PI / 2)) % 4);
+    return Math.floor(G.t * 1.6) % 2 ? 'idle1' : 'idle0';
   }
+  /** Crop the character out of its 128px canvas for the cut-in portrait. */
+  function cropSprite(src: HTMLCanvasElement) { const c = document.createElement('canvas'); c.width = 64; c.height = 64; c.getContext('2d')!.drawImage(src, 32, 58, 64, 64, 0, 0, 64, 64); return c; }
   const chainSprite = (): Pt2[][] => pl.chains.map(ch => ch.p.map(n => ({ x: CX + pl.face * (n.x - pl.x) / PX, y: GROUND - (n.y - pl.y) / PX })));
   function renderPlayer() {
-    const air = !pl.ground && pl.st !== 'hurt';
-    pl.v.sprite.render(playerPose(), { ground: !air || (pl.st === 'ult' && pl.y <= 0), air, chains: chainSprite(), glow: pl.st === 'atk' || pl.st === 'chain' || pl.st === 'ult', flash: pl.flash > 0 });
+    (pl.v.sprite as DotSprite).render(playerFrame(), { chains: chainSprite(), flash: pl.flash > 0 });
     pl.v.tex.needsUpdate = true; place(pl.v, pl.x, pl.y, pl.face, pl.rot);
     pl.flick -= 1 / 60; pl.v.mesh.visible = !(pl.flick > 0 && pl.st !== 'ult' && pl.st !== 'chain' && Math.floor(performance.now() / 40) % 2);
   }
@@ -501,7 +504,7 @@ export function startGame(stage: HTMLElement, onCharChange: (id: string) => void
     let cv = frameCache.get(full);
     if (!cv) {
       const tint: [number, number, number, number] | undefined = dl ? [10, 12, 25, .3 + dl * .2] : tl ? [255, 60, 70, tl * .18] : undefined;
-      e.v.sprite.render(pose, { ground: e.st !== 'air' && e.st !== 'down', air: e.st === 'air', flash: e.flash > 0, tint });
+      (e.v.sprite as Sprite).render(pose, { ground: e.st !== 'air' && e.st !== 'down', air: e.st === 'air', flash: e.flash > 0, tint });
       cv = document.createElement('canvas'); cv.width = CW; cv.height = CH; cv.getContext('2d')!.drawImage(e.v.sprite.canvas, 0, 0);
       if (frameCache.size > 600) frameCache.delete(frameCache.keys().next().value!);
       frameCache.set(full, cv);
@@ -519,10 +522,16 @@ export function startGame(stage: HTMLElement, onCharChange: (id: string) => void
     for (const id of ORDER) {
       const v0 = extras[id];
       if (id === pl.cfg.id || G.started) { if (v0) { v0.group.visible = false; v0.sh.visible = false; } continue; }
-      const v = v0 || (extras[id] = makeVisual(PLAYERS[id].def)); v.group.visible = true; v.sh.visible = true;
-      const x = id === 'taeho' ? -10 : id === 'seolhwa' ? -2.4 : -6.2;
-      v.sprite.render(CPOSE[id].idle(G.t + x), { ground: true, phase: G.t * 2 }); v.tex.needsUpdate = true; place(v, x, 0, 1);
+      const v = v0 || (extras[id] = makeVisual(PLAYERS[id].def, PLAYERS[id].dot)); v.group.visible = true; v.sh.visible = true;
+      const x = id === 'taeho' ? -9.6 : id === 'seolhwa' ? -2.6 : -6.2, d = PLAYERS[id].dot;
+      (v.sprite as DotSprite).render(Math.floor(G.t * 1.6 + x) % 2 ? 'idle1' : 'idle0', { chains: d.chains.map(c => restChain(c, (v.sprite as DotSprite).last?.A[c.anchor])) }); v.tex.needsUpdate = true; place(v, x, 0, 1);
     }
+  }
+
+  function restChain(c: { n: number; seg: number; rest: number; grav: number }, a?: Pt2): Pt2[] {
+    if (!a) return []; const out = [{ x: a.x, y: a.y }], L = c.seg / PX;
+    for (let i = 1; i < c.n; i++) { const ang = c.rest + Math.sin(i * .8 + G.t * 2) * .12 + (c.grav > 0 ? -i * .1 : i * .05); const q = out[i - 1]; out.push({ x: q.x - Math.cos(ang) * L, y: q.y + Math.sin(ang) * L }); }
+    return out;
   }
 
   // ------------------------------------------------------------ camera

@@ -14,7 +14,7 @@ const rows: [string, any[]][] = [
 if (big) document.body.classList.add('big');
 for (const [id, poses] of rows) {
   const r = document.createElement('div'); r.className = 'row';
-  (big ? poses.slice(0, 1) : poses).forEach((p, i) => { const s = new Sprite(CHARS[id]); s.render(p, { ground: true, glow: i === 2, phase: i }); r.appendChild(s.canvas); });
+  (big ? poses.slice(0, 1) : poses).forEach((p, i) => { const s = new Sprite(CHARS[id], undefined, 1); s.render(p, { ground: true, glow: i === 2, phase: i }); r.appendChild(s.canvas); });
   out.appendChild(r);
 }
 (window as any).__ready = true;
