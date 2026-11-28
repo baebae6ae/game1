@@ -67,6 +67,12 @@ const easeOut = k => 1 - Math.pow(1 - clamp(k, 0, 1), 3);
 let seed = 7; const rnd = () => ((seed = (seed * 16807) % 2147483647) - 1) / 2147483646;
 const R = (a, b) => a + Math.random() * (b - a);
 const dir = a => [Math.sin(a), Math.cos(a)];           // 0 = down, +PI/2 = forward, PI = up
+// effects never use the character's ink: spirit light for cuts, vermilion for what is cut, gold-fire for the finisher
+const FXP = {
+  spirit: { glow: 'rgba(70,185,240,.9)', body: 'rgba(58,160,222,.86)', core: '#f4fdff', edge: 'rgba(12,52,86,.75)' },
+  fire: { glow: 'rgba(245,140,60,.9)', body: 'rgba(214,58,40,.9)', core: '#fff3cc', edge: 'rgba(80,14,10,.75)' },
+};
+const VERM = '#cf3a2c';
 const FAR = '#34303c', NEAR = '#08070b', INK = '#1b1820', PAPER = '#ebe3d1', SEAL = '#b3262b', SPIRIT = '#8fe6ff';
 let W = 0, H = 0, DPR = 1, S = 1, BGS = 1, GY = 0;
 
@@ -407,18 +413,22 @@ function slash(kind, x, y, face) {
   if (kind === 'cut1') add({ type: 'arc', cx: x + face * 10, cy: y - 52, rx: 40, ry: 24, a0: m(-2.5), a1: m(.75), w: 9, dur: .32 });
   if (kind === 'cut2') add({ type: 'arc', cx: x + face * 8, cy: y - 48, rx: 32, ry: 34, a0: m(1.35), a1: m(-2.3), w: 8, dur: .32 });
   if (kind === 'ring') { add({ type: 'arc', cx: x, cy: y - 44, rx: 52, ry: 10, a0: m(-1.2), a1: m(-1.2) + d * TAU * .95, w: 6, dur: .34 }); add({ type: 'arc', cx: x, cy: y - 36, rx: 46, ry: 8, a0: m(1.9), a1: m(1.9) + d * TAU * .8, w: 4.5, dur: .3, delay: .07 }); }
-  if (kind === 'slam') { add({ type: 'arc', cx: x + face * 12, cy: y - 58, rx: 26, ry: 58, a0: m(-2.7), a1: m(1.15), w: 13, dur: .42 }); }
+  if (kind === 'slam') { add({ type: 'arc', cx: x + face * 12, cy: y - 58, rx: 26, ry: 58, a0: m(-2.7), a1: m(1.15), w: 13, dur: .42, pal: 'fire' }); }
 }
-function line(x0, y0, x1, y1, w, dur, delay = 0) { fx.push({ type: 'line', x0, y0, x1, y1, w, dur, t: -delay, seed: Math.random() * 1000 }); }
-function splat(x, y, dx, n = 14, big = 1) {
-  parts.push({ k: 'blot', x, y, r: R(5, 8) * big, t: 0, life: 1.1, sh: Array.from({ length: 11 }, () => R(.65, 1.25)), rot: R(0, TAU) });
-  for (let i = 0; i < n; i++) { const a = Math.atan2(R(-1.1, .3), dx) + R(-.6, .6), s = R(80, 320) * big; parts.push({ k: 'drop', x, y, vx: Math.cos(a) * s, vy: Math.sin(a) * s - R(30, 120), r: R(.7, 2.4) * big, t: 0, life: 2.4 }); }
-  for (let i = 0; i < 5; i++) parts.push({ k: 'flick', x, y, a: Math.atan2(R(-.5, .5), dx) + R(-.3, .3), l: R(10, 26) * big, t: 0, life: .35 });
-  parts.push({ k: 'seal', x, y, r: 4 * big, t: 0, life: .5 });
+function line(x0, y0, x1, y1, w, dur, delay = 0, pal = 'spirit') { fx.push({ type: 'line', x0, y0, x1, y1, w, dur, t: -delay, seed: Math.random() * 1000, pal }); }
+function splat(x, y, dx, n = 14, big = 1, pal = 'spirit') {
+  const P2 = FXP[pal];
+  parts.push({ k: 'flash', x, y, r: 13 * big, rot: R(-.3, .3), t: 0, life: .2, pal });
+  parts.push({ k: 'ring', x, y, r0: 3, r1: 22 * big, t: 0, life: .28, pal });
+  parts.push({ k: 'blot', x: x + dx * 7, y: y + R(-3, 3), r: R(1.8, 3) * big, t: 0, life: .6, sh: Array.from({ length: 11 }, () => R(.6, 1.3)), rot: R(0, TAU) });
+  for (let i = 0; i < n; i++) { const a = Math.atan2(R(-1.1, .3), dx) + R(-.6, .6), sp = R(80, 320) * big; parts.push({ k: 'drop', x, y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp - R(30, 120), r: R(.5, 1.8) * big, t: 0, life: 2.2, c: Math.random() < .75 ? VERM : '#7a1c1c' }); }
+  for (let i = 0; i < 7; i++) parts.push({ k: 'spark', x, y, a: Math.atan2(R(-.8, .8), dx) + (i % 2 ? Math.PI * R(.8, 1.2) : 0) * 0 + R(-.5, .5), l: R(8, 20) * big, v: R(260, 520), t: 0, life: R(.1, .18), pal });
+  soul(x, y, 4 * big);
 }
+function soul(x, y, n, s = 1) { for (let i = 0; i < n; i++) parts.push({ k: 'soul', x: x + R(-6, 6) * s, y: y + R(-6, 6) * s, vx: R(-30, 30), vy: R(-110, -50), r: R(2, 4.2) * s, t: 0, life: R(.5, .95), ph: R(0, TAU) }); }
 function smoke(x, y, n, s = 1, dark = .22) { for (let i = 0; i < n; i++) parts.push({ k: 'smoke', x: x + R(-8, 8) * s, y: y + R(-30, 0) * s, vx: R(-40, 40) * s, vy: R(-40, 10) * s, r: R(5, 12) * s, g: R(14, 30), t: 0, life: R(.5, .9), a: dark }); }
 function streaks(x, y, n, s = 1) { for (let i = 0; i < n; i++) { const a = R(0, TAU); parts.push({ k: 'streak', x, y: y - R(10, 60), a, l: R(14, 40) * s, v: R(120, 380), t: 0, life: R(.18, .35) }); } }
-function ghostSnap(a = .4) { const c = document.createElement('canvas'); c.width = cc.width; c.height = cc.height; c.getContext('2d').drawImage(cc, 0, 0); ghosts.push({ c, x: pl.x, y: pl.y, t: 0, life: .3, a }); if (ghosts.length > 10) ghosts.shift(); }
+function ghostSnap(a = .4) { const c = document.createElement('canvas'); c.width = cc.width; c.height = cc.height; const cg2 = c.getContext('2d'); cg2.drawImage(cc, 0, 0); cg2.globalCompositeOperation = 'source-atop'; cg2.fillStyle = 'rgba(92,192,240,.92)'; cg2.fillRect(0, 0, c.width, c.height); ghosts.push({ c, x: pl.x, y: pl.y, t: 0, life: .3, a }); if (ghosts.length > 10) ghosts.shift(); }
 
 // ------------------------------------------------------------------ combat
 function hitFoes(a) {
@@ -433,9 +443,9 @@ function hitFoes(a) {
 }
 function damage(e, dmg, d, kb, lift) {
   e.hp -= dmg; e.vx = d * kb; e.vy = -lift - 40; e.hurt = .25; e.st = 'hurt'; e.st_t = 0;
-  splat(e.x, e.y - 46, d, dmg > 1 ? 22 : 13, dmg > 1 ? 1.5 : 1);
+  splat(e.x, e.y - 46, d, dmg > 1 ? 22 : 13, dmg > 1 ? 1.5 : 1, dmg > 1 ? 'fire' : 'spirit');
   combo++; comboT = 1.4; stop = Math.max(stop, dmg > 1 ? .13 : .065); cam.shake = Math.max(cam.shake, dmg > 1 ? 7 : 3.5);
-  if (e.hp <= 0) { e.st = 'die'; e.st_t = 0; smoke(e.x, e.y - 30, 16, 1.2, .3); }
+  if (e.hp <= 0) { e.st = 'die'; e.st_t = 0; soul(e.x, e.y - 40, 18, 1.4); parts.push({ k: 'ring', x: e.x, y: e.y - 40, r0: 6, r1: 40, t: 0, life: .4, pal: 'spirit' }); }
 }
 function startAtk(i) {
   const a = ATK[i]; pl.state = 'atk'; pl.atk = i; pl.t = 0; pl.struck = false; pl.buf = 0; pl.face0 = pl.face;
@@ -446,7 +456,7 @@ function doBlink() {
   const d = input.left ? -1 : input.right ? 1 : pl.face;
   pl.face = d; ghostSnap(.55);
   const ox = pl.x;
-  smoke(ox, pl.y - 40, 12, 1, .3); streaks(ox, pl.y, 12);
+  smoke(ox, pl.y - 40, 6, 1, .14); soul(ox, pl.y - 40, 10, 1.2); streaks(ox, pl.y, 12);
   pl.state = 'blink'; pl.t = 0; pl.hidden = true; pl.blink = { ox, tx: ox + d * 118, d }; pl.vx = 0;
 }
 
@@ -491,7 +501,7 @@ function update(dt) {
     pl.hidden = pl.t < .11; target = POSE.blinkOut; rate = 60;
     if (pl.t >= .11 && pl.blink) {
       const b = pl.blink; pl.x = b.tx; pl.blink = null;
-      smoke(pl.x, pl.y - 40, 10, 1, .28); streaks(pl.x, pl.y, 8, .8);
+      soul(pl.x, pl.y - 40, 8, 1.1); parts.push({ k: 'ring', x: pl.x, y: pl.y - 40, r0: 30, r1: 4, t: 0, life: .2, pal: 'spirit' }); streaks(pl.x, pl.y, 8, .8);
       line(b.ox, pl.y - 44, b.tx, pl.y - 40, 8, .4);
       foes.forEach(e => { if (e.st !== 'die' && e.st !== 'in' && (e.x - b.ox) * b.d > -6 && (e.x - b.tx) * b.d < 10) { const ee = e; setTimeout(() => damage(ee, 1, b.d, 120, 60), 70); } });
       const near = foes.filter(e => e.st !== 'die').sort((a, c) => Math.abs(a.x - pl.x) - Math.abs(c.x - pl.x))[0];
@@ -509,7 +519,7 @@ function update(dt) {
         pl.pose = Object.assign({}, a.wind); ghostSnap(.45);
         slash(a.fx, pl.x, pl.y, pl.face); pl.vx = pl.face * a.lunge;
         const n = hitFoes(a);
-        if (a.leap) { cam.shake = 9; stop = Math.max(stop, .09); slow = .25; slowK = .3; cam.z = 1.12; smoke(pl.x + pl.face * 20, 0, 14, 1.4, .25); for (let i = -1; i <= 1; i += 2) line(pl.x + pl.face * 14, -2, pl.x + pl.face * 14 + i * 90, -1, 5, .45); }
+        if (a.leap) { cam.shake = 9; stop = Math.max(stop, .09); slow = .25; slowK = .3; cam.z = 1.12; smoke(pl.x + pl.face * 20, 0, 14, 1.4, .25); for (let i = -1; i <= 1; i += 2) line(pl.x + pl.face * 14, -2, pl.x + pl.face * 14 + i * 90, -1, 5, .45, 0, 'fire'); parts.push({ k: 'quake', x: pl.x + pl.face * 14, t: 0, life: .5 }); for (let i = 0; i < 14; i++) parts.push({ k: 'ember', x: pl.x + pl.face * 14 + R(-40, 40), y: -1, vx: R(-60, 60), vy: R(-260, -90), r: R(.6, 1.4), t: 0, life: R(.5, 1) }); }
         if (!n) cam.shake = Math.max(cam.shake, 1.5);
       }
     }
@@ -568,7 +578,7 @@ function update(dt) {
   foes.forEach(e => {
     e.t += dt; e.st_t += dt; e.hurt -= dt;
     if (e.st === 'in') { e.alpha = Math.min(1, e.alpha + dt * 2); if (e.alpha >= 1) e.st = 'float'; }
-    if (e.st === 'die') { e.alpha -= dt * 2.4; e.y -= 20 * dt; if (Math.random() < .5) smoke(e.x, e.y - 30, 1, .8, .2); }
+    if (e.st === 'die') { e.alpha -= dt * 2.4; e.y -= 20 * dt; if (Math.random() < .6) soul(e.x, e.y - 34, 1, 1); }
     const dx = pl.x - e.x; e.face = Math.sign(dx) || 1;
     if (e.st === 'float') { e.vx = lerp(e.vx, Math.abs(dx) > 34 ? Math.sign(dx) * 38 : 0, 1 - Math.exp(-2 * dt)); }
     if (e.st === 'hurt') { e.vx *= Math.exp(-5 * dt); if (e.st_t > .45) e.st = 'float'; }
@@ -583,10 +593,12 @@ function update(dt) {
     p.t += dt;
     if (p.k === 'drop') { p.vy += 900 * dt; p.x += p.vx * dt; p.y += p.vy * dt; if (p.y >= 0) { p.k = 'stain'; p.y = 0; p.t = 0; p.life = 2.2; p.r *= 1.8; } }
     if (p.k === 'smoke') { p.x += p.vx * dt; p.y += p.vy * dt; p.vy -= 20 * dt; p.r += p.g * dt; }
+    if (p.k === 'soul') { p.x += p.vx * dt; p.y += p.vy * dt; p.vx *= Math.exp(-3 * dt); }
+    if (p.k === 'ember') { p.vy += 500 * dt; p.x += p.vx * dt; p.y += p.vy * dt; if (p.y > 0) p.t = p.life; }
   });
   for (let i = parts.length - 1; i >= 0; i--) if (parts[i].t > parts[i].life) parts.splice(i, 1);
   ghosts.forEach(g => g.t += dt); for (let i = ghosts.length - 1; i >= 0; i--) if (ghosts[i].t > ghosts[i].life) ghosts.splice(i, 1);
-  if ((pl.state === 'run' && Math.abs(pl.vx) > 150 && Math.random() < dt * 10) || (pl.state === 'atk' && Math.random() < dt * 14)) ghostSnap(.22);
+  if ((pl.state === 'run' && Math.abs(pl.vx) > 150 && Math.random() < dt * 10) || (pl.state === 'atk' && Math.random() < dt * 14)) ghostSnap(.15);
 
   // camera
   const lookX = pl.x + pl.face * 30;
@@ -649,22 +661,23 @@ function drawFx() {
       const w = o.w * Math.pow(Math.sin(Math.PI * clamp(u * 1.02, 0, 1)), .55) * (1 - .55 * p) * (i === N ? .3 : 1);
       top.push([x - dy * w * .7, y + dx * w * .7]); bot.push([x + dy * w * .3, y - dx * w * .3]);
     });
-    g.globalAlpha = 1 - Math.pow(p, 2.2);
-    g.fillStyle = INK; g.beginPath(); g.moveTo(top[0][0], top[0][1]); top.forEach(q => g.lineTo(q[0], q[1])); bot.reverse().forEach(q => g.lineTo(q[0], q[1])); g.closePath(); g.fill();
-    // dry-brush bristle gaps
+    const C = FXP[o.pal || 'spirit'], fade = 1 - Math.pow(p, 2.2), poly = (A, B) => { g.beginPath(); g.moveTo(A[0][0], A[0][1]); A.forEach(q => g.lineTo(q[0], q[1])); for (let i = B.length - 1; i >= 0; i--) g.lineTo(B[i][0], B[i][1]); g.closePath(); };
+    // wash body with a soft glow
+    g.globalAlpha = fade; g.shadowColor = C.glow; g.shadowBlur = 9 * S * DPR; g.fillStyle = C.body; poly(top, bot); g.fill(); g.shadowBlur = 0;
+    // a hot core riding the outer (cutting) edge
+    const inner = top.map((q, i) => [lerp(q[0], bot[i][0], .34), lerp(q[1], bot[i][1], .34)]);
+    g.globalAlpha = fade * (1 - p * .6); g.fillStyle = C.core; poly(top, inner); g.fill();
+    // painted edge so it still reads as a brush stroke
+    g.globalAlpha = fade * .8; g.strokeStyle = C.edge; g.lineWidth = .45; g.beginPath(); top.forEach((q, i) => i ? g.lineTo(q[0], q[1]) : g.moveTo(q[0], q[1])); g.stroke();
+    // dry-brush bristle gaps through the wash
     g.lineCap = 'butt'; g.strokeStyle = PAPER;
     seed = Math.floor(o.seed) + 1;
-    for (let j = 0; j < 5; j++) {
-      const off = -.45 + .8 * (j + rnd() * .6) / 5; g.lineWidth = .2 + rnd() * .35; g.globalAlpha = (1 - Math.pow(p, 2.2)) * (.2 + rnd() * .35) * (.4 + p);
+    for (let j = 0; j < 4; j++) {
+      const off = .35 + .6 * (j + rnd() * .6) / 4; g.lineWidth = .2 + rnd() * .3; g.globalAlpha = fade * (.25 + rnd() * .3) * (.3 + p);
       g.setLineDash([14 + rnd() * 50, 1 + rnd() * 4, 4 + rnd() * 20, 2 + rnd() * 8]); g.lineDashOffset = rnd() * 60;
-      g.beginPath();
-      pts.forEach(([u, x, y], i) => { const t2 = top[i], b2 = bot[bot.length - 1 - i]; const k2 = (off + .6) / 1.0; const X = lerp(t2[0], b2[0], k2), Y = lerp(t2[1], b2[1], k2); i ? g.lineTo(X, Y) : g.moveTo(X, Y); });
-      g.stroke();
+      g.beginPath(); top.forEach((t2, i) => { const b2 = bot[i]; const X = lerp(t2[0], b2[0], off), Y = lerp(t2[1], b2[1], off); i ? g.lineTo(X, Y) : g.moveTo(X, Y); }); g.stroke();
     }
     g.setLineDash([]);
-    // underworld glint along the cutting edge
-    g.globalAlpha = (1 - p) * .85; g.strokeStyle = SPIRIT; g.lineWidth = .7; g.shadowColor = SPIRIT; g.shadowBlur = 4 * S * DPR;
-    g.beginPath(); top.slice(Math.floor(N * .45)).forEach((q, i) => i ? g.lineTo(q[0], q[1]) : g.moveTo(q[0], q[1])); g.stroke(); g.shadowBlur = 0;
     g.globalAlpha = 1;
   });
 }
@@ -675,14 +688,35 @@ function drawParts(layer) {
     if (layer === 'back' && p.k !== 'stain' && p.k !== 'smoke') return;
     if (layer === 'front' && (p.k === 'stain' || p.k === 'smoke')) return;
     if (p.k === 'smoke') { const gr = g.createRadialGradient(p.x, p.y, 0, p.x, p.y, p.r); gr.addColorStop(0, `rgba(30,27,36,${p.a * (1 - k)})`); gr.addColorStop(1, 'rgba(30,27,36,0)'); g.fillStyle = gr; g.beginPath(); g.arc(p.x, p.y, p.r, 0, TAU); g.fill(); }
-    if (p.k === 'stain') { g.fillStyle = `rgba(18,16,22,${.55 * (1 - k)})`; g.beginPath(); g.ellipse(p.x, 0, p.r * 1.6, p.r * .35, 0, 0, TAU); g.fill(); }
-    if (p.k === 'drop') { g.fillStyle = INK; g.beginPath(); g.arc(p.x, p.y, p.r, 0, TAU); g.fill(); }
+    if (p.k === 'stain') { g.fillStyle = `rgba(150,36,30,${.5 * (1 - k)})`; g.beginPath(); g.ellipse(p.x, 0, p.r * 1.6, p.r * .35, 0, 0, TAU); g.fill(); }
+    if (p.k === 'drop') { g.fillStyle = p.c || VERM; g.beginPath(); g.arc(p.x, p.y, p.r, 0, TAU); g.fill(); }
+    if (p.k === 'flash') {
+      const C = FXP[p.pal], e = k < .25 ? easeOut(k / .25) : 1 - (k - .25) / .75, r = p.r * e;
+      g.save(); g.translate(p.x, p.y); g.rotate(p.rot); g.shadowColor = C.glow; g.shadowBlur = 10 * S * DPR; g.fillStyle = C.core;
+      const star = (L, w) => { g.beginPath(); for (let i = 0; i < 8; i++) { const a = i * Math.PI / 4, rr = i % 2 ? w : (i % 4 ? L * .55 : L); g.lineTo(Math.cos(a) * rr, Math.sin(a) * rr * .8); } g.closePath(); g.fill(); };
+      star(r * 1.6, r * .12); g.rotate(Math.PI / 4); star(r * .7, r * .1); g.restore();
+    }
+    if (p.k === 'ring') { const C = FXP[p.pal]; g.strokeStyle = C.body; g.globalAlpha = 1 - k; g.lineWidth = 2.2 * (1 - k) + .3; g.beginPath(); g.ellipse(p.x, p.y, lerp(p.r0, p.r1, easeOut(k)), lerp(p.r0, p.r1, easeOut(k)) * .8, 0, 0, TAU); g.stroke(); g.globalAlpha = 1; }
+    if (p.k === 'spark') { const C = FXP[p.pal], d = p.v * p.t; g.strokeStyle = C.core; g.shadowColor = C.glow; g.shadowBlur = 4 * S * DPR; g.lineWidth = 1.1 * (1 - k); g.lineCap = 'round'; g.beginPath(); g.moveTo(p.x + Math.cos(p.a) * d, p.y + Math.sin(p.a) * d); g.lineTo(p.x + Math.cos(p.a) * (d + p.l * (1 - k)), p.y + Math.sin(p.a) * (d + p.l * (1 - k))); g.stroke(); g.shadowBlur = 0; }
+    if (p.k === 'soul') {
+      // ghost-fire: a rising blue teardrop flame with a white heart
+      const x = p.x + Math.sin(p.ph + p.t * 9) * 2.5, r = p.r * (1 - k * .7), a = 1 - k;
+      const gr = g.createRadialGradient(x, p.y, 0, x, p.y, r * 1.8); gr.addColorStop(0, `rgba(240,252,255,${a})`); gr.addColorStop(.35, `rgba(90,195,245,${.85 * a})`); gr.addColorStop(1, 'rgba(40,140,220,0)');
+      g.fillStyle = gr; g.beginPath(); g.moveTo(x, p.y - r * 2.6); g.quadraticCurveTo(x + r * 1.3, p.y - r * .2, x, p.y + r); g.quadraticCurveTo(x - r * 1.3, p.y - r * .2, x, p.y - r * 2.6); g.fill();
+    }
+    if (p.k === 'ember') { g.fillStyle = `rgba(255,${180 - k * 120 | 0},70,${1 - k})`; g.beginPath(); g.arc(p.x, p.y, p.r * (1 - k * .5), 0, TAU); g.fill(); }
+    if (p.k === 'quake') {
+      // ground split: two red-gold cracks running out, with a flattened shock ring
+      const e = easeOut(k / .5), a = 1 - k; g.strokeStyle = `rgba(214,58,40,${a})`; g.lineWidth = 1.4 * a + .3;
+      for (let sd = -1; sd <= 1; sd += 2) { g.beginPath(); g.moveTo(p.x, 0); for (let i = 1; i <= 6; i++) g.lineTo(p.x + sd * i * 12 * e, (i % 2 ? 1.2 : -.4) * e); g.stroke(); }
+      g.strokeStyle = `rgba(255,200,110,${a * .9})`; g.lineWidth = 1.2 * a; g.beginPath(); g.ellipse(p.x, 0, 70 * e, 9 * e, 0, 0, TAU); g.stroke();
+    }
     if (p.k === 'blot') {
-      const s = easeOut(k / .15) * (1 + k * .15); g.fillStyle = `rgba(18,16,22,${.9 * (1 - k * k)})`; g.beginPath();
+      const s = easeOut(k / .15) * (1 + k * .15); g.fillStyle = `rgba(207,58,44,${.7 * (1 - k)})`; g.beginPath();
       p.sh.forEach((m, i) => { const a = p.rot + i / p.sh.length * TAU, r = p.r * m * s; const x = p.x + Math.cos(a) * r, y = p.y + Math.sin(a) * r; i ? g.lineTo(x, y) : g.moveTo(x, y); }); g.closePath(); g.fill();
     }
-    if (p.k === 'flick') { const e = easeOut(k / .4); g.strokeStyle = `rgba(18,16,22,${1 - k})`; g.lineWidth = 1.4 * (1 - k); g.lineCap = 'round'; g.beginPath(); g.moveTo(p.x + Math.cos(p.a) * p.l * e * .3, p.y + Math.sin(p.a) * p.l * e * .3); g.lineTo(p.x + Math.cos(p.a) * p.l * e, p.y + Math.sin(p.a) * p.l * e); g.stroke(); }
-    if (p.k === 'streak') { const d = p.v * p.t; g.strokeStyle = `rgba(18,16,22,${.8 * (1 - k)})`; g.lineWidth = 1.1 * (1 - k); g.beginPath(); g.moveTo(p.x + Math.cos(p.a) * d, p.y + Math.sin(p.a) * d); g.lineTo(p.x + Math.cos(p.a) * (d + p.l), p.y + Math.sin(p.a) * (d + p.l)); g.stroke(); }
+    if (p.k === 'flick') { const e = easeOut(k / .4); g.strokeStyle = `rgba(207,58,44,${1 - k})`; g.lineWidth = 1.4 * (1 - k); g.lineCap = 'round'; g.beginPath(); g.moveTo(p.x + Math.cos(p.a) * p.l * e * .3, p.y + Math.sin(p.a) * p.l * e * .3); g.lineTo(p.x + Math.cos(p.a) * p.l * e, p.y + Math.sin(p.a) * p.l * e); g.stroke(); }
+    if (p.k === 'streak') { const d = p.v * p.t; g.strokeStyle = `rgba(70,175,230,${.7 * (1 - k)})`; g.lineWidth = 1.1 * (1 - k); g.beginPath(); g.moveTo(p.x + Math.cos(p.a) * d, p.y + Math.sin(p.a) * d); g.lineTo(p.x + Math.cos(p.a) * (d + p.l), p.y + Math.sin(p.a) * (d + p.l)); g.stroke(); }
     if (p.k === 'seal') { g.fillStyle = `rgba(179,38,43,${.9 * (1 - k)})`; for (let i = 0; i < 4; i++) { const a = i * 1.7 + p.r, d = p.r * (.6 + k * 2.4) * (i % 2 ? .6 : 1); g.beginPath(); g.arc(p.x + Math.cos(a) * d, p.y + Math.sin(a) * d * .8, (i ? .9 : 1.6) * (1 - k * .5), 0, TAU); g.fill(); } }
   });
 }
