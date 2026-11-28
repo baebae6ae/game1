@@ -12,6 +12,7 @@ import { InkFX, Pal } from '../ink/fx';
 import { paperURL } from '../ink/stage';
 import { buildWorld } from '../ink/world3d';
 import { portrait } from '../ink/portrait';
+import { SpriteHero, useSprite, onSpritesReady, drawSprite } from '../ink/sprites';
 import { PLAYERS, ORDER, ATK, ETYPE, EType, PlayerCfg, CHAPTERS, UPGRADES, Upgrade, RANKS } from './data';
 import { Hud } from './hud';
 
@@ -54,12 +55,16 @@ export function startGame(stage: HTMLElement, hooks: GameHooks) {
     hazards: [] as { x: number; r: number; t: number; life: number; tick: number }[], arrows: [] as { x: number; y: number; vx: number; vy: number; life: number }[],
     says: [] as { e: Enemy; text: string }[] };
   const waves = () => CHAPTERS[G.chapter].waves;
-  const heroes: Partial<Record<HeroId, InkHero>> = {};
-  const heroOf = (id: string) => (heroes[id as HeroId] ||= new InkHero(id as HeroId));
+  type Hero = InkHero | SpriteHero;
+  const heroes: Record<string, Hero> = {};
+  /** The hero's look: hand-picked pixel sprites when chosen and loaded, otherwise the rigged ink silhouette. */
+  const heroOf = (id: string): Hero => { const k = (useSprite(id) ? 'dot:' : 'ink:') + id; return (heroes[k] ||= useSprite(id) ? new SpriteHero(id as HeroId) : new InkHero(id as HeroId)); };
+  const refreshHeroes = () => { pl.hero = heroOf(pl.cfg.id); pl.hero.face = pl.face; for (const k in extras) delete extras[k]; };
+  onSpritesReady(() => refreshHeroes());
   const pl = {
     cfg: PLAYERS.gangrim as PlayerCfg, x: -6, y: 0, vx: 0, vy: 0, face: 1, ground: true, jumps: 0, airBlinks: 0, airAtk: 0, st: 'move', t: 0, atk: null as string | null,
     hitSet: new Set<number>(), hitN: 0, fxDone: false, iframe: 0, flick: 0, blinkCd: 0, specCd: 0, hp: 90, rot: 0, rotV: 0, runP: 0, flash: 0,
-    lastAtkEnd: -9, sq: 0, lastNext: null as string | null, launched: false, arcPending: null as any, hero: heroOf('gangrim'), down: 0,
+    lastAtkEnd: -9, sq: 0, lastNext: null as string | null, launched: false, arcPending: null as any, hero: heroOf('gangrim') as Hero, down: 0,
     sealT: 0, recent: [] as string[], hurtV: 0, maxHp: 90,
   };
   const pal = (): Pal => PAL[pl.cfg.id];
@@ -257,7 +262,7 @@ export function startGame(stage: HTMLElement, hooks: GameHooks) {
     if (G.gauge < 100 || G.ult || G.chain || pl.st === 'leap') return;
     G.gauge = 0; G.ult = { id: pl.cfg.ult, t: 0, n: 0, stepT: 0, phase: 0, cam: { yaw: .78, d: 12.5, ty: 2.4 }, release: false };
     pl.st = 'ult'; pl.t = 0; pl.iframe = 99; pl.rot = 0;
-    hud.cutin(pl.cfg.ultName, portrait(pl.cfg.id as HeroId, 'g4w', 240, 240));
+    hud.cutin(pl.cfg.ultName, useSprite(pl.cfg.id) ? drawSprite(Object.assign(document.createElement('canvas'), { width: 300, height: 300 }), pl.cfg.id as HeroId, 'atk2', 0, 1.1) : portrait(pl.cfg.id as HeroId, 'g4w', 240, 240));
     sfx.charge(); hud.flash = Math.max(hud.flash, .16);
   }
 
@@ -721,6 +726,27 @@ export function startGame(stage: HTMLElement, hooks: GameHooks) {
     return [D.idle(G.t), 26];
   }
 
+  /** Which still to show for the current action, plus a little anticipation, lunge and squash in code. */
+  const SFRAME: Record<string, string> = { g1: 'atk1', a1: 'atk1', g2: 'atk2', a2: 'atk2', up: 'atk2', g3: 'atk3', g4: 'atk4', a4: 'atk4', a3: 'atk1' };
+  function spritePose(h: SpriteHero) {
+    let f = 'idle', lean = 0, push = 0; const st = pl.st;
+    if (st === 'atk' && pl.atk) {
+      const A = ATK[pl.atk], last = A.hit[A.hit.length - 1]; f = SFRAME[A.pose] || 'atk1';
+      if (pl.t < A.hit[0] * .75) { lean = -.12; push = -6; }              // wind-up: rear back
+      else if (pl.t < last + .07) { lean = .05; push = 5; }                 // strike: snap forward
+    }
+    else if (st === 'blink') f = 'dash';
+    else if (st === 'slam') { f = 'atk4'; lean = .15; }
+    else if (st === 'hurt') { f = 'hurt'; lean = -.22; push = -4; }
+    else if (st === 'leap') f = pl.vy > 0 ? 'jump' : 'atk4';
+    else if (st === 'chain') f = G.chain && G.chain.phase === 0 ? (G.chain.i % 2 ? 'atk2' : 'atk1') : 'idle';
+    else if (st === 'ult') { const U = G.ult; f = !U || U.phase === 0 ? 'idle' : U.phase === 1 ? (U.n % 2 ? 'atk2' : 'atk1') : 'atk4'; }
+    else if (G.over && pl.hp <= 0) f = 'hurt';
+    else if (!pl.ground) f = pl.vy > 1 ? 'jump' : 'run1';
+    else if (Math.abs(pl.vx) > 1) f = Math.floor(pl.runP / 1.6) % 2 ? 'run2' : 'run1';
+    h.frame = f; h.lean = lean; h.push = push;
+  }
+
   // ------------------------------------------------------------ camera + rendering
   const DEF_D = 16.2;   // resting camera distance: about ten metres of the z = 0 plane fill the screen height
   const cam = { x: -3.4, y: 2.6, d: DEF_D, yaw: 0 };
@@ -742,7 +768,7 @@ export function startGame(stage: HTMLElement, hooks: GameHooks) {
   function worldTf() { const k = kz(); g.setTransform(k, 0, 0, k, -X(PANE.x0) * k, (PANE.y0 + PANE.h) / BU * k); }
   const V3 = new THREE.Vector3();
   const toScreen = (x: number, y: number) => { V3.set(x, y, 0).project(camera); return { x: (V3.x * .5 + .5) * W * DPR, y: (-V3.y * .5 + .5) * H * DPR, ok: V3.z < 1 }; };
-  function blitHero(h: InkHero, x: number, y: number, rot: number, sq: number, alpha = 1, tint?: string) {
+  function blitHero(h: Hero, x: number, y: number, rot: number, sq: number, alpha = 1, tint?: string) {
     h.render(tint);
     g.save(); g.translate(X(x), Y(y));
     if (rot) { g.translate(0, Y(PIV)); g.rotate(-rot); g.translate(0, -Y(PIV)); }
@@ -771,7 +797,7 @@ export function startGame(stage: HTMLElement, hooks: GameHooks) {
     if (e.T.ranged && e.st === 'wind') { const k2 = e.t / e.T.wind; g.restore(); g.save(); g.strokeStyle = `rgba(179,38,43,${.15 + k2 * .5})`; g.lineWidth = .8 + k2; g.setLineDash([6, 5]); g.beginPath(); g.moveTo(X(e.x + e.face * .7), Y(e.y + 1.45)); g.lineTo(X(pl.x), Y(pl.y + 1.2)); g.stroke(); g.setLineDash([]); }
     g.restore(); g.globalAlpha = 1;
   }
-  const extras: Partial<Record<string, InkHero>> = {};
+  const extras: Record<string, Hero> = {};
   function render(rdt: number, dt: number) {
     // the pane follows the camera; it is a little wider than the view so a swinging camera never sees its edge
     const viewW = 2 * cam.d * Math.tan(THREE.MathUtils.degToRad(17)) * (W / H);
@@ -800,12 +826,13 @@ export function startGame(stage: HTMLElement, hooks: GameHooks) {
     // title-screen companions
     for (const id of ORDER) {
       if (id === pl.cfg.id || G.started) continue;
-      const h = extras[id] ||= new InkHero(id as HeroId); h.setScale(k); h.face = 1; h.update(h.def.idle(G.t + id.length), 20, rdt);
+      const h = extras[id] ||= heroOf(id); h.setScale(k); h.face = 1; h.update(h.def.idle(G.t + id.length), 20, rdt);
       blitHero(h, id === 'taeho' ? -9.6 : id === 'seolhwa' ? -2.6 : -6.2, 0, 0, 0);
     }
     // player
     const h = pl.hero; h.setScale(k); h.face = pl.face;
     const [tp, rate] = heroTarget();
+    if (h instanceof SpriteHero) spritePose(h);
     h.update(tp, rate, Math.max(dt, rdt * .15), pl.vx / BU, -pl.vy / BU);
     pl.sq = lerp(pl.sq, 0, .25);
     const down = G.over && pl.hp <= 0; if (down) pl.down = lerp(pl.down, pl.face * Math.PI / 2, .1);
@@ -964,7 +991,7 @@ export function startGame(stage: HTMLElement, hooks: GameHooks) {
   attract();
   hud.setAccent(pl.cfg.accent, pl.cfg.name);
   requestAnimationFrame(frame);
-  const api = { G, pl, enemies, newRun, startChapter, upgradeChoices, applyUpgrade, toTitle, setPaused, setChar: (id: string) => setChar(id), result, debugEnd: (c: boolean) => hooks.onEnd(result(c)), spawn: (t: string, x: number) => spawnEnemy(t, x), spawnBoss, fx, cam, world };
+  const api = { refreshHeroes, G, pl, enemies, newRun, startChapter, upgradeChoices, applyUpgrade, toTitle, setPaused, setChar: (id: string) => setChar(id), result, debugEnd: (c: boolean) => hooks.onEnd(result(c)), spawn: (t: string, x: number) => spawnEnemy(t, x), spawnBoss, fx, cam, world };
   (window as any).__janyeong = api;
   return api;
 }

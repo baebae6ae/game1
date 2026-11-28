@@ -3,6 +3,7 @@ import { setMuted, muted, initAudio, sfx, music } from './core/audio';
 import { PROLOGUE, Screen, buildCards, markCards, showResult, bestLine, showUpgrades } from './ui/screens';
 import { ORDER, CHAPTERS } from './game/data';
 import type { RunResult } from './game/game';
+import { artMode, setArt } from './ink/sprites';
 
 const app = document.getElementById('app')!;
 const stage = document.getElementById('stage')!;
@@ -48,6 +49,8 @@ function pause() { if (screen !== 'play' && screen !== 'chapter') return; game?.
 function resume() { game?.setPaused(false); go('play'); }
 function toTitle() { game?.setPaused(false); game?.toTitle(); go('title'); }
 
+const artLabel = () => (artMode() === 'dot' ? '캐릭터 그림 · 도트' : '캐릭터 그림 · 수묵');
+document.getElementById('artBtn')!.textContent = artLabel();
 buildCards(cards, id => { pick = id; markCards(cards, id); sfx.blink(); }, id => { pick = id; launch(); });
 
 app.addEventListener('click', e => {
@@ -56,6 +59,7 @@ app.addEventListener('click', e => {
   if (a === 'story') { lines = PROLOGUE; afterStory = () => toSelect(); go('story'); story(0); }
   else if (a === 'help') { back = screen; go('help'); }
   else if (a === 'close') go(back);
+  else if (a === 'art') { setArt(artMode() === 'dot' ? 'ink' : 'dot'); b.textContent = artLabel(); (game as any)?.refreshHeroes(); }
   else if (a === 'sound') { setMuted(!muted); b.textContent = muted ? '소리 꺼짐' : '소리 켜짐'; }
   else if (a === 'skip') afterStory();
   else if (a === 'back') go('title');

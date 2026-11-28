@@ -1,6 +1,7 @@
 // Still and gently animated portraits of the heroes for cards and the ultimate cut-in.
 import { InkHero, HeroId, BOX } from './heroes';
 import type { Pose } from './rig';
+import { useSprite, drawSprite } from './sprites';
 
 const cache: Partial<Record<HeroId, InkHero>> = {};
 function poseOf(h: InkHero, name: string, t: number): Pose {
@@ -11,6 +12,7 @@ function poseOf(h: InkHero, name: string, t: number): Pose {
 }
 /** Draw a hero filling `out` (feet at the bottom, centred). */
 export function drawHero(out: HTMLCanvasElement, id: HeroId, pose: string, t = 0, settle = false) {
+  if (useSprite(id)) return drawSprite(out, id, pose === 'idle' ? 'idle' : 'atk1', t);
   const h = (cache[id] ||= new InkHero(id));
   const tall = 150; // ink units shown from the feet up
   const ck = out.height / tall; h.setScale(ck); h.face = 1;
