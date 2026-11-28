@@ -12,7 +12,7 @@ export class Hud {
   private hpBar = $('hpBar'); private gBar = $('gBar'); private gBox = $('gBox'); private hpTxt = $('hpTxt'); private gTxt = $('gTxt'); private hpName = $('hpName');
   private cut = $('cutin'); private cutT = $('cutT');
   private bossEl = $('boss'); private bossName = $('bossName'); private bossBar = $('bossBar'); private bossShell = $('bossShell'); private wipeEl = $('wipe');
-  private styleTxt = ''; private rainOn = 0; private drops: { x: number; y: number; v: number; l: number }[] = [];
+  private teamEl = $('team'); private teamKey = ''; private styleTxt = ''; private rainOn = 0; private drops: { x: number; y: number; v: number; l: number }[] = [];
   private fx: CanvasRenderingContext2D;
   private waveTO = 0; private last = '';
   dmg: DmgNum[] = []; letter = 0; flash = 0;
@@ -23,6 +23,11 @@ export class Hud {
     if (n <= 0) { this.comboEl.classList.remove('on'); return; }
     this.comboN.textContent = String(n); this.comboEl.classList.add('on');
     this.comboEl.classList.remove('pop'); void this.comboEl.offsetWidth; this.comboEl.classList.add('pop');
+  }
+  /** The three heroes' own health; benched heroes show that they are recovering. */
+  team(list: { name: string; hp: number; max: number; active: boolean; ko: boolean; regen: boolean; accent: string }[]) {
+    const key = list.map(t => `${t.name}${Math.round(t.hp / t.max * 50)}${t.active}${t.ko}${t.regen}`).join('|'); if (key === this.teamKey) return; this.teamKey = key;
+    this.teamEl.innerHTML = list.map(t => `<div class="tm${t.active ? ' on' : ''}${t.ko ? ' ko' : ''}${t.regen ? ' rg' : ''}" style="--c:${t.accent}"><b>${t.name}</b><i><u style="transform:scaleX(${Math.max(0, t.hp / t.max).toFixed(3)})"></u></i><em>${t.ko ? '기절' : t.regen ? '회복' : ''}</em></div>`).join('');
   }
   /** Style rank under the combo counter. */
   style(v: number) { let r = ''; for (const [k, t] of RANKS) if (v >= k) { r = t; break; } if (r !== this.styleTxt) { this.styleTxt = r; this.comboR.textContent = r; this.comboR.dataset.r = r.split(' ')[0]; } }
@@ -46,7 +51,7 @@ export class Hud {
   bars(hp: number, hpMax: number, gauge: number) {
     const s = Math.round(hp) + '|' + Math.floor(gauge) + '|' + hpMax; if (s === this.last) return; this.last = s;
     this.hpBar.style.transform = `scaleX(${hp / hpMax})`; this.gBar.style.transform = `scaleX(${gauge / 100})`;
-    this.hpTxt.textContent = Math.round(hp) + ' / ' + hpMax; this.gTxt.textContent = gauge >= 100 ? '필살 가능' : Math.floor(gauge) + '%';
+    this.hpTxt.textContent = Math.round(hp) + ' / ' + hpMax; this.gTxt.textContent = gauge >= 100 ? '필살 가능 [F]' : Math.floor(gauge) + '%';
     this.gBox.classList.toggle('full', gauge >= 100);
   }
   tick(rdt: number) { this.flashEl.style.opacity = this.flash.toFixed(3); this.flash = Math.max(0, this.flash - rdt * 3.2); }

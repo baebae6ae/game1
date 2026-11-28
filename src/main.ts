@@ -73,20 +73,20 @@ document.getElementById('sStory')!.addEventListener('click', e => { if (!(e.targ
 
 window.addEventListener('keydown', e => {
   if (screen === 'upgrade' && ['Digit1', 'Digit2', 'Digit3'].includes(e.code)) { e.preventDefault(); (document.querySelectorAll<HTMLElement>('#ups .up')[+e.code.slice(5) - 1])?.click(); return; }
-  if (screen === 'story') { if (e.code === 'Escape') afterStory(); else if (['Enter', 'Space', 'KeyJ'].includes(e.code)) { e.preventDefault(); story(storyI + 1); } return; }
+  if (screen === 'story') { if (e.code === 'Escape') afterStory(); else if (['Enter', 'Space', 'KeyZ'].includes(e.code)) { e.preventDefault(); story(storyI + 1); } return; }
   if (screen === 'select') {
     const i = ORDER.indexOf(pick);
     if (['ArrowLeft', 'KeyA'].includes(e.code)) { pick = ORDER[(i + 2) % 3]; markCards(cards, pick); }
-    else if (['ArrowRight', 'KeyD'].includes(e.code)) { pick = ORDER[(i + 1) % 3]; markCards(cards, pick); }
+    else if (['ArrowRight', 'KeyS'].includes(e.code)) { pick = ORDER[(i + 1) % 3]; markCards(cards, pick); }
     else if (['Digit1', 'Digit2', 'Digit3'].includes(e.code)) { pick = ORDER[+e.code.slice(5) - 1]; markCards(cards, pick); }
-    else if (['Enter', 'KeyJ', 'Space'].includes(e.code)) { e.preventDefault(); launch(); return; }
+    else if (['Enter', 'KeyZ', 'Space'].includes(e.code)) { e.preventDefault(); launch(); return; }
     else if (e.code === 'Escape') go('title');
     else return;
     (cards.querySelector(`[data-id="${pick}"]`) as HTMLElement)?.focus({ preventScroll: true }); return;
   }
   if (screen === 'pause' && (e.code === 'Escape' || e.code === 'KeyP')) { e.preventDefault(); resume(); return; }
   if (screen === 'help' && e.code === 'Escape') { go(back); return; }
-  if (screen === 'upgrade' && ['ArrowLeft', 'ArrowRight', 'KeyA', 'KeyD'].includes(e.code)) {
+  if (screen === 'upgrade' && ['ArrowLeft', 'ArrowRight', 'KeyA', 'KeyS'].includes(e.code)) {
     const b = [...document.querySelectorAll<HTMLElement>('#ups .up')], i = b.indexOf(document.activeElement as HTMLElement), d = ['ArrowLeft', 'KeyA'].includes(e.code) ? -1 : 1;
     b[(i + d + b.length) % b.length]?.focus(); e.preventDefault(); return;
   }

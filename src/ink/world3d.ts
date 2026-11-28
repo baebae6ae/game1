@@ -5,7 +5,7 @@ import * as THREE from 'three';
 import { TAU, srand, rnd } from './draw';
 
 const PAPER = 0xebe3d1;
-type Card = { mesh: THREE.Mesh; follow?: number };
+type Card = { mesh: THREE.Mesh; follow?: number; off?: number };
 
 function tex(c: HTMLCanvasElement, repeat = false) {
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4;
@@ -68,7 +68,7 @@ function wallArt() {
 }
 function pineArt(seed: number) {
   const [c, g] = canvas(512, 512); srand(seed);
-  g.translate(256, 512); g.scale(1.9, 1.9); g.strokeStyle = '#121016'; g.lineCap = 'round';
+  g.translate(256, 512); g.scale(1.9, 1.9); g.strokeStyle = '#5a3426'; g.lineCap = 'round';
   g.lineWidth = 7; g.beginPath(); g.moveTo(0, 0); g.bezierCurveTo(-6, -40, 18, -70, 4, -120); g.stroke();
   g.lineWidth = 4; for (const [a, b, c2, d] of [[0, -60, -50, -78], [6, -90, 48, -110], [3, -112, -30, -132]]) { g.beginPath(); g.moveTo(a, b); g.quadraticCurveTo((a + c2) / 2, b - 20, c2, d); g.stroke(); }
   g.fillStyle = 'rgba(18,16,22,.85)';
@@ -159,6 +159,137 @@ function moonArt() {
   return c;
 }
 
+// ------------------------------------------------------------ Korean set pieces (일월오봉도 peaks, hanok, 성문, 장승, 솟대, 장독대)
+/** Blue-green 청록 peaks in the manner of 일월오봉도: rounded summits, ink contours, short texture strokes, cloud bands. */
+function peaksArt(seed: number, n: number, top: string, bot: string, alpha: number, cloud: boolean) {
+  const [c, g] = canvas(2048, 640); srand(seed);
+  const peaks: [number, number, number][] = [];
+  for (let i = 0; i < n; i++) peaks.push([(i + .5) / n * 2048 + (rnd() - .5) * 120, 120 + rnd() * 160, 260 + rnd() * 160]);
+  peaks.sort((a, b) => b[1] - a[1]);  // far (short) first, tall ones overlap them
+  for (const [px, py, hw] of peaks.slice().reverse()) {
+    const gr = g.createLinearGradient(0, py, 0, 640); gr.addColorStop(0, top); gr.addColorStop(.75, bot); gr.addColorStop(1, 'rgba(235,227,209,0)');
+    g.globalAlpha = alpha; g.fillStyle = gr; g.beginPath(); g.moveTo(px - hw, 640);
+    g.bezierCurveTo(px - hw * .55, 640 - (640 - py) * .5, px - hw * .3, py + 10, px, py); g.bezierCurveTo(px + hw * .3, py + 10, px + hw * .55, 640 - (640 - py) * .5, px + hw, 640); g.closePath(); g.fill();
+    g.globalAlpha = alpha * .7; g.strokeStyle = 'rgba(20,40,38,.6)'; g.lineWidth = 2.4; g.stroke();
+    g.lineWidth = 1.6; g.strokeStyle = 'rgba(20,40,38,.35)';
+    for (let k = 0; k < 26; k++) { const u = rnd(), x = px + (u - .5) * hw * 1.3, y = py + 40 + rnd() * (640 - py) * .5; g.beginPath(); g.moveTo(x, y); g.lineTo(x + (rnd() - .5) * 8, y + 14 + rnd() * 26); g.stroke(); }
+  }
+  if (cloud) { g.globalAlpha = .85; g.fillStyle = 'rgba(244,240,230,.9)'; for (let i = 0; i < 7; i++) { const y = 380 + rnd() * 160, x = rnd() * 2048, w = 200 + rnd() * 300; g.beginPath(); g.ellipse(x, y, w, 16 + rnd() * 12, 0, 0, TAU); g.fill(); } }
+  g.globalAlpha = 1; return c;
+}
+/** 한옥: white plaster walls between timber posts, lattice doors, a stone base, grey tiles with a white ridge, 단청 under the eaves, a 청사초롱. */
+function hanokKArt(seed: number, two: boolean) {
+  const [c, g] = canvas(512, 384); srand(seed);
+  const x = 256, base = 372, bw = 290 + rnd() * 80, bh = 104;
+  g.fillStyle = '#7d7a76'; g.fillRect(x - bw / 2 - 14, base - 4, bw + 28, 16); g.strokeStyle = 'rgba(40,36,40,.5)'; g.lineWidth = 1.5; for (let i = 0; i < 8; i++) { g.beginPath(); g.moveTo(x - bw / 2 - 14 + i * (bw + 28) / 8, base - 4); g.lineTo(x - bw / 2 - 14 + i * (bw + 28) / 8, base + 12); g.stroke(); }
+  g.fillStyle = '#ece6d8'; g.fillRect(x - bw / 2, base - bh, bw, bh - 4);
+  const bays = 4;
+  for (let i = 0; i < bays; i++) {
+    const bx = x - bw / 2 + bw * i / bays, w = bw / bays;
+    if (i % 2 === 0 || rnd() < .5) { // 띠살문 lattice door
+      g.fillStyle = '#f4efe3'; g.fillRect(bx + 8, base - bh + 14, w - 16, bh - 26);
+      g.strokeStyle = '#6a4a34'; g.lineWidth = 2; g.strokeRect(bx + 8, base - bh + 14, w - 16, bh - 26);
+      g.lineWidth = 1; for (let k = bx + 13; k < bx + w - 10; k += 6) { g.beginPath(); g.moveTo(k, base - bh + 16); g.lineTo(k, base - 14); g.stroke(); }
+      for (const yy of [base - bh + 34, base - 40]) { g.beginPath(); g.moveTo(bx + 8, yy); g.lineTo(bx + w - 8, yy); g.stroke(); }
+    }
+  }
+  g.fillStyle = '#4b3527'; for (let i = 0; i <= bays; i++) g.fillRect(x - bw / 2 + bw * i / bays - 5, base - bh, 10, bh);
+  g.fillRect(x - bw / 2, base - bh, bw, 8);
+  const roof = (ry: number, rw: number, rh: number) => {
+    // 단청 band under the eaves
+    const db = 10; g.fillStyle = '#2e7a63'; g.fillRect(x - rw * .42, ry - 2, rw * .84, db);
+    for (let k = x - rw * .42 + 6; k < x + rw * .42; k += 18) { g.fillStyle = '#b23a2e'; g.fillRect(k, ry, 6, db - 4); g.fillStyle = '#f2ead6'; g.beginPath(); g.arc(k + 12, ry + db / 2 - 1, 2.2, 0, TAU); g.fill(); }
+    g.fillStyle = '#3a3d45'; g.beginPath();
+    g.moveTo(x - rw * .6, ry - rh * .42); g.quadraticCurveTo(x - rw * .44, ry + rh * .04, x - rw * .2, ry - 2); g.lineTo(x + rw * .2, ry - 2); g.quadraticCurveTo(x + rw * .44, ry + rh * .04, x + rw * .6, ry - rh * .42);
+    g.quadraticCurveTo(x + rw * .42, ry - rh * .38, x + rw * .32, ry - rh); g.lineTo(x - rw * .32, ry - rh); g.quadraticCurveTo(x - rw * .42, ry - rh * .38, x - rw * .6, ry - rh * .42); g.fill();
+    g.strokeStyle = 'rgba(200,204,214,.28)'; g.lineWidth = 2; for (let i = -9; i <= 9; i++) { g.beginPath(); g.moveTo(x + i * rw * .033, ry - rh * .96); g.lineTo(x + i * rw * .052, ry - 6); g.stroke(); }
+    g.fillStyle = '#e4ded0'; g.fillRect(x - rw * .33, ry - rh * 1.06, rw * .66, rh * .09);   // 용마루, white mortar ridge
+    g.fillStyle = '#3a3d45'; g.fillRect(x - rw * .34, ry - rh * 1.14, rw * .68, rh * .08);
+    g.fillStyle = '#e4ded0'; for (const sx of [-1, 1]) { g.beginPath(); g.arc(x + sx * rw * .58, ry - rh * .44, 4, 0, TAU); g.fill(); }
+  };
+  if (two) { g.fillStyle = '#ece6d8'; g.fillRect(x - bw * .3, base - bh * 2, bw * .6, bh * .82); g.fillStyle = '#4b3527'; g.fillRect(x - bw * .3, base - bh * 2, 8, bh * .82); g.fillRect(x + bw * .3 - 8, base - bh * 2, 8, bh * .82); roof(base - bh * 1.98, bw * .95, bh * .5); }
+  roof(base - bh, bw * 1.25, bh * .66);
+  if (rnd() < .65) { // 청사초롱
+    const lx = x + bw * (rnd() - .5) * .6, ly = base - bh * .52;
+    const gr = g.createRadialGradient(lx, ly, 0, lx, ly, 44); gr.addColorStop(0, 'rgba(240,150,90,.45)'); gr.addColorStop(1, 'rgba(240,150,90,0)'); g.fillStyle = gr; g.beginPath(); g.arc(lx, ly, 44, 0, TAU); g.fill();
+    g.fillStyle = '#2f4f9a'; g.fillRect(lx - 10, ly - 16, 20, 7); g.fillRect(lx - 10, ly + 9, 20, 7);
+    g.fillStyle = '#c23b33'; g.fillRect(lx - 11, ly - 9, 22, 18); g.fillStyle = 'rgba(255,220,170,.5)'; g.fillRect(lx - 4, ly - 9, 8, 18);
+    g.fillStyle = '#c23b33'; g.fillRect(lx - 1, ly + 16, 2, 10);
+  }
+  return c;
+}
+/** 돌담: a rubble stone wall with a tiled cap. */
+function stoneWallArt() {
+  const [c, g] = canvas(1024, 120); srand(3);
+  g.fillStyle = '#9a958c'; g.fillRect(0, 34, 1024, 86);
+  for (let row = 0; row < 4; row++) for (let x = (row % 2) * 20; x < 1040; x += 34 + rnd() * 18) {
+    const y = 40 + row * 20 + rnd() * 4, w = 30 + rnd() * 18, h = 16 + rnd() * 5, t = 150 + rnd() * 50 | 0;
+    g.fillStyle = `rgb(${t},${t - 4},${t - 10})`; g.beginPath(); g.ellipse(x, y + h / 2, w / 2, h / 2, (rnd() - .5) * .2, 0, TAU); g.fill();
+    g.strokeStyle = 'rgba(50,46,44,.5)'; g.lineWidth = 1.4; g.stroke();
+  }
+  g.fillStyle = '#3a3d45'; g.beginPath(); g.moveTo(0, 38); for (let x = 0; x <= 1024; x += 48) g.quadraticCurveTo(x + 24, 20, x + 48, 38); g.lineTo(1024, 44); g.lineTo(0, 44); g.fill();
+  g.fillStyle = '#e4ded0'; g.fillRect(0, 22, 1024, 5);
+  return c;
+}
+/** 성문: a stone gate with an arched passage and a two-tier wooden pavilion. */
+function gateKArt() {
+  const [c, g] = canvas(1024, 768); const cx = 512, base = 760;
+  g.fillStyle = '#8f8a80'; g.beginPath(); g.moveTo(cx - 380, base); g.lineTo(cx - 340, base - 300); g.lineTo(cx + 340, base - 300); g.lineTo(cx + 380, base); g.fill();
+  g.strokeStyle = 'rgba(50,46,44,.45)'; g.lineWidth = 2; for (let y = base - 290; y < base; y += 26) { g.beginPath(); g.moveTo(cx - 360, y); g.lineTo(cx + 360, y); g.stroke(); for (let x = cx - 360 + ((y / 26) % 2) * 30; x < cx + 360; x += 60) { g.beginPath(); g.moveTo(x, y); g.lineTo(x, y + 26); g.stroke(); } }
+  g.fillStyle = '#1f1c22'; g.beginPath(); g.moveTo(cx - 90, base); g.lineTo(cx - 90, base - 170); g.quadraticCurveTo(cx, base - 260, cx + 90, base - 170); g.lineTo(cx + 90, base); g.fill();
+  const pav = (y: number, w: number, h: number) => {
+    g.fillStyle = '#4b3527'; for (let i = -3; i <= 3; i++) g.fillRect(cx + i * w / 7 - 7, y - h, 14, h);
+    g.fillStyle = '#b23a2e'; g.fillRect(cx - w / 2, y - h, w, 10);
+    g.fillStyle = '#2e7a63'; g.fillRect(cx - w / 2, y - h - 12, w, 12); for (let k = cx - w / 2 + 8; k < cx + w / 2; k += 22) { g.fillStyle = '#f2ead6'; g.beginPath(); g.arc(k, y - h - 6, 3, 0, TAU); g.fill(); }
+    const ry = y - h - 12, rw = w * 1.35, rh = h * .9; g.fillStyle = '#3a3d45'; g.beginPath();
+    g.moveTo(cx - rw * .55, ry - rh * .38); g.quadraticCurveTo(cx - rw * .4, ry + 4, cx - rw * .2, ry); g.lineTo(cx + rw * .2, ry); g.quadraticCurveTo(cx + rw * .4, ry + 4, cx + rw * .55, ry - rh * .38);
+    g.quadraticCurveTo(cx + rw * .38, ry - rh * .4, cx + rw * .28, ry - rh); g.lineTo(cx - rw * .28, ry - rh); g.quadraticCurveTo(cx - rw * .38, ry - rh * .4, cx - rw * .55, ry - rh * .38); g.fill();
+    g.fillStyle = '#e4ded0'; g.fillRect(cx - rw * .29, ry - rh * 1.06, rw * .58, rh * .08);
+  };
+  pav(base - 300, 600, 110); pav(base - 300 - 110 - 12 - 99 + 30, 440, 80);
+  return c;
+}
+/** 장승: a pair of carved guardian posts. */
+function jangseungArt() {
+  const [c, g] = canvas(256, 512);
+  const post = (x: number, red: boolean) => {
+    g.fillStyle = '#6b4a33'; g.fillRect(x - 26, 120, 52, 392);
+    g.fillStyle = '#2a2420'; g.beginPath(); g.ellipse(x, 104, 34, 20, 0, 0, TAU); g.fill(); g.fillRect(x - 20, 60, 40, 44);   // 관모
+    g.fillStyle = red ? '#b23a2e' : '#e8e0cf'; g.beginPath(); g.ellipse(x, 168, 28, 44, 0, 0, TAU); g.fill();
+    g.fillStyle = '#f4efe3'; for (const ex of [-11, 11]) { g.beginPath(); g.arc(x + ex, 152, 9, 0, TAU); g.fill(); }
+    g.fillStyle = '#1b1820'; for (const ex of [-11, 11]) { g.beginPath(); g.arc(x + ex, 153, 4.5, 0, TAU); g.fill(); }
+    g.strokeStyle = '#1b1820'; g.lineWidth = 3; g.beginPath(); g.moveTo(x - 16, 186); g.quadraticCurveTo(x, 196, x + 16, 186); g.stroke();
+    g.fillStyle = '#f4efe3'; for (const tx of [-8, 8]) { g.beginPath(); g.moveTo(x + tx - 3, 188); g.lineTo(x + tx, 200); g.lineTo(x + tx + 3, 188); g.fill(); }
+    g.fillStyle = '#1b1820'; g.font = 'bold 22px serif'; g.textAlign = 'center';
+    (red ? ['天', '下', '大', '將', '軍'] : ['地', '下', '女', '將', '軍']).forEach((ch, i) => g.fillText(ch, x, 250 + i * 46));
+  };
+  post(70, true); post(186, false);
+  return c;
+}
+/** 솟대: a tall pole with carved wooden birds. */
+function sotdaeArt() {
+  const [c, g] = canvas(128, 768);
+  g.strokeStyle = '#4b3527'; g.lineWidth = 7; g.beginPath(); g.moveTo(64, 768); g.quadraticCurveTo(58, 400, 66, 90); g.stroke();
+  const bird = (x: number, y: number, s: number) => { g.fillStyle = '#3a2a20'; g.beginPath(); g.ellipse(x, y, 26 * s, 9 * s, -.05, 0, TAU); g.fill(); g.beginPath(); g.arc(x + 22 * s, y - 8 * s, 7 * s, 0, TAU); g.fill(); g.beginPath(); g.moveTo(x + 28 * s, y - 9 * s); g.lineTo(x + 40 * s, y - 6 * s); g.lineTo(x + 28 * s, y - 5 * s); g.fill(); g.beginPath(); g.moveTo(x - 24 * s, y); g.lineTo(x - 36 * s, y - 8 * s); g.lineTo(x - 30 * s, y + 4 * s); g.fill(); };
+  g.strokeStyle = '#4b3527'; g.lineWidth = 3; g.beginPath(); g.moveTo(66, 92); g.lineTo(66, 80); g.stroke(); bird(66, 76, 1.2);
+  return c;
+}
+/** 장독대: onggi jars on a stone platform. */
+function jangdokArt(seed: number) {
+  const [c, g] = canvas(384, 192); srand(seed);
+  g.fillStyle = '#8f8a80'; g.fillRect(10, 168, 364, 24);
+  const jars: [number, number][] = []; for (let i = 0; i < 6; i++) jars.push([40 + i * 60 + (rnd() - .5) * 14, .65 + rnd() * .45]);
+  jars.sort((a, b) => a[1] - b[1]);
+  for (const [x, s] of jars) {
+    const h = 110 * s, w = 46 * s, y = 170;
+    const gr = g.createLinearGradient(x - w, 0, x + w, 0); gr.addColorStop(0, '#2a1d17'); gr.addColorStop(.35, '#5b3b2a'); gr.addColorStop(1, '#22170f');
+    g.fillStyle = gr; g.beginPath(); g.moveTo(x - w * .55, y); g.bezierCurveTo(x - w * 1.15, y - h * .4, x - w * .9, y - h * .9, x - w * .5, y - h); g.lineTo(x + w * .5, y - h); g.bezierCurveTo(x + w * .9, y - h * .9, x + w * 1.15, y - h * .4, x + w * .55, y); g.closePath(); g.fill();
+    g.fillStyle = '#3a2a20'; g.beginPath(); g.ellipse(x, y - h - 2, w * .62, 7 * s, 0, 0, TAU); g.fill();
+    g.strokeStyle = 'rgba(240,220,190,.35)'; g.lineWidth = 2; g.beginPath(); g.moveTo(x - w * .55, y - h * .55); g.quadraticCurveTo(x - w * .7, y - h * .3, x - w * .5, y - h * .12); g.stroke();
+  }
+  return c;
+}
+
 export function buildWorld(scene: THREE.Scene) {
   const fog = new THREE.Fog(PAPER, 9, 85); scene.fog = fog;
   const follow: Card[] = [];
@@ -166,7 +297,9 @@ export function buildWorld(scene: THREE.Scene) {
   const skyMat = new THREE.MeshBasicMaterial({ color: PAPER, transparent: true, opacity: 0, depthWrite: false, fog: false });
   const sky = new THREE.Mesh(new THREE.PlaneGeometry(900, 400), skyMat); sky.position.set(0, 60, -145); sky.renderOrder = -199; scene.add(sky); follow.push({ mesh: sky, follow: 1 });
   const sunTex = tex(sunArt()), moonTex = tex(moonArt());
-  const sun = card(scene, sunArt(), 24, 24, 0, 9, -150, { fog: false, order: -200 }); follow.push({ mesh: sun, follow: .93 });
+  const sun = card(scene, sunArt(), 17, 17, 0, 12, -150, { fog: false, order: -200 }); follow.push({ mesh: sun, follow: .93, off: 34 });
+  // 일월: in fair weather a pale moon hangs opposite the sun
+  const moon = card(scene, moonArt(), 14, 14, 0, 13, -150, { fog: false, order: -200 }); follow.push({ mesh: moon, follow: .93, off: -40 });
   const sunMat = sun.material as THREE.MeshBasicMaterial;
   // ground
   const gt = tex(groundArt(), true); gt.repeat.set(30, 8);
@@ -181,14 +314,20 @@ export function buildWorld(scene: THREE.Scene) {
     for (let i = follow.length - 1; i >= 0; i--) if (follow[i].mesh.userData.set) follow.splice(i, 1);
     const S = set as unknown as THREE.Scene, F = (m: THREE.Mesh, f: number) => { m.userData.set = true; follow.push({ mesh: m, follow: f }); };
     srand(theme === 'bamboo' ? 31 : 17);
-    for (const [z, w, h, sd, a, f] of [[-120, 420, 70, 1.3, .55, .7], [-80, 300, 44, 4.2, .6, .45], [-48, 220, 26, 2.2, .7, .2]] as number[][]) F(card(S, hillsArt(sd + (theme === 'bamboo' ? 5 : 0), a), w, h, 0, -h * .32, z), f);
     if (theme === 'hanyang') {
-      for (let x = -70; x < 70; x += 26) card(S, wallArt(), 26.4, 2.4, x + 13, 0, -19.5);
-      for (let x = -66; x < 66; x += 8 + rnd() * 6) card(S, hanokArt(Math.floor(rnd() * 999), rnd() < .2), 9, 6.75, x, 0, -17 - rnd() * 8);
-      for (const x of [-26, 9, 40]) card(S, gateArt(), 8, 8, x, 0, -12);
+      F(card(S, peaksArt(5, 5, '#4f7e76', '#bccfc2', .32, true), 420, 100, 0, -34, -125, { fog: false, order: -190 }), .7);
+      F(card(S, peaksArt(9, 8, '#5f8476', '#c2d1c4', .3, true), 300, 44, 0, -14, -70, { fog: false, order: -180 }), .45);
+      F(card(S, hillsArt(2.2, .55), 220, 26, 0, -8.3, -48), .2);
+    } else for (const [z, w, h, sd, a, f] of [[-120, 420, 70, 1.3, .55, .7], [-80, 300, 44, 4.2, .6, .45], [-48, 220, 26, 2.2, .7, .2]] as number[][]) F(card(S, hillsArt(sd + 5, a), w, h, 0, -h * .32, z), f);
+    if (theme === 'hanyang') {
+      for (const x of [-14, 70]) card(S, gateKArt(), 17, 12.75, x, 0, -36);
+      for (let x = -70; x < 70; x += 26) card(S, stoneWallArt(), 26.4, 3.1, x + 13, 0, -19.5);
+      for (let x = -66; x < 66; x += 8 + rnd() * 6) card(S, hanokKArt(Math.floor(rnd() * 999), rnd() < .2), 9, 6.75, x, 0, -17 - rnd() * 8);
+      for (const x of [-20, 30]) card(S, sotdaeArt(), .9, 5.4, x, 0, -9);
       for (const [x, z, sc] of [[-40, -6, 7], [-12, -5, 6.2], [22, -6.5, 7.5], [52, -5, 6.5], [-58, -26, 9], [-8, -30, 10], [30, -28, 9]]) card(S, pineArt(Math.floor(x + z)), sc, sc, x, 0, z);
       for (let x = -60; x < 60; x += 9 + rnd() * 8) card(S, reedsArt(Math.floor(x * 7)), 2.6, 1.3, x, 0, 4 + rnd() * 2.5, { order: 50 });
-      for (const x of [-33, 14, 47]) card(S, stoneLanternArt(), 1.2, 1.8, x, 0, 3.4, { order: 49 });
+      for (const x of [-33, 47]) card(S, jangseungArt(), 1.4, 2.8, x, 0, 3.6, { order: 49 });
+      for (const x of [-12, 18]) card(S, jangdokArt(Math.floor(x * 3)), 2.6, 1.3, x, 0, 4.2, { order: 49 });
       groundMat.color.set(0xffffff);
     } else {
       // a bamboo grove in layers, thickest in the middle distance, with a few stalks right in front of the lens
@@ -203,7 +342,8 @@ export function buildWorld(scene: THREE.Scene) {
   function setWeather(w: string) {
     look = LOOKS[w] || LOOKS.clear; tgtFog.set(look.fog); tgtTint.set(look.tint);
     sunMat.map = look.sun === 'moon' ? moonTex : sunTex; sunMat.needsUpdate = true;
-    sun.visible = look.sun !== 'none'; sun.scale.setScalar(look.sun === 'dusk' ? 1.5 : look.sun === 'moon' ? .85 : 1); sun.position.y = look.sun === 'dusk' ? 3 : 9;
+    sun.visible = look.sun !== 'none'; sun.scale.setScalar(look.sun === 'dusk' ? 1.6 : look.sun === 'moon' ? 1.1 : 1); sun.position.y = look.sun === 'dusk' ? 4 : 12;
+    moon.visible = look.sun === 'sun' || look.sun === 'dusk';
   }
   setTheme('hanyang'); setWeather('clear');
   const shadowTex = tex(shadowArt());
@@ -216,7 +356,7 @@ export function buildWorld(scene: THREE.Scene) {
       const k = 1 - Math.exp(-dt * 2);
       fogCol.lerp(tgtFog, k); fog.color.copy(fogCol); fog.near = lerp(fog.near, look.near, k); fog.far = lerp(fog.far, look.far, k);
       tintCol.lerp(tgtTint, k); skyMat.color.copy(tintCol); skyMat.opacity = lerp(skyMat.opacity, look.tintA, k);
-      for (const c of follow) c.mesh.position.x = camX * (c.follow || 0);
+      for (const c of follow) c.mesh.position.x = camX * (c.follow || 0) + (c.off || 0);
     },
   };
 }

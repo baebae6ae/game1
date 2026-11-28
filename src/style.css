@@ -197,3 +197,17 @@ kbd{font-family:var(--f-body);font-size:11px;color:var(--ink);background:var(--p
 .up span{font-size:14px;color:var(--ink2)}
 .up i{font-style:normal;align-self:flex-start;font-size:12px;font-weight:700;color:var(--paper);background:var(--seal);padding:3px 6px;border-radius:3px}
 @media (max-height:480px){.up{padding:10px 12px}.up b{font-size:30px}}
+
+/* team strip: each hero's own health */
+.team{display:flex;gap:8px;margin-top:4px}
+.tm{flex:1;min-width:0;display:grid;grid-template-columns:auto minmax(0,1fr);grid-template-rows:auto auto;column-gap:5px;align-items:center;opacity:.72}
+.tm.on{opacity:1}
+.tm b{font-family:var(--f-brush);font-weight:400;font-size:17px;line-height:1;color:var(--ink)}
+.tm.on b{color:var(--c)}
+.tm i{height:4px;background:rgba(27,24,32,.15);border-radius:3px;overflow:hidden;position:relative}
+.tm u{position:absolute;inset:0;transform-origin:left;background:var(--c);text-decoration:none}
+.tm em{grid-column:2;font-style:normal;font-size:10px;line-height:1.2;color:var(--ink2);min-height:12px}
+.tm.rg em{color:#3f8a52;animation:blink 1.4s infinite}
+.tm.rg em::before{content:"＋ "}
+.tm.ko{opacity:.55}.tm.ko u{background:#8a8292}.tm.ko em{color:var(--seal)}
+.tm.ko em::before{content:none}

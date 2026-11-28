@@ -85,7 +85,7 @@ export class InkFoe {
       fillShape(g, () => limbPath(g, [k.armB.sh, k.armB.el, k.armB.hand], [4.6, 4.2, 3.4, 3.3, 2.6]));
       g.fillStyle = C.ink;
       fillShape(g, () => smoothPoly(g, ragged([at(k, k.hip, -6), at(k, k.chest, -7, -2), at(k, k.chest, 6.5, -2), at(k, k.hip, 5)], this.robeF, this.robeB)));
-      fillShape(g, () => smoothPoly(g, [at(k, k.hip, -5.5), at(k, k.hip, -6.5, 12), at(k, k.chest, -7.5, 1), at(k, k.neck, -2), at(k, k.neck, 2.2), at(k, k.chest, 6.5, -1), at(k, k.hip, 5.5, 9), at(k, k.hip, 5)]));
+      fillShape(g, () => smoothPoly(g, [at(k, k.hip, -5.5), at(k, k.hip, -6.5, 12), at(k, k.chest, -7.5, 1), at(k, k.neck, -2), at(k, k.neck, 2.2), at(k, k.chest, 6.5, -1), at(k, k.hip, 5.5, 9), at(k, k.hip, 5)])); folds(g, k, this.robeF, this.robeB);
       g.fillStyle = C.near;
       fillShape(g, () => limbPath(g, [k.hip, k.legF.knee, k.legF.ank], [7, 6.4, 4.6, 4.8, 3.4])); fillShape(g, () => shoe(g, k.legF.ank, k.legF.toe, .9));
       g.fillStyle = C.ink; fillShape(g, () => circle(g, k.head, 6.2));
@@ -122,6 +122,9 @@ export class InkFoe {
     for (const u of [-6, 0, 6]) { const a = at(k, k.hip, u, 1), b = at(k, k.hip, u + 1.5, -6); g.beginPath(); g.moveTo(a[0], a[1]); g.lineTo(b[0], b[1]); g.stroke(); }
     // head: mane, horns, fangs
     fillShape(g, () => smoothPoly(g, [[-9, 2], [-11, -4], [-8, -9], [-3, -11], [2, -10], [6.5, -6], [7.8, 0], [6.6, 5], [2, 7.5], [-4, 7]].map(([x, y]) => hd(k, x, y))));
+    g.strokeStyle = 'rgba(160,150,170,.35)'; g.lineWidth = .7; g.lineCap = 'round';
+    for (let i = 0; i < 9; i++) { const a = hd(k, -9 + i * 1.6, -9 + Math.abs(i - 4) * .6), b = hd(k, -11 + i * 1.4, -4 + Math.abs(i - 4) * .8); g.beginPath(); g.moveTo(a[0], a[1]); g.lineTo(b[0], b[1]); g.stroke(); }
+    for (let i = 0; i < 4; i++) { const p0 = at(k, k.chest, -6 + i * 3.5, -6), p1 = at(k, k.chest, -7 + i * 3.5, -14); g.beginPath(); g.moveTo(p0[0], p0[1]); g.quadraticCurveTo((p0[0] + p1[0]) / 2 + 2, (p0[1] + p1[1]) / 2, p1[0], p1[1]); g.stroke(); }
     const spikes: V[] = [[-11, -3], [-10, -8], [-6, -11]];
     for (const [x, y] of spikes) fillShape(g, () => { const a = hd(k, x, y), b = hd(k, x - 5, y - 2), c = hd(k, x + 2, y + 2); g.moveTo(a[0], a[1]); g.lineTo(b[0], b[1]); g.lineTo(c[0], c[1]); g.closePath(); });
     g.fillStyle = '#d8cdb8';
@@ -148,7 +151,7 @@ export class InkFoe {
     fillShape(g, () => limbPath(g, [k.armB.sh, k.armB.el, k.armB.hand], [4.6, 4.2, 3.4, 3.3, 2.6]));
     g.fillStyle = C.ink;
     fillShape(g, () => smoothPoly(g, ragged([at(k, k.hip, -6), at(k, k.chest, -7, -2), at(k, k.chest, 6.5, -2), at(k, k.hip, 5)], this.robeF, this.robeB)));
-    fillShape(g, () => smoothPoly(g, [at(k, k.hip, -5.5), at(k, k.hip, -6.5, 12), at(k, k.chest, -7.5, 1), at(k, k.neck, -2), at(k, k.neck, 2.2), at(k, k.chest, 6.5, -1), at(k, k.hip, 5.5, 9), at(k, k.hip, 5)]));
+    fillShape(g, () => smoothPoly(g, [at(k, k.hip, -5.5), at(k, k.hip, -6.5, 12), at(k, k.chest, -7.5, 1), at(k, k.neck, -2), at(k, k.neck, 2.2), at(k, k.chest, 6.5, -1), at(k, k.hip, 5.5, 9), at(k, k.hip, 5)])); folds(g, k, this.robeF, this.robeB);
     g.fillStyle = C.near;
     fillShape(g, () => limbPath(g, [k.hip, k.legF.knee, k.legF.ank], [7, 6.4, 4.6, 4.8, 3.4])); fillShape(g, () => shoe(g, k.legF.ank, k.legF.toe, .9));
     g.fillStyle = C.ink; fillShape(g, () => circle(g, k.head, 6.2));
@@ -218,6 +221,12 @@ export class InkFoe {
     g.beginPath(); g.ellipse(5.5, -56.5, st === 1 ? 1.5 : 1.1, .55, 0, 0, TAU); g.fill();
     g.restore();
   }
+}
+/** Light dry-brush folds down a ragged robe. */
+function folds(g: CanvasRenderingContext2D, k: Sk, F: Chain, B: Chain) {
+  g.strokeStyle = 'rgba(150,140,160,.32)'; g.lineWidth = .8; g.lineCap = 'round';
+  const hf = F.p[F.n - 1], hb = B.p[B.n - 1];
+  for (let i = 1; i <= 3; i++) { const u = i / 4, top = at(k, k.chest, lerp(-6, 5, u), -2), bot: V = [lerp(hb[0], hf[0], u), lerp(hb[1], hf[1], u) - 2]; g.beginPath(); g.moveTo(top[0], top[1]); g.quadraticCurveTo((top[0] + bot[0]) / 2 + 2, (top[1] + bot[1]) / 2, bot[0], bot[1]); g.stroke(); }
 }
 function ragged(top: V[], F: Chain, B: Chain): V[] {
   // tattered hem: alternate long and short points
