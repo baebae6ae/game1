@@ -1,13 +1,7 @@
-import { CHARS, CharDef } from '../art/characters';
-import type { DotDef } from '../art/dot';
-import { GANGRIM_DOT } from '../art/dots/gangrim';
-import { SEOLHWA_DOT } from '../art/dots/seolhwa';
-import { TAEHO_DOT } from '../art/dots/taeho';
-import { WRAITH_DOT } from '../art/dots/wraith';
 import { RGB, JADE, GOLD, FOX } from '../core/util';
 
 export type PlayerCfg = {
-  id: string; def: CharDef; dot: DotDef; role: string; hp: number; spd: number; acc: number; jumpV: number; jumps: number; armor?: boolean;
+  id: string; name: string; en: string; role: string; hp: number; spd: number; acc: number; jumpV: number; jumps: number; armor?: boolean;
   accent: string; col: RGB; tex: string; ghost: number;
   blink: { dist: number; cd: number; air: number; smash?: boolean }; slam: { dmg: number; r: number };
   special: 'leap' | 'chain' | 'foxfire'; ult: 'tiger' | 'moon' | 'nine'; ultName: string; specialName: string;
@@ -15,24 +9,24 @@ export type PlayerCfg = {
 };
 export const PLAYERS: Record<string, PlayerCfg> = {
   taeho: {
-    id: 'taeho', def: CHARS.taeho, dot: TAEHO_DOT, role: '힘 · 백호장군', hp: 140, spd: 7, acc: 55, jumpV: 14.5, jumps: 2, armor: true,
-    accent: '#ffc24a', col: GOLD, tex: 'gold', ghost: 0xffc24a,
+    id: 'taeho', name: '태호', en: 'TAEHO', role: '힘 · 백호장군', hp: 140, spd: 7, acc: 55, jumpV: 14.5, jumps: 2, armor: true,
+    accent: '#c9861c', col: GOLD, tex: 'gold', ghost: 0xffc24a,
     blink: { dist: 3.8, cd: .42, air: 1, smash: true }, slam: { dmg: 24, r: 6 }, special: 'leap', specialName: '호천낙', ult: 'tiger', ultName: '백호강림',
     stats: { 힘: 95, 속도: 35, 연타: 30, 사거리: 85 },
     desc: '백호의 피를 이은 장수. 저승문이 열린 밤 하나뿐인 동생 태윤이 문 너머로 끌려갔습니다. 월도 한 번에 적 여럿이 날아가고, 공격 중에는 맞아도 경직되지 않습니다.',
     sw: ['#283c76', '#ffc84a', '#f4f0e6', '#c92b34', '#e0a578'], combo: ['t1', 't2', 't3'], up: 'tup', air: ['ta1', 'ta2'],
   },
   gangrim: {
-    id: 'gangrim', def: CHARS.gangrim, dot: GANGRIM_DOT, role: '속도 · 저승차사', hp: 90, spd: 11.5, acc: 95, jumpV: 15.5, jumps: 3,
-    accent: '#46f0d6', col: JADE, tex: 'jade', ghost: 0x46f0d6,
+    id: 'gangrim', name: '강림', en: 'GANGRIM', role: '속도 · 저승차사', hp: 90, spd: 11.5, acc: 95, jumpV: 15.5, jumps: 3,
+    accent: '#2f8fcf', col: JADE, tex: 'jade', ghost: 0x46f0d6,
     blink: { dist: 5.6, cd: .18, air: 3 }, slam: { dmg: 10, r: 3.6 }, special: 'chain', specialName: '잔영 연쇄', ult: 'moon', ultName: '월광난무',
     stats: { 힘: 35, 속도: 100, 연타: 100, 사거리: 40 },
     desc: '이승과 저승을 넘나드는 차사. 문이 터지던 밤 함께 길을 걷던 선배 차사 덕춘을 잃었습니다. 쌍단검 6연타와 쉬지 않는 순간이동으로 몰아칩니다.',
     sw: ['#1d2133', '#3ee2c9', '#2a3047', '#efdcd0', '#16302f'], combo: ['k1', 'k2', 'k3', 'k4', 'k5', 'k6'], up: 'kup', air: ['ka1', 'ka2', 'ka3', 'ka4'],
   },
   seolhwa: {
-    id: 'seolhwa', def: CHARS.seolhwa, dot: SEOLHWA_DOT, role: '밸런스 · 구미호 무녀', hp: 110, spd: 9.5, acc: 80, jumpV: 15.5, jumps: 2,
-    accent: '#b88cff', col: FOX, tex: 'fox', ghost: 0xb88cff,
+    id: 'seolhwa', name: '설화', en: 'SEOLHWA', role: '밸런스 · 구미호 무녀', hp: 110, spd: 9.5, acc: 80, jumpV: 15.5, jumps: 2,
+    accent: '#8a5ae0', col: FOX, tex: 'fox', ghost: 0xb88cff,
     blink: { dist: 5, cd: .26, air: 2 }, slam: { dmg: 14, r: 4.4 }, special: 'foxfire', specialName: '여우불', ult: 'nine', ultName: '구미호 강신',
     stats: { 힘: 60, 속도: 70, 연타: 65, 사거리: 75 },
     desc: '구미호의 피를 이은 무녀 검사. 그날 밤 언니 연화를 잃었다고 말합니다. 환도와 여우불로 가까이도 멀리도 싸우며, 영(靈)의 꼬리가 움직임을 따라 흔들립니다.',
@@ -78,10 +72,10 @@ export const ATK: Record<string, Atk> = {
   sa3: A({ pose: 'a3', dur: .36, hit: [.08, .16], act: .08, box: [-1.6, 2.3, -1.2, 3], dmg: 8, kb: [8, -2], stop: .09, arc: ['spin', 1.1, 1.25], sfx: .8, shake: .35, air: true, spin: true }),
 };
 
-export type EType = { def: CharDef; dot?: DotDef; fly?: boolean; hover?: number; hp: number; spd: number; range: number; wind: number; atk: number; rec: number; dmg: number; w: number; h: number; armor: boolean; lunge: number };
+export type EType = { kind: 'grunt' | 'dokkaebi' | 'wraith'; name: string; fly?: boolean; hover?: number; hp: number; spd: number; range: number; wind: number; atk: number; rec: number; dmg: number; w: number; h: number; armor: boolean; lunge: number };
 export const ETYPE: Record<string, EType> = {
-  grunt: { def: CHARS.grunt, hp: 55, spd: 3.3, range: 3.4, wind: .55, atk: .22, rec: .7, dmg: 8, w: .55, h: 2.4, armor: false, lunge: 8 },
-  wraith: { def: CHARS.grunt, dot: WRAITH_DOT, fly: true, hover: 3.4, hp: 38, spd: 5.5, range: 7, wind: .55, atk: .5, rec: .8, dmg: 7, w: .6, h: 2.2, armor: false, lunge: 0 },
-  dokkaebi: { def: CHARS.dokkaebi, hp: 160, spd: 2.2, range: 3.8, wind: .8, atk: .28, rec: 1.0, dmg: 14, w: .9, h: 3.0, armor: true, lunge: 5 },
+  grunt: { kind: 'grunt', name: '탈귀', hp: 55, spd: 3.3, range: 3.4, wind: .55, atk: .22, rec: .7, dmg: 8, w: .55, h: 2.4, armor: false, lunge: 8 },
+  wraith: { kind: 'wraith', name: '원귀', fly: true, hover: 3.4, hp: 38, spd: 5.5, range: 7, wind: .55, atk: .5, rec: .8, dmg: 7, w: .6, h: 2.2, armor: false, lunge: 0 },
+  dokkaebi: { kind: 'dokkaebi', name: '도깨비', hp: 160, spd: 2.2, range: 3.8, wind: .8, atk: .28, rec: 1.0, dmg: 14, w: .9, h: 3.0, armor: true, lunge: 5 },
 };
 export const RANKS: [number, string][] = [[120, 'SSS 잔영무쌍'], [80, 'SS 월하'], [50, 'S 섬광'], [32, 'A 질풍'], [18, 'B 연격'], [8, 'C 일섬']];

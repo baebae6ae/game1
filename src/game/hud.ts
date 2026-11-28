@@ -1,4 +1,3 @@
-import * as THREE from 'three';
 import { RANKS } from './data';
 import { reduceMotion, rnd, TAU, lerp } from '../core/util';
 
@@ -35,22 +34,20 @@ export class Hud {
   }
   cutOut() { this.cut.classList.add('out'); }
   cutEnd() { this.cut.classList.remove('on', 'out'); }
-  number(x: number, y: number, n: number, big: boolean, c?: string) { this.dmg.push({ x, y, n: Math.round(n), t: 0, big, c: c || (big ? '#ffd28a' : '#ffffff'), dx: rnd(-.4, .4) }); }
+  number(x: number, y: number, n: number, big: boolean, c?: string) { this.dmg.push({ x, y, n: Math.round(n), t: 0, big, c: c || (big ? '#b3262b' : '#1b1820'), dx: rnd(-.4, .4) }); }
   bars(hp: number, hpMax: number, gauge: number) {
     const s = Math.round(hp) + '|' + Math.floor(gauge) + '|' + hpMax; if (s === this.last) return; this.last = s;
     this.hpBar.style.transform = `scaleX(${hp / hpMax})`; this.gBar.style.transform = `scaleX(${gauge / 100})`;
-    this.hpTxt.textContent = Math.round(hp) + ' / ' + hpMax; this.gTxt.textContent = gauge >= 100 ? '필살 가능 [I]' : Math.floor(gauge) + '%';
+    this.hpTxt.textContent = Math.round(hp) + ' / ' + hpMax; this.gTxt.textContent = gauge >= 100 ? '필살 가능' : Math.floor(gauge) + '%';
     this.gBox.classList.toggle('full', gauge >= 100);
   }
   tick(rdt: number) { this.flashEl.style.opacity = this.flash.toFixed(3); this.flash = Math.max(0, this.flash - rdt * 3.2); }
 
-  overlay(rdt: number, camera: THREE.Camera, o: { speed: boolean; letterbox: boolean; marks: { x: number; y: number; k: number }[] }) {
+  overlay(rdt: number, toScreen: (x: number, y: number) => { x: number; y: number; ok: boolean }, o: { speed: boolean; letterbox: boolean; marks: { x: number; y: number; k: number }[] }) {
     const fxc = this.fxc, fx = this.fx, W = fxc.width, H = fxc.height, dpr = W / Math.max(1, this.stage.clientWidth);
-    const V = new THREE.Vector3();
-    const toScreen = (x: number, y: number, z = 0) => { V.set(x, y, z).project(camera); return { x: (V.x * .5 + .5) * W, y: (-V.y * .5 + .5) * H, ok: V.z < 1 }; };
     fx.clearRect(0, 0, W, H);
     if (o.speed && !reduceMotion) {
-      fx.save(); fx.globalAlpha = .35; fx.strokeStyle = '#f0f4ff'; const cx = W / 2, cy = H / 2;
+      fx.save(); fx.globalAlpha = .3; fx.strokeStyle = '#1b1820'; const cx = W / 2, cy = H / 2;
       for (let i = 0; i < 46; i++) {
         const a = Math.random() * TAU, r0 = Math.max(W, H) * rnd(.32, .5), r1 = r0 + rnd(60, 200) * dpr; fx.lineWidth = rnd(1, 3) * dpr;
         fx.beginPath(); fx.moveTo(cx + Math.cos(a) * r0, cy + Math.sin(a) * r0); fx.lineTo(cx + Math.cos(a) * r1, cy + Math.sin(a) * r1); fx.stroke();
@@ -60,16 +57,16 @@ export class Hud {
     fx.textAlign = 'center'; fx.textBaseline = 'middle';
     for (const m of o.marks) {
       const s = toScreen(m.x, m.y); if (!s.ok) continue;
-      fx.font = `700 ${Math.round((22 + m.k * 10) * dpr)}px Silkscreen, monospace`; fx.fillStyle = m.k > .6 ? '#ff5468' : '#ffb0b8'; fx.strokeStyle = '#1a0610'; fx.lineWidth = 4 * dpr;
+      fx.font = `${Math.round((30 + m.k * 14) * dpr)}px "Nanum Brush Script", serif`; fx.fillStyle = m.k > .6 ? '#b3262b' : '#d46a5c'; fx.strokeStyle = '#ebe3d1'; fx.lineWidth = 4 * dpr;
       fx.strokeText('!', s.x, s.y); fx.fillText('!', s.x, s.y);
     }
     for (let i = this.dmg.length - 1; i >= 0; i--) {
       const d = this.dmg[i]; d.t += rdt; if (d.t > .8) { this.dmg.splice(i, 1); continue; }
-      const s = toScreen(d.x + d.dx, d.y + d.t * 1.2, .5); if (!s.ok) continue; const k = d.t < .08 ? 1.6 - d.t / .08 * .6 : 1;
-      fx.globalAlpha = d.t > .55 ? 1 - (d.t - .55) / .25 : 1; fx.font = `700 ${Math.round((d.big ? 30 : 18) * k * dpr)}px Silkscreen, monospace`;
-      fx.lineWidth = 4 * dpr; fx.strokeStyle = '#0a1024'; fx.strokeText(String(d.n), s.x, s.y); fx.fillStyle = d.c; fx.fillText(String(d.n), s.x, s.y); fx.globalAlpha = 1;
+      const s = toScreen(d.x + d.dx, d.y + d.t * 1.2); if (!s.ok) continue; const k = d.t < .08 ? 1.6 - d.t / .08 * .6 : 1;
+      fx.globalAlpha = d.t > .55 ? 1 - (d.t - .55) / .25 : 1; fx.font = `700 ${Math.round((d.big ? 30 : 19) * k * dpr)}px "Gowun Batang", serif`;
+      fx.lineWidth = 4 * dpr; fx.strokeStyle = 'rgba(235,227,209,.95)'; fx.strokeText(String(d.n), s.x, s.y); fx.fillStyle = d.c; fx.fillText(String(d.n), s.x, s.y); fx.globalAlpha = 1;
     }
     this.letter = lerp(this.letter, o.letterbox ? 1 : 0, 1 - Math.exp(-10 * rdt));
-    if (this.letter > .01) { const h = H * .11 * this.letter; fx.fillStyle = '#000'; fx.fillRect(0, 0, W, h); fx.fillRect(0, H - h, W, h); }
+    if (this.letter > .01) { const h = H * .11 * this.letter; fx.fillStyle = '#16131b'; fx.fillRect(0, 0, W, h); fx.fillRect(0, H - h, W, h); }
   }
 }
