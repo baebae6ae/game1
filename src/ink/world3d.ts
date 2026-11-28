@@ -308,9 +308,11 @@ export function buildWorld(scene: THREE.Scene) {
   const groundMat = ground.material as THREE.MeshBasicMaterial;
 
   let set: THREE.Group | null = null;
+  const fg: { img: HTMLCanvasElement; w: number; h: number; x: number; z: number }[] = [];
+  const fgCard = (img: HTMLCanvasElement, w: number, h: number, x: number, z: number) => { fg.push({ img, w, h, x, z }); };
   function setTheme(theme: 'hanyang' | 'bamboo') {
     if (set) { scene.remove(set); set.traverse(o => { const m = o as THREE.Mesh; if (m.material) { const mm = m.material as THREE.MeshBasicMaterial; mm.map?.dispose(); mm.dispose(); m.geometry.dispose(); } }); }
-    set = new THREE.Group(); scene.add(set);
+    set = new THREE.Group(); scene.add(set); fg.length = 0;
     for (let i = follow.length - 1; i >= 0; i--) if (follow[i].mesh.userData.set) follow.splice(i, 1);
     const S = set as unknown as THREE.Scene, F = (m: THREE.Mesh, f: number) => { m.userData.set = true; follow.push({ mesh: m, follow: f }); };
     srand(theme === 'bamboo' ? 31 : 17);
@@ -325,15 +327,15 @@ export function buildWorld(scene: THREE.Scene) {
       for (let x = -66; x < 66; x += 8 + rnd() * 6) card(S, hanokKArt(Math.floor(rnd() * 999), rnd() < .2), 9, 6.75, x, 0, -17 - rnd() * 8);
       for (const x of [-20, 30]) card(S, sotdaeArt(), .9, 5.4, x, 0, -9);
       for (const [x, z, sc] of [[-40, -6, 7], [-12, -5, 6.2], [22, -6.5, 7.5], [52, -5, 6.5], [-58, -26, 9], [-8, -30, 10], [30, -28, 9]]) card(S, pineArt(Math.floor(x + z)), sc, sc, x, 0, z);
-      for (let x = -60; x < 60; x += 9 + rnd() * 8) card(S, reedsArt(Math.floor(x * 7)), 2.6, 1.3, x, 0, 4 + rnd() * 2.5, { order: 50 });
-      for (const x of [-33, 47]) card(S, jangseungArt(), 1.4, 2.8, x, 0, 3.6, { order: 49 });
-      for (const x of [-12, 18]) card(S, jangdokArt(Math.floor(x * 3)), 2.6, 1.3, x, 0, 4.2, { order: 49 });
+      for (let x = -60; x < 60; x += 9 + rnd() * 8) fgCard(reedsArt(Math.floor(x * 7)), 2.6, 1.3, x, 4 + rnd() * 2.5);
+      for (const x of [-33, 47]) fgCard(jangseungArt(), 1.4, 2.8, x, 3.6);
+      for (const x of [-12, 18]) fgCard(jangdokArt(Math.floor(x * 3)), 2.6, 1.3, x, 4.2);
       groundMat.color.set(0xffffff);
     } else {
       // a bamboo grove in layers, thickest in the middle distance, with a few stalks right in front of the lens
       for (let z = -42; z <= -5; z += 3.2 + rnd() * 2) for (let x = -70; x < 70; x += 5 + rnd() * 7) card(S, bambooArt(Math.floor(rnd() * 9999), 2 + Math.floor(rnd() * 3)), 3.4, 13.6 + rnd() * 3, x + rnd() * 3, 0, z + rnd() * 1.5);
       for (const x of [-22, 18]) card(S, cairnArt(), 4.4, 4.4, x, 0, -8.5);
-      for (let x = -60; x < 60; x += 7 + rnd() * 7) card(S, reedsArt(Math.floor(x * 5)), 2.4, 1.1, x, 0, 3.6 + rnd() * 2, { order: 50 });
+      for (let x = -60; x < 60; x += 7 + rnd() * 7) fgCard(reedsArt(Math.floor(x * 5)), 2.4, 1.1, x, 3.6 + rnd() * 2);
       groundMat.color.set(0xe8e8dc);
     }
   }
@@ -349,7 +351,7 @@ export function buildWorld(scene: THREE.Scene) {
   const shadowTex = tex(shadowArt());
   const shadow = () => { const m = new THREE.Mesh(new THREE.PlaneGeometry(2.4, .9), new THREE.MeshBasicMaterial({ map: shadowTex, transparent: true, depthWrite: false })); m.rotation.x = -Math.PI / 2; m.position.y = .02; m.renderOrder = -100; scene.add(m); return m; };
   return {
-    shadow, setTheme, setWeather,
+    shadow, setTheme, setWeather, fg,
     get rain() { return look.rain; },
     /** distant pieces drift with the camera so they read as very far away */
     update(camX: number, dt: number) {

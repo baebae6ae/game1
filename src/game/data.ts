@@ -6,6 +6,7 @@ export type PlayerCfg = {
   blink: { dist: number; cd: number; air: number; smash?: boolean }; slam: { dmg: number; r: number };
   special: 'leap' | 'chain' | 'foxfire'; ult: 'tiger' | 'moon' | 'nine'; ultName: string; specialName: string;
   stats: Record<string, number>; desc: string; sw: string[]; combo: string[]; up: string; air: string[];
+  low: string; dash: string; charge: string[]; chargeT: number[]; trait: string; moves: [string, string, string][];
 };
 export const PLAYERS: Record<string, PlayerCfg> = {
   taeho: {
@@ -15,6 +16,10 @@ export const PLAYERS: Record<string, PlayerCfg> = {
     stats: { 힘: 95, 속도: 35, 연타: 30, 사거리: 85 },
     desc: '백호의 피를 이은 장수. 저승문이 열린 밤 하나뿐인 동생 태윤이 문 너머로 끌려갔습니다. 월도 한 번에 적 여럿이 날아가고, 공격 중에는 맞아도 경직되지 않습니다.',
     sw: ['#283c76', '#ffc84a', '#f4f0e6', '#c92b34', '#e0a578'], combo: ['t1', 't2', 't3'], up: 'tup', air: ['ta1', 'ta2'],
+    low: 'tlow', dash: 'tdash', charge: ['tch1', 'tch2', 'tch3'], chargeT: [.25, .7, 1.25],
+    trait: '기합 — 모으는 동안과 공격 중엔 맞아도 버팁니다',
+    moves: [['Z Z Z', '월도 3연참', '느리지만 한 방에 여럿이 날아간다'], ['↓ + Z', '지축가르기', '땅을 긁어 적을 넘어뜨리고 띄운다'], ['C → Z', '맹호돌진', '순간이동 직후 어깨로 밀고 들어간다'],
+      ['Z 꾹', '천근참', '오래 모을수록 3단계까지 강해진다'], ['↑ + Z', '올려베기', '함께 뛰어올라 공중 연타로'], ['공중 ↓ + Z', '낙뢰', '땅을 갈라 주위를 띄운다']],
   },
   gangrim: {
     id: 'gangrim', name: '강림', en: 'GANGRIM', role: '속도 · 저승차사', hp: 90, spd: 11.5, acc: 95, jumpV: 15.5, jumps: 3,
@@ -23,6 +28,10 @@ export const PLAYERS: Record<string, PlayerCfg> = {
     stats: { 힘: 35, 속도: 100, 연타: 100, 사거리: 40 },
     desc: '이승과 저승을 넘나드는 차사. 문이 터지던 밤 함께 길을 걷던 선배 차사 덕춘을 잃었습니다. 쌍단검 6연타와 쉬지 않는 순간이동으로 몰아칩니다.',
     sw: ['#1d2133', '#3ee2c9', '#2a3047', '#efdcd0', '#16302f'], combo: ['k1', 'k2', 'k3', 'k4', 'k5', 'k6'], up: 'kup', air: ['ka1', 'ka2', 'ka3', 'ka4'],
+    low: 'klow', dash: 'kdash', charge: ['kch'], chargeT: [.18],
+    trait: '혼표 — 벤 적에게 표식이 쌓이고, 순간이동해도 연격이 끊기지 않습니다',
+    moves: [['Z ×6', '쌍단검 6연격', '공격 중 C로 끊고 바로 이어 간다'], ['↓ + Z', '낫걸이', '미끄러지며 다리를 걸어 띄운다'], ['C → Z', '그림자 베기', '지나온 길의 적까지 모두 벤다'],
+      ['Z 꾹', '명부 회수', '쌓인 혼표를 한꺼번에 터뜨린다'], ['↑ + Z', '올려베기', '공중 4연격으로 이어 간다'], ['V', '잔영 연쇄', '혼표가 많을수록 폭발이 커진다']],
   },
   seolhwa: {
     id: 'seolhwa', name: '설화', en: 'SEOLHWA', role: '밸런스 · 구미호 무녀', hp: 110, spd: 9.5, acc: 80, jumpV: 15.5, jumps: 2,
@@ -31,6 +40,10 @@ export const PLAYERS: Record<string, PlayerCfg> = {
     stats: { 힘: 60, 속도: 70, 연타: 65, 사거리: 75 },
     desc: '구미호의 피를 이은 무녀 검사. 그날 밤 언니 연화를 잃었다고 말합니다. 환도와 여우불로 가까이도 멀리도 싸우며, 영(靈)의 꼬리가 움직임을 따라 흔들립니다.',
     sw: ['#f6f2f5', '#d12a40', '#b48aff', '#251c38', '#f2c04e'], combo: ['s1', 's2', 's3', 's4'], up: 'sup', air: ['sa1', 'sa2', 'sa3'],
+    low: 'slow', dash: 'sdash', charge: ['sch'], chargeT: [.25, .6, .95, 1.3],
+    trait: '호화 — 세 번 맞힐 때마다 여우불이 하나씩 곁을 맴돕니다 (최대 5)',
+    moves: [['Z ×4', '환도 4연격', '마지막 일격은 검기가 날아간다'], ['↓ + Z', '꼬리 쓸기', '앞뒤를 한 번에 쓸어 띄운다'], ['C → Z', '호월', '초승달처럼 베어 올리며 함께 뛴다'],
+      ['Z 꾹', '호화 개방', '모은 여우불을 한꺼번에 쏜다'], ['↑ + Z', '올려베기', '공중 3연격으로 이어 간다'], ['V', '여우불', '맴도는 여우불만큼 더 쏜다']],
   },
 };
 export const ORDER = ['taeho', 'gangrim', 'seolhwa'];
@@ -61,19 +74,30 @@ export const ATK: Record<string, Atk> = {
   ka2: A({ pose: 'a2', dur: .18, hit: [.045], act: .06, box: [-0.5, 2.8, -1, 3.2], dmg: 4, kb: [1.5, 4.5], stop: .035, arc: ['g2', 1.05, 1.1], sfx: 1.3, shake: .07, air: true }),
   ka3: A({ pose: 'a1', dur: .18, hit: [.045], act: .06, box: [-0.5, 2.8, -1, 3], dmg: 4, kb: [1.5, 4.8], stop: .035, arc: ['g1', 1.05, 1.15], sfx: 1.25, shake: .07, air: true, flip: true }),
   ka4: A({ pose: 'a3', dur: .34, hit: [.07, .15], act: .07, box: [-1.9, 2.5, -1.6, 3.4], dmg: 6, kb: [8, -2], stop: .08, arc: ['spin', 1.1, 1.1], sfx: .9, shake: .3, air: true, spin: true }),
+  tlow: A({ pose: 'g1', dur: .5, hit: [.18], act: .09, box: [-.6, 3.8, 0, 1.4], dmg: 11, kb: [3, 9], stop: .09, lunge: 3, arc: ['g1', .55, 1.7], sfx: .6, shake: .4, heavy: true, quake: 3 }),
+  tdash: A({ pose: 'g3', dur: .5, hit: [.06, .16, .26], act: .05, box: [-.2, 2.4, 0, 3], dmg: 7, kb: [10, 2], stop: .05, lunge: 15, arc: ['g3', 1, 1.5], sfx: .7, shake: .3, heavy: true }),
+  tch1: A({ pose: 'g4', dur: .6, hit: [.14], act: .1, box: [-.8, 4.6, -.2, 4], dmg: 22, kb: [12, 7], stop: .12, lunge: 5, arc: ['g4', 1.3, 2], sfx: .5, shake: .7, heavy: true, quake: 5 }),
+  tch2: A({ pose: 'g4', dur: .66, hit: [.14], act: .1, box: [-1, 5.2, -.2, 4.4], dmg: 36, kb: [15, 9], stop: .15, lunge: 6, arc: ['g4', 1.4, 2.3], sfx: .45, shake: .95, heavy: true, quake: 7 }),
+  tch3: A({ pose: 'g4', dur: .74, hit: [.14], act: .1, box: [-1.2, 6, -.2, 5], dmg: 55, kb: [18, 12], stop: .2, lunge: 7, arc: ['g4', 1.5, 2.7], sfx: .4, shake: 1.2, heavy: true, quake: 9.5 }),
+  klow: A({ pose: 'g3', dur: .3, hit: [.04, .12], act: .05, box: [-.2, 2.2, 0, 1.3], dmg: 4, kb: [1.5, 8.5], stop: .04, lunge: 16, arc: ['g3', .5, 1.1], sfx: 1.2, shake: .12 }),
+  kdash: A({ pose: 'g2', dur: .26, hit: [.04], act: .06, box: [-5, 2.6, 0, 2.8], dmg: 9, kb: [3, 6], stop: .06, lunge: 4, arc: ['g2', 1.05, 1.4], sfx: 1.1, shake: .2 }),
+  kch: A({ pose: 'g4', dur: .42, hit: [.1], act: .08, box: [-.3, 3, 0, 3], dmg: 10, kb: [6, 8], stop: .1, lunge: 3, arc: ['g4', 1.1, 1.4], sfx: .8, shake: .5, heavy: true }),
   // 설화 — balanced
   s1: A({ pose: 'g1', dur: .26, hit: [.07], box: [.1, 2.7, .2, 2.6], dmg: 7, kb: [3.5, 0], stop: .055, lunge: 5, arc: ['g1', 1.05, 1.35], sfx: 1, shake: .12 }),
   s2: A({ pose: 'g2', dur: .27, hit: [.07], box: [.1, 2.6, .2, 3], dmg: 7, kb: [3, 2], stop: .055, lunge: 4, arc: ['g2', 1, 1.35], sfx: 1.1, shake: .12 }),
   s3: A({ pose: 'g3', dur: .36, hit: [.06, .12, .18], act: .05, box: [.2, 3.2, .5, 2.2], dmg: 4, kb: [1.2, 0], stop: .035, lunge: 3, arc: ['g3', .7, 1.3], sfx: 1.35, shake: .08 }),
   s4: A({ pose: 'g4', dur: .46, hit: [.15], act: .08, box: [-.4, 3.2, 0, 3.1], dmg: 18, kb: [12, 5], stop: .12, lunge: 8, arc: ['g4', 1.1, 1.45], sfx: .75, shake: .5, heavy: true, wave: true }),
+  slow: A({ pose: 'g4', dur: .42, hit: [.1, .2], act: .06, box: [-2.6, 2.8, 0, 1.5], dmg: 6, kb: [3.5, 8.5], stop: .06, lunge: 2, arc: ['g4', .6, 1.4], sfx: .9, shake: .2 }),
+  sdash: A({ pose: 'up', dur: .4, hit: [.07], act: .09, box: [-.2, 2.7, 0, 3.7], dmg: 10, kb: [2, 16], stop: .08, lunge: 10, arc: ['up', 1, 1.55], sfx: .9, shake: .3, launch: true }),
+  sch: A({ pose: 'g2', dur: .4, hit: [.1], act: .08, box: [.1, 2.8, 0, 3], dmg: 10, kb: [5, 4], stop: .08, lunge: 3, arc: ['g2', 1.1, 1.5], sfx: .9, shake: .3 }),
   sup: A({ pose: 'up', dur: .36, hit: [.09], act: .09, box: [-.2, 2.5, 0, 3.7], dmg: 9, kb: [1.5, 17], stop: .08, lunge: 2, arc: ['up', .95, 1.45], sfx: .9, shake: .3, launch: true }),
   sa1: A({ pose: 'a1', dur: .24, hit: [.06], box: [-0.5, 3, -1, 3.1], dmg: 6, kb: [2, 4.5], stop: .05, arc: ['g1', 1.05, 1.25], sfx: 1, shake: .1, air: true }),
   sa2: A({ pose: 'a2', dur: .25, hit: [.06], box: [-0.5, 3, -1, 3.3], dmg: 6, kb: [2, 5], stop: .05, arc: ['g2', 1.05, 1.25], sfx: 1.1, shake: .1, air: true }),
   sa3: A({ pose: 'a3', dur: .36, hit: [.08, .16], act: .08, box: [-1.9, 2.6, -1.6, 3.4], dmg: 8, kb: [8, -2], stop: .09, arc: ['spin', 1.1, 1.25], sfx: .8, shake: .35, air: true, spin: true }),
 };
 
-export type FoeKindT = 'grunt' | 'dokkaebi' | 'wraith' | 'archer' | 'shield' | 'bomber' | 'cheolsik' | 'baekmyeon';
-export type EType = { kind: FoeKindT; name: string; fly?: boolean; ranged?: boolean; shield?: boolean; bomb?: boolean; boss?: boolean; hover?: number; hp: number; spd: number; range: number; wind: number; atk: number; rec: number; dmg: number; w: number; h: number; armor: boolean; lunge: number };
+export type FoeKindT = 'grunt' | 'dokkaebi' | 'wraith' | 'archer' | 'shield' | 'bomber' | 'cheolsik' | 'baekmyeon' | 'gate';
+export type EType = { kind: FoeKindT; name: string; fly?: boolean; ranged?: boolean; shield?: boolean; bomb?: boolean; boss?: boolean; gate?: boolean; elite?: boolean; hover?: number; hp: number; spd: number; range: number; wind: number; atk: number; rec: number; dmg: number; w: number; h: number; armor: boolean; lunge: number };
 export const ETYPE: Record<string, EType> = {
   grunt: { kind: 'grunt', name: '탈귀', hp: 55, spd: 3.3, range: 3.4, wind: .55, atk: .22, rec: .7, dmg: 8, w: .55, h: 2.4, armor: false, lunge: 8 },
   wraith: { kind: 'wraith', name: '원귀', fly: true, hover: 3.4, hp: 38, spd: 5.5, range: 7, wind: .55, atk: .5, rec: .8, dmg: 7, w: .6, h: 2.2, armor: false, lunge: 0 },
@@ -82,6 +106,7 @@ export const ETYPE: Record<string, EType> = {
   bomber: { kind: 'bomber', name: '폭귀', bomb: true, hp: 22, spd: 6.4, range: 1.7, wind: 1.0, atk: .1, rec: 0, dmg: 14, w: .5, h: 1.5, armor: false, lunge: 0 },
   cheolsik: { kind: 'cheolsik', name: '불가사리 · 철식', boss: true, hp: 1150, spd: 3.4, range: 4.6, wind: .8, atk: .4, rec: 1.0, dmg: 14, w: 2.1, h: 3.3, armor: true, lunge: 0 },
   baekmyeon: { kind: 'baekmyeon', name: '장산범 · 백면', boss: true, hp: 1250, spd: 5.2, range: 5, wind: .65, atk: .45, rec: .9, dmg: 15, w: 1.6, h: 2.9, armor: true, lunge: 0 },
+  gate: { kind: 'gate', name: '귀문', gate: true, hp: 230, spd: 0, range: 0, wind: 1, atk: 1, rec: 1, dmg: 0, w: 1.1, h: 3.6, armor: true, lunge: 0 },
   dokkaebi: { kind: 'dokkaebi', name: '도깨비', hp: 160, spd: 2.2, range: 3.8, wind: .8, atk: .28, rec: 1.0, dmg: 14, w: .9, h: 3.0, armor: true, lunge: 5 },
 };
 /** Style ranks by style meter (0–100). */
@@ -89,17 +114,24 @@ export const RANKS: [number, string][] = [[97, 'SSS 잔영무쌍'], [88, 'SS 월
 
 export type Weather = 'clear' | 'dusk' | 'rain' | 'moon' | 'mist';
 /** g 탈귀, d 도깨비, w 원귀, a 활귀, s 방패귀, b 폭귀 */
-export type WaveDef = { name: string; g?: number; d?: number; w?: number; a?: number; s?: number; b?: number; weather?: Weather; boss?: string };
+export type Objective = 'kill' | 'seal' | 'rescue' | 'survive' | 'elite' | 'boss';
+export type Bonus = ['nohit'] | ['air', number] | ['fast', number];
+/** A wave is a small mission: wipe them out, seal 귀문 gates, free bound villagers, hold out, or hunt an elite.
+ *  `trickle` letters keep arriving (gates spawn them) until the objective is met; `bonus` is an optional challenge. */
+export type WaveDef = { name: string; g?: number; d?: number; w?: number; a?: number; s?: number; b?: number; weather?: Weather; boss?: string;
+  obj?: Objective; n?: number; trickle?: string; every?: number; cap?: number; bonus?: Bonus; elite?: [string, string] };
+export const LETTER: Record<string, string> = { g: 'grunt', d: 'dokkaebi', w: 'wraith', a: 'archer', s: 'shield', b: 'bomber' };
+export const OBJ_NAME: Record<Objective, string> = { kill: '섬멸', seal: '귀문 봉인', rescue: '백성 구출', survive: '버티기', elite: '정예 사냥', boss: '토벌' };
 export type Chapter = { n: number; title: string; sub: string; theme: 'hanyang' | 'bamboo'; waves: WaveDef[]; outro: string[] };
 export const CHAPTERS: Chapter[] = [
   {
     n: 1, title: '한양 거리', sub: '저승문이 열린 첫날 밤', theme: 'hanyang',
     waves: [
-      { name: '저잣거리', g: 3 },
-      { name: '종루 앞', g: 3, w: 2, a: 1 },
-      { name: '육조 거리', g: 2, d: 1, s: 1, w: 1, weather: 'dusk' },
-      { name: '광통교', g: 3, a: 2, b: 2, s: 1, weather: 'rain' },
-      { name: '저승문 아래', g: 2, d: 1, w: 2, a: 1, b: 2, weather: 'moon' },
+      { name: '저잣거리', g: 4, obj: 'kill', bonus: ['nohit'] },
+      { name: '종루 앞', g: 2, w: 1, obj: 'rescue', n: 2, trickle: 'ggw', every: 2.6, cap: 5, bonus: ['fast', 40] },
+      { name: '육조 거리', g: 2, s: 1, obj: 'elite', elite: ['dokkaebi', '붉은 도깨비'], trickle: 'gsg', every: 3.5, cap: 4, bonus: ['air', 3], weather: 'dusk' },
+      { name: '광통교', g: 2, a: 1, obj: 'survive', n: 30, trickle: 'ggabsg', every: 1.8, cap: 7, bonus: ['nohit'], weather: 'rain' },
+      { name: '저승문 아래', g: 2, a: 1, obj: 'seal', n: 2, trickle: 'gwbg', every: 4.2, cap: 7, bonus: ['fast', 45], weather: 'moon' },
       { name: '불탄 종루', boss: 'cheolsik', weather: 'moon' },
     ],
     outro: [
@@ -112,10 +144,11 @@ export const CHAPTERS: Chapter[] = [
   {
     n: 2, title: '대숲', sub: '잃은 이들의 목소리', theme: 'bamboo',
     waves: [
-      { name: '대숲 어귀', g: 2, w: 2, b: 1, weather: 'mist' },
-      { name: '바람 소리', s: 2, a: 2, w: 2, weather: 'mist' },
-      { name: '갈림길', g: 3, d: 1, b: 2, a: 1, weather: 'dusk' },
-      { name: '안개 속', d: 2, w: 3, s: 1, b: 1, weather: 'moon' },
+      { name: '대숲 어귀', g: 2, w: 2, b: 1, s: 1, obj: 'kill', bonus: ['air', 4], weather: 'mist' },
+      { name: '바람 소리', s: 1, a: 1, obj: 'seal', n: 3, trickle: 'gswa', every: 4.6, cap: 7, bonus: ['nohit'], weather: 'mist' },
+      { name: '갈림길', g: 3, d: 1, obj: 'rescue', n: 3, trickle: 'gbag', every: 2.4, cap: 6, bonus: ['fast', 50], weather: 'dusk' },
+      { name: '안개 속', w: 2, s: 1, obj: 'elite', elite: ['wraith', '원귀 우두머리'], trickle: 'wgdb', every: 3, cap: 5, bonus: ['air', 4], weather: 'moon' },
+      { name: '달무리', g: 2, d: 1, obj: 'survive', n: 35, trickle: 'gdwsabg', every: 1.6, cap: 8, bonus: ['nohit'], weather: 'moon' },
       { name: '흰 그림자', boss: 'baekmyeon', weather: 'mist' },
     ],
     outro: [

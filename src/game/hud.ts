@@ -14,11 +14,18 @@ export class Hud {
   private bossEl = $('boss'); private bossName = $('bossName'); private bossBar = $('bossBar'); private bossShell = $('bossShell'); private wipeEl = $('wipe');
   private teamEl = $('team'); private teamKey = ''; private styleTxt = ''; private rainOn = 0; private drops: { x: number; y: number; v: number; l: number }[] = [];
   private fx: CanvasRenderingContext2D;
-  private waveTO = 0; private last = '';
+  private waveTO = 0; private last = ''; private objKey = '';
+  private objEl = $('obj'); private objMain = $('objMain'); private objBonus = $('objBonus');
   dmg: DmgNum[] = []; letter = 0; flash = 0;
   constructor(private stage: HTMLElement, private fxc: HTMLCanvasElement) { this.fx = fxc.getContext('2d')!; }
 
   banner(t: string) { this.waveEl.textContent = t; this.waveEl.classList.add('on'); clearTimeout(this.waveTO); this.waveTO = window.setTimeout(() => this.waveEl.classList.remove('on'), 1400); }
+  /** Current mission line and the optional challenge (state: '' running, 'ok' met, 'fail' lost). */
+  objective(main: string | null, bonus = '', state = '') {
+    const k = `${main}|${bonus}|${state}`; if (k === this.objKey) return; this.objKey = k;
+    this.objEl.classList.toggle('on', !!main); if (!main) return;
+    this.objMain.textContent = main; this.objBonus.textContent = bonus; this.objBonus.className = state;
+  }
   combo(n: number) {
     if (n <= 0) { this.comboEl.classList.remove('on'); return; }
     this.comboN.textContent = String(n); this.comboEl.classList.add('on');

@@ -42,6 +42,7 @@ export const sfx = {
   hit(h = false) { if (!on()) return; const t = now(); noise(t, h ? .22 : .12, h ? 2600 : 4200, 300, .8, h ? .9 : .6, 'lowpass'); tone(t, h ? .25 : .14, h ? 160 : 220, 40, h ? .9 : .6, 'triangle'); if (h) noise(t, .35, 800, 120, .6, .35, 'lowpass'); },
   blink() { if (!on()) return; const t = now(); tone(t, .14, 2400, 300, .18); noise(t, .12, 6000, 1500, 2, .25); },
   perfect() { if (!on()) return; const t = now(); tone(t, .9, 1320, 1320, .2); tone(t + .04, .9, 1980, 1980, .12); tone(t, .4, 660, 330, .15, 'triangle'); },
+  level(n: number) { if (!on()) return; const t = now(), f = 420 * (1 + n * .4); tone(t, .2, f, f * 2, .14, 'triangle'); noise(t, .12, 2500, 6000, 3, .1); },
   boom() { if (!on()) return; const t = now(); noise(t, .9, 1800, 60, .5, 1, 'lowpass'); tone(t, .8, 90, 28, 1); },
   charge() { if (!on()) return; const t = now(); tone(t, .6, 200, 1600, .15, 'sawtooth'); noise(t, .6, 400, 4000, 3, .2); },
   roar() { if (!on()) return; const t = now(); tone(t, .7, 140, 60, .6, 'sawtooth'); noise(t, .7, 900, 200, 1.5, .6); },

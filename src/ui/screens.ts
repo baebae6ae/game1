@@ -30,7 +30,7 @@ export function buildCards(host: HTMLElement, onPick: (id: string) => void, onCo
     const cv = document.createElement('canvas'); cv.width = 300; cv.height = 300; drawHero(cv, id as HeroId, 'idle', 0, true);
     pic.appendChild(cv); b.appendChild(pic); pics.push(cv);
     const stats = Object.entries(c.stats).map(([k, v]) => `<span>${k}</span><i style="--v:${v}%"></i>`).join('');
-    b.insertAdjacentHTML('beforeend', `<kbd>${i + 1}</kbd><b>${c.name}<small>${c.en}</small></b><span class="role">${c.role}</span><p>${c.desc.split('. ').slice(-2).join('. ')}</p><div class="stats">${stats}</div>`);
+    b.insertAdjacentHTML('beforeend', `<kbd>${i + 1}</kbd><b>${c.name}<small>${c.en}</small></b><span class="role">${c.role}</span><p>${c.desc.split('. ').slice(-2).join('. ')}</p><p class="trait">${c.trait.split(' — ')[0]} · ${c.trait.split(' — ')[1]}</p><div class="stats">${stats}</div>`);
     b.addEventListener('click', () => { if (b.getAttribute('aria-pressed') === 'true') onConfirm(id); else onPick(id); });
     host.appendChild(b);
   });
@@ -42,6 +42,19 @@ export function buildCards(host: HTMLElement, onPick: (id: string) => void, onCo
       drawHero(pics[i], ORDER[i] as HeroId, sel && beat > 2.4 ? (beat > 2.6 ? 'g1s' : 'g1w') : 'idle', t + i);
     });
   }, 66);
+}
+/** Per-hero move list with tabs (조작법 screen). */
+export function buildMoves(host: HTMLElement) {
+  const tabs = document.createElement('div'); tabs.className = 'mv-tabs'; tabs.setAttribute('role', 'tablist');
+  const body = document.createElement('div'); body.className = 'mv-body';
+  const show = (id: string) => {
+    const c = PLAYERS[id]; host.style.setProperty('--c', c.accent);
+    tabs.querySelectorAll('button').forEach(b => b.setAttribute('aria-selected', String(b.dataset.id === id)));
+    body.innerHTML = `<p class="mv-trait">${c.trait}</p><ul>${c.moves.map(([k, n, d]) => `<li><kbd>${k}</kbd><b>${n}</b><span>${d}</span></li>`).join('')}</ul>`;
+  };
+  ORDER.forEach(id => { const b = document.createElement('button'); b.type = 'button'; b.dataset.id = id; b.setAttribute('role', 'tab'); b.textContent = PLAYERS[id].name; b.addEventListener('click', () => show(id)); tabs.appendChild(b); });
+  host.append(tabs, body); show(ORDER[1]);
+  return show;
 }
 export function markCards(host: HTMLElement, id: string) { host.querySelectorAll('.card').forEach(b => b.setAttribute('aria-pressed', String((b as HTMLElement).dataset.id === id))); }
 

@@ -13,7 +13,7 @@ import { paperURL } from '../ink/stage';
 import { buildWorld } from '../ink/world3d';
 import { portrait } from '../ink/portrait';
 import { SpriteHero, useSprite, onSpritesReady, drawSprite, cutinPortrait } from '../ink/sprites';
-import { PLAYERS, ORDER, ATK, ETYPE, EType, PlayerCfg, CHAPTERS, UPGRADES, Upgrade, RANKS } from './data';
+import { PLAYERS, ORDER, ATK, ETYPE, EType, PlayerCfg, CHAPTERS, UPGRADES, Upgrade, RANKS, WaveDef, Objective, LETTER, OBJ_NAME } from './data';
 import { Hud } from './hud';
 
 const BOUND = 34, PIV = 1.3, TIME = 1.12;   // TIME > 1: everything runs a little quicker than real time
@@ -37,23 +37,24 @@ export function startGame(stage: HTMLElement, hooks: GameHooks) {
   stage.style.backgroundImage = `url(${paperURL()})`;
   const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(34, 16 / 9, .1, 500);
   const world = buildWorld(scene);
-  const pane = document.createElement('canvas'), g = pane.getContext('2d')!;
-  const paneTex = new THREE.CanvasTexture(pane); paneTex.colorSpace = THREE.SRGBColorSpace; paneTex.generateMipmaps = false; paneTex.minFilter = THREE.LinearFilter;
-  const paneMesh = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ map: paneTex, transparent: true, depthWrite: false, fog: false }));
-  paneMesh.renderOrder = 10; scene.add(paneMesh);
-  // the world dims behind the fight during an ultimate
-  const dimmer = new THREE.Mesh(new THREE.PlaneGeometry(600, 300), new THREE.MeshBasicMaterial({ color: 0x15121b, transparent: true, opacity: 0, depthWrite: false, fog: false }));
-  dimmer.position.set(0, 0, -.6); dimmer.renderOrder = 5; scene.add(dimmer);
+  // the fighters and every effect are painted on a 2D canvas laid over the 3D stage, mapped through the camera onto
+  // the z = 0 plane — nothing is uploaded to the GPU per frame, which is what made the old version stutter
+  const act = document.createElement('canvas'); act.id = 'act'; act.style.pointerEvents = 'none'; cv.insertAdjacentElement('afterend', act);
+  const g = act.getContext('2d')!;
+  let dim = 0;
   const shadows: THREE.Mesh[] = [];
   const fx = new InkFX(), hud = new Hud(stage, fxc);
   let W = 1, H = 1, DPR = 1, U = 60;   // U: CSS px per metre on the z = 0 plane at the resting camera distance
-  const PANE = { x0: 0, y0: -1, w: 30, h: 13, pp: 60 };   // pane rectangle in metres + pane px per metre
+  const TF = [1, 0, 0, 1, 0, 0]; let KZ = 1;   // ink units → device px on the action canvas
 
   // ------------------------------------------------------------ state
   const G = { t: 0, stop: 0, ts: 1, tsHold: 0, shake: 0, combo: 0, comboT: 0, gauge: 0, wave: 0, perfectT: 0, started: false, active: false, paused: false, over: false, intro: 0, ult: null as any, chain: null as any, kills: 0, score: 0, maxCombo: 0, runTime: 0, queue: [] as { type: string; at: number; side: number }[], nextAt: 0,
     chapter: 0, style: 0, counterReady: false, swapCd: 0, mod: { ...MOD0 }, picked: [] as string[], boss: null as Enemy | null,
     hazards: [] as { x: number; r: number; t: number; life: number; tick: number }[], arrows: [] as { x: number; y: number; vx: number; vy: number; life: number }[],
-    says: [] as { e: Enemy; text: string }[] };
+    says: [] as { e: Enemy; text: string }[], obj: null as Obj | null, captives: [] as Captive[] };
+  type Obj = { kind: Objective; n: number; t: number; el: number; tt: number; trickle: string[]; every: number; cap: number; done: boolean; sealed: number; elite: Enemy | null;
+    bonus: { k: string; n: number; prog: number; fail: boolean } | null };
+  type Captive = { x: number; prog: number; freed: boolean; fade: number; dir: number; seed: number; guarded: boolean };
   const waves = () => CHAPTERS[G.chapter].waves;
   /** Each hero keeps their own health; whoever waits on the bench slowly recovers. */
   const team: Record<string, { hp: number; max: number; ko: boolean }> = {};
@@ -70,16 +71,17 @@ export function startGame(stage: HTMLElement, hooks: GameHooks) {
     hitSet: new Set<number>(), hitN: 0, fxDone: false, iframe: 0, flick: 0, blinkCd: 0, specCd: 0, hp: 90, rot: 0, rotV: 0, runP: 0, flash: 0,
     lastAtkEnd: -9, sq: 0, lastNext: null as string | null, launched: false, arcPending: null as any, hero: heroOf('gangrim') as Hero, down: 0,
     sealT: 0, recent: [] as string[], hurtV: 0, maxHp: 90,
+    holdT: 0, chLv: 0, blinkAt: -9, blinkFromAtk: false, foxN: 0, foxHits: 0, pulseT: 0,
   };
   const pal = (): Pal => PAL[pl.cfg.id];
   const ghostOf = (a = .45, life = .3) => { const h = pl.hero; fx.ghost(h.cv, X(pl.x) - BOX.x, Y(pl.y) - BOX.top, BOX.x * 2, BOX.top + BOX.bot, a, life, pal()); };
 
-  type Enemy = { wd?: number; id: number; type: string; T: EType; x: number; y: number; vx: number; vy: number; face: number; hp: number; st: string; t: number; stun: number; foe: InkFoe; boss?: InkBoss; move?: string; shell?: number; phase?: number; fake?: boolean; tx?: number; flash: number; shk: number; cd: number; rot: number; bounced: boolean; dead: boolean; fade: number; poise: number; spawnT: number; killed: boolean; hitDone?: boolean; seed: number };
+  type Enemy = { wd?: number; id: number; type: string; T: EType; x: number; y: number; vx: number; vy: number; face: number; hp: number; st: string; t: number; stun: number; foe: InkFoe; boss?: InkBoss; move?: string; shell?: number; phase?: number; fake?: boolean; tx?: number; flash: number; shk: number; cd: number; rot: number; bounced: boolean; dead: boolean; fade: number; poise: number; spawnT: number; killed: boolean; hitDone?: boolean; seed: number; mark?: number; markP?: number; markT?: number };
   const enemies: Enemy[] = []; let eid = 0;
   const alive = () => enemies.filter(e => !e.dead && e.hp > 0);
   function spawnEnemy(type: string, x: number, T: EType = ETYPE[type]) {
     const boss = T.boss || type === 'clone';
-    const e: Enemy = { id: eid++, type, T, x: clamp(x, -BOUND, BOUND), y: T.fly ? T.hover! + 1.5 : 0, vx: 0, vy: 0, face: x > pl.x ? -1 : 1, hp: T.hp, st: 'idle', t: 0, stun: 0, foe: boss ? (null as any) : new InkFoe(T.kind as any), flash: 0, shk: 0, cd: rnd(.6, 1.6), rot: 0, bounced: false, dead: false, fade: 1, poise: 0, spawnT: .5, killed: false, seed: Math.random() * 100 };
+    const e: Enemy = { id: eid++, type, T, x: clamp(x, -BOUND, BOUND), y: T.fly ? T.hover! + 1.5 : 0, vx: 0, vy: 0, face: x > pl.x ? -1 : 1, hp: T.hp, st: 'idle', t: 0, stun: 0, foe: boss || T.gate ? (null as any) : new InkFoe(T.kind as any), flash: 0, shk: 0, cd: rnd(.6, 1.6), rot: 0, bounced: false, dead: false, fade: 1, poise: 0, spawnT: .5, killed: false, seed: Math.random() * 100 };
     if (boss) { e.boss = new InkBoss(T.kind as BossKind); e.phase = 1; }
     // ink blooms out of the paper, then the figure stands up out of it
     fx.smoke(X(e.x), Y(e.y + .5), 14, 1.3, .42); fx.soul(X(e.x), Y(e.y + 1.2), 6, 1, 'spirit'); enemies.push(e); return e;
@@ -93,10 +95,90 @@ export function startGame(stage: HTMLElement, hooks: GameHooks) {
     const Wv = waves()[G.wave]; G.wave++;
     if (G.wave > 1) { hud.wipe(); sfx.wipe(); }
     world.setWeather(Wv.weather || 'clear');
-    if (Wv.boss) { G.queue.length = 0; setTimeout(() => { if (G.started && !G.over) spawnBoss(Wv.boss!); }, 900); hud.banner(Wv.name); return; }
+    if (Wv.boss) { G.queue.length = 0; G.obj = null; hud.objective(null); setTimeout(() => { if (G.started && !G.over) spawnBoss(Wv.boss!); }, 900); hud.banner(Wv.name); return; }
     let k = 0; const add = (type: string, n = 0, at = .3, gap = .2) => { for (let i = 0; i < n; i++) G.queue.push({ type, at: G.t + at + i * gap, side: (k++ % 2) ? 1 : -1 }); };
     add('grunt', Wv.g); add('shield', Wv.s, .6, .35); add('dokkaebi', Wv.d, .8, .4); add('archer', Wv.a, 1.1, .4); add('wraith', Wv.w, 1.4, .5); add('bomber', Wv.b, 2.2, .7);
-    hud.banner(`${Wv.name} · ${G.wave} / ${waves().length}`);
+    startObjective(Wv);
+    hud.banner(`${Wv.name} · ${OBJ_NAME[G.obj!.kind]}`);
+  }
+  // ------------------------------------------------------------ missions
+  const spread = (i: number, base: number) => clamp(pl.x + (i % 2 ? -1 : 1) * (base + Math.floor(i / 2) * 4.5), -BOUND + 2, BOUND - 2);
+  function startObjective(Wv: WaveDef) {
+    const kind = Wv.obj || 'kill', b = Wv.bonus;
+    G.obj = { kind, n: Wv.n || 0, t: Wv.n || 0, el: 0, tt: 2.5, trickle: (Wv.trickle || '').split('').map(c => LETTER[c]), every: Wv.every || 3, cap: Wv.cap || 6, done: false, sealed: 0, elite: null,
+      bonus: b ? { k: b[0], n: b[1] || 0, prog: 0, fail: false } : null };
+    G.captives.length = 0;
+    if (kind === 'seal') for (let i = 0; i < G.obj.n; i++) { const e = spawnEnemy('gate', spread(i, 7)); e.spawnT = 1; e.cd = 2 + i; e.face = 1; fx.ring(X(e.x), Y(1.6), 10, 120, .6, 'spirit'); }
+    if (kind === 'rescue') for (let i = 0; i < G.obj.n; i++) G.captives.push({ x: spread(i, 6.5), prog: 0, freed: false, fade: 1, dir: 1, seed: Math.random() * 9, guarded: false });
+    if (kind === 'elite' && Wv.elite) {
+      const [type, name] = Wv.elite, T0 = ETYPE[type]; (G.obj as any).eliteName = name;
+      const T = { ...T0, name, elite: true, armor: true, hp: T0.hp * (T0.fly ? 5 : 3.2), dmg: Math.round(T0.dmg * 1.35), spd: T0.spd * 1.12 };
+      setTimeout(() => { if (!G.obj || G.obj.done) return; const e = spawnEnemy(type, pl.x + 9, T); e.foe.boost = 1.16; e.spawnT = .8; G.obj.elite = e; (G.obj as any).eliteName = name; hud.boss(name, 1, 0); sfx.roar(); fx.quake(X(e.x), 'blood', 1.2); }, 900);
+    }
+  }
+  function objText(): [string | null, string, string] {
+    const O = G.obj; if (!O) return [null, '', ''];
+    let m = '';
+    if (O.kind === 'kill') m = `적 섬멸 · 남은 ${alive().length + G.queue.length}`;
+    else if (O.kind === 'seal') m = `귀문 봉인 ${O.sealed} / ${O.n}`;
+    else if (O.kind === 'rescue') m = `묶인 백성 풀어주기 ${G.captives.filter(c => c.freed).length} / ${O.n}`;
+    else if (O.kind === 'survive') m = `버티기 ${Math.max(0, Math.ceil(O.t))}초`;
+    else if (O.kind === 'elite') m = `${(O as any).eliteName || '정예'} 처치`;
+    const B = O.bonus; if (!B) return [m, '', ''];
+    const ok = bonusMet(), st = B.fail ? 'fail' : O.done && ok ? 'ok' : B.k === 'air' && ok ? 'ok' : '';
+    const t = B.k === 'nohit' ? '도전 · 한 대도 맞지 않기' : B.k === 'air' ? `도전 · 공중 처치 ${Math.min(B.prog, B.n)} / ${B.n}` : `도전 · ${B.n}초 안에 (${Math.max(0, Math.ceil(B.n - O.el))})`;
+    return [m, t, st];
+  }
+  function bonusMet() { const B = G.obj?.bonus; if (!B || B.fail) return false; return B.k === 'nohit' ? true : B.k === 'air' ? B.prog >= B.n : G.obj!.el <= B.n; }
+  function freeCaptive(c: Captive) {
+    c.freed = true; c.dir = c.x > pl.x ? 1 : -1; sfx.perfect(); G.score += 500; G.style = Math.min(100, G.style + 10);
+    pl.hp = Math.min(pl.maxHp, pl.hp + pl.maxHp * .1); fx.soul(X(c.x), Y(1), 18, 1.4, 'gold'); fx.ring(X(c.x), Y(.8), 8, 80, .5, 'gold'); fx.flash(X(c.x), Y(1), 18, 'gold');
+    const n = G.captives.filter(q => q.freed).length; hud.banner(`구출 ${n} / ${G.obj!.n}`);
+  }
+  function gateDown(e: Enemy) {
+    e.killed = true; e.dead = true; e.fade = 1.2; G.obj && G.obj.sealed++; sfx.gong(); sfx.boom(); addShake(.7); hitstop(.12); slowmo(.35, .35); hud.flash = Math.max(hud.flash, .12);
+    fx.ring(X(e.x), Y(1.8), 10, 160, .6, 'spirit'); fx.flash(X(e.x), Y(1.8), 34, 'spirit'); fx.soul(X(e.x), Y(1.8), 30, 2.4, 'spirit'); fx.smoke(X(e.x), Y(1.5), 18, 2, .4);
+    G.score += 800; if (G.obj) hud.banner(`귀문 봉인 ${G.obj.sealed} / ${G.obj.n}`);
+  }
+  /** Gates never move; they tear open and push out a new ghost every few seconds. */
+  function updateGate(e: Enemy, edt: number) {
+    e.vx = e.vy = 0; e.t += edt; e.cd -= edt; const O = G.obj;
+    if (O && !O.done && e.cd <= 0 && G.started && alive().filter(q => !q.T.gate).length < O.cap) {
+      e.cd = O.every * rnd(.85, 1.2); const type = O.trickle[Math.floor(Math.random() * O.trickle.length)] || 'grunt';
+      const q = spawnEnemy(type, e.x + rnd(-.6, .6)); q.spawnT = .6; fx.ring(X(e.x), Y(1.6), 6, 70, .4, 'spirit'); fx.soul(X(e.x), Y(1.6), 8, 1.2, 'spirit');
+    }
+  }
+  function dissolveRest() {
+    for (const e of alive()) { if (e.T.boss) continue; e.hp = 0; e.dead = true; e.killed = true; e.fade = .9; fx.smoke(X(e.x), Y(e.y + 1), 8, 1.2, .3); fx.soul(X(e.x), Y(e.y + 1.2), 8, 1.2, 'spirit'); }
+    G.queue.length = 0;
+  }
+  function updObjective(dt: number) {
+    for (const c of G.captives) if (c.freed) { c.x += c.dir * 5 * dt; c.fade -= dt * .6; }
+    const O = G.obj; if (!O || O.done || !G.started || G.over) { hud.objective(...objText()); return; }
+    O.el += dt; if (O.kind === 'survive') O.t -= dt;
+    if (O.trickle.length && O.kind !== 'seal' && O.kind !== 'kill') {
+      O.tt -= dt;
+      if (O.tt <= 0 && alive().length + G.queue.length < O.cap) { O.tt = O.every * rnd(.8, 1.2); G.queue.push({ type: O.trickle[Math.floor(Math.random() * O.trickle.length)], at: G.t, side: Math.random() < .5 ? 1 : -1 }); }
+    }
+    for (const c of G.captives) {
+      if (c.freed) continue;
+      c.guarded = alive().some(e => !e.T.gate && Math.abs(e.x - c.x) < 2.6 && e.y < 1.5);
+      const near = Math.abs(pl.x - c.x) < 1.6 && pl.y < 1 && pl.st !== 'hurt';
+      c.prog = near && !c.guarded ? Math.min(1, c.prog + dt / 1.1) : Math.max(0, c.prog - dt * .6);
+      if (c.prog >= 1) freeCaptive(c);
+    }
+    if (O.elite) { hud.bossHp(O.elite.hp / O.elite.T.hp, 0); if (O.elite.hp <= 0 || O.elite.dead) { O.elite = null; hud.boss(null, 0, 0); (O as any).eliteDown = true; } }
+    if (O.bonus && O.bonus.k === 'fast' && O.el > O.bonus.n) O.bonus.fail = true;
+    hud.objective(...objText());
+    checkClear();
+  }
+  function objDone() {
+    const O = G.obj!;
+    if (O.kind === 'seal') return O.sealed >= O.n;
+    if (O.kind === 'rescue') return G.captives.length > 0 && G.captives.every(c => c.freed);
+    if (O.kind === 'survive') return O.t <= 0;
+    if (O.kind === 'elite') return !!(O as any).eliteDown;
+    return !alive().length && !G.queue.length;
   }
   function processQueue() {
     for (let i = G.queue.length - 1; i >= 0; i--) { const q = G.queue[i]; if (G.t >= q.at) { spawnEnemy(q.type, pl.x + q.side * rnd(8, 12)); G.queue.splice(i, 1); } }
@@ -124,10 +206,20 @@ export function startGame(stage: HTMLElement, hooks: GameHooks) {
       e.flash = .05; e.vx = dir * 2.5; sfx.clank(); fx.flash(X(e.x + e.face * .6), Y(e.y + 1.3), 9, 'gold'); fx.streaks(X(e.x + e.face * .6), Y(e.y + .2), 4, .6, 'gold'); hitstop(.03);
       hud.number(e.x, e.y + 2.6, 0, false, '#6d6676'); return;
     }
+    if (e.T.gate) {
+      if (e.spawnT > 0) return;
+      e.hp -= dmg; e.flash = .09; e.shk = o.stop || .06; G.score += dmg; addStyle(o.src || pl.atk || 'hit', 2);
+      fx.splat(X(e.x - dir * .3), Y(1.6 + rnd(-.6, .6)), dir, o.heavy ? 16 : 8, 1, 'spirit'); hitstop(.03); addShake((o.shake || .1) * .6);
+      hud.number(e.x, 3.4, dmg, !!o.heavy, '#2f6f86'); addCombo(); sfx.hit(o.heavy);
+      if (e.hp <= 0 && !e.killed) gateDown(e); return;
+    }
     if (e.T.boss) { dmg = bossDamage(e, dmg, o); if (dmg <= 0) return; }
     if (e.fake) { e.hp = 0; e.dead = true; e.fade = .6; fx.smoke(X(e.x), Y(e.y + 1), 16, 1.6, .35); fx.soul(X(e.x), Y(e.y + 1.4), 12, 1.4, 'spirit'); G.says = G.says.filter(s => s.e !== e); sfx.hit(false); addCombo(); return; }
     e.hp -= dmg; e.flash = .09; e.shk = o.stop || .06; G.score += dmg * (1 + G.combo / 40) * (1 + G.style / 60);
     addStyle(o.src || pl.atk || 'hit', 3.5 + (o.heavy ? 3 : 0));
+    // 강림 혼표: every second cut leaves a mark (max 5). 설화 호화: every third hit adds a circling fox flame (max 5).
+    if (pl.cfg.id === 'gangrim' && o.src !== 'reap' && o.src !== 'chainB' && (e.markP = (e.markP || 0) + 1) >= 2) { e.markP = 0; e.mark = Math.min(5, (e.mark || 0) + 1); e.markT = 7; }
+    if (pl.cfg.id === 'seolhwa' && o.src !== 'foxv' && ++pl.foxHits >= 3) { pl.foxHits = 0; if (pl.foxN < 5) { pl.foxN++; fx.soul(X(pl.x), Y(pl.y + 1.6), 5, .8, 'fox'); } }
     const armored = e.T.armor && !o.heavy && !o.launch && e.st !== 'air' && e.st !== 'down' && (e.poise += dmg) < 40;
     if (e.T.boss) { /* bosses never fly; they flinch */ }
     else if (!armored) {
@@ -140,16 +232,17 @@ export function startGame(stage: HTMLElement, hooks: GameHooks) {
     if (!e.T.boss) e.face = -dir;
     const hx = e.x - dir * .2, hy = e.y + (o.hy || (e.T.boss ? 1.9 : 1.4));
     fx.splat(X(hx), Y(hy), dir, o.heavy ? 22 : 12, o.heavy ? 1.45 : 1, o.pal || pal());
-    hitstop(o.stop || .05); addShake((o.shake || .1) * .85);
+    hitstop(Math.min(.11, (o.stop || .05) * (o.heavy ? .8 : .55))); addShake((o.shake || .1) * .85);
     hud.number(hx, hy + .6, dmg, !!o.heavy); addCombo(); sfx.hit(o.heavy);
     if (e.T.boss) { e.flash = .09; if (e.hp <= 0 && !e.killed) bossDown(e); return; }
+    if (e.hp <= 0 && !e.killed && G.obj?.bonus?.k === 'air' && (e.y > .4 || e.st === 'air' || !pl.ground)) G.obj.bonus.prog++;
     if (e.hp <= 0 && !e.killed) { e.killed = true; if (G.mod.drain) { pl.hp = Math.min(pl.maxHp, pl.hp + G.mod.drain); } if (e.T.bomb) { bomberBurst(e, false); return; } if (e.st !== 'air') { e.st = 'air'; e.vy = Math.max(e.vy, 7); e.vx = dir * Math.max(Math.abs(e.vx), 6); } }
   }
   const boxHit = (e: Enemy, x0: number, x1: number, y0: number, y1: number) => e.x + e.T.w > x0 && e.x - e.T.w < x1 && e.y + e.T.h > y0 && e.y < y1;
   const aoe = (x: number, y: number, r: number, o: HitOpt) => { for (const e of alive()) if (Math.abs(e.x - x) < r && e.y < y + 3) hitEnemy(e, { dir: Math.sign(e.x - x) || pl.face, ...o }); };
   function hurtPlayer(d: number, dir: number) {
-    if (pl.hp <= 0) return; d = Math.round(d * G.mod.guard); G.style *= .4;
-    if (pl.cfg.armor && pl.st === 'atk') { pl.hp = Math.max(1, pl.hp - Math.round(d * .5)); pl.flash = .08; addShake(.2); sfx.hurt(); fx.splat(X(pl.x), Y(pl.y + 1.3), -dir, 6, .7, 'blood'); hud.number(pl.x, pl.y + 2.8, d * .5, false, '#b3262b'); return; }
+    if (pl.hp <= 0) return; d = Math.round(d * G.mod.guard); G.style *= .4; if (G.obj?.bonus?.k === 'nohit' && !G.obj.done) G.obj.bonus.fail = true;
+    if (pl.cfg.armor && (pl.st === 'atk' || pl.st === 'charge')) { pl.hp = Math.max(1, pl.hp - Math.round(d * .5)); pl.flash = .08; addShake(.2); sfx.hurt(); fx.splat(X(pl.x), Y(pl.y + 1.3), -dir, 6, .7, 'blood'); hud.number(pl.x, pl.y + 2.8, d * .5, false, '#b3262b'); return; }
     pl.hp = Math.max(0, pl.hp - d); pl.st = 'hurt'; pl.t = 0; pl.hurtV = (pl.hurtV + 1) % 2; pl.vx = dir * 7; pl.vy = pl.ground ? 4 : pl.vy; pl.ground = false; pl.flash = .1; pl.iframe = .6; pl.flick = .6; pl.atk = null; pl.rot = 0;
     G.combo = 0; G.comboT = 0; hud.combo(0); addShake(.4); hitstop(.07); sfx.hurt(); fx.splat(X(pl.x), Y(pl.y + 1.3), dir, 14, 1, 'blood');
     hud.number(pl.x, pl.y + 2.8, d, false, '#b3262b');
@@ -236,6 +329,9 @@ export function startGame(stage: HTMLElement, hooks: GameHooks) {
     let dx = (keys.right ? 1 : 0) - (keys.left ? 1 : 0), dy = (keys.up ? 1 : 0) - (keys.down && !pl.ground ? 1 : 0); if (!dx && !dy) dx = pl.face;
     const len = Math.hypot(dx, dy); dx /= len; dy /= len;
     const x0 = pl.x, y0 = pl.y, x1 = clamp(x0 + dx * B.dist, -BOUND, BOUND), y1 = Math.max(0, y0 + dy * B.dist);
+    pl.blinkFromAtk = pl.st === 'atk' && !!pl.atk && pl.cfg.combo.includes(pl.atk);
+    if (pl.blinkFromAtk && pl.cfg.id === 'gangrim') { const L = pl.cfg.combo, ci = L.indexOf(pl.atk!); pl.lastNext = L[Math.min(L.length - 1, ci + 1)]; pl.lastAtkEnd = G.t + .3; }
+    pl.blinkAt = G.t;
     let perfect = false;
     for (const e of alive()) if (Math.abs(e.x - x0) < e.T.range + 1.2 && y0 < 2.5 && ((e.st === 'wind' && e.t > (e.wd || e.T.wind) - (G.mod.counter > 1 ? .4 : .28)) || (e.st === 'atk' && e.t < e.T.atk))) perfect = true;
     for (const a of G.arrows) if (Math.abs(a.x - x0) < 2.5 && Math.abs(a.y - (y0 + 1.2)) < 1.4) perfect = true;
@@ -269,10 +365,31 @@ export function startGame(stage: HTMLElement, hooks: GameHooks) {
       pl.specCd = 3 * G.mod.special; pl.st = 'leap'; pl.t = 0; pl.iframe = 9; pl.vy = 19; pl.ground = false; pl.rot = 0; pl.vx = (tx - pl.x) / (2 * 19 / 44); pl.face = tx >= pl.x ? 1 : -1;
       sfx.roar(); fx.ring(X(pl.x), 0, 10, 140, .4, 'gold', .2); fx.dust(X(pl.x), 14, 1.4); aoe(pl.x, pl.y, 4.5, { dmg: 4, kb: [3, 3], stop: .03, pal: 'gold' });
     } else {
-      pl.specCd = 2.2 * G.mod.special; sfx.fox(); const targets = alive().sort((a, b) => Math.abs(a.x - pl.x) - Math.abs(b.x - pl.x));
-      for (let i = 0; i < 5; i++) spawnProj({ x: pl.x, y: pl.y + 1.7, orb: i * TAU / 5, delay: .25 + i * .07, homing: true, spd: 17, target: targets[i % Math.max(1, targets.length)] || null, glow: true, size: 1.1, trail: 'fox', life: 2.2, hitOpt: { dmg: 9, kb: [3, 6], stop: .05, shake: .15, pal: 'fox' } });
+      pl.specCd = 2.2 * G.mod.special; sfx.fox(); foxVolley(5 + pl.foxN, .25); pl.foxN = 0;
       fx.ring(X(pl.x), Y(pl.y + 1.4), 6, 70, .4, 'fox'); fx.soul(X(pl.x), Y(pl.y + 1.4), 16, 1.3, 'fox');
     }
+  }
+  function foxVolley(n: number, d0: number) {
+    const targets = alive().sort((a, b) => Math.abs(a.x - pl.x) - Math.abs(b.x - pl.x));
+    for (let i = 0; i < n; i++) spawnProj({ x: pl.x, y: pl.y + 1.7, orb: i * TAU / n, delay: d0 + i * .06, homing: true, spd: 17, target: targets[i % Math.max(1, targets.length)] || null, glow: true, size: 1.1, trail: 'fox', life: 2.2, hitOpt: { dmg: 9, kb: [3, 6], stop: .05, shake: .15, pal: 'fox', src: 'foxv' } });
+  }
+  /** 명부 회수: every 혼표 on the field bursts at once. */
+  function reapMarks() {
+    let n = 0;
+    for (const e of alive()) {
+      const m = e.mark || 0; if (!m || Math.abs(e.x - pl.x) > 16) continue; e.mark = 0; n++;
+      const ee = e; setTimeout(() => { if (ee.dead) return; fx.ring(X(ee.x), Y(ee.y + 1.2), 6, 40 + m * 16, .4, 'spirit'); fx.soul(X(ee.x), Y(ee.y + 1.3), 6 + m * 3, 1.2, 'spirit'); fx.flash(X(ee.x), Y(ee.y + 1.2), 10 + m * 4, 'spirit');
+        hitEnemy(ee, { dmg: 6 * m, kb: [2, 8 + m * 1.5], stop: .05 + m * .015, heavy: m >= 3, launch: m >= 3, shake: .1 + m * .06, dir: Math.sign(ee.x - pl.x) || pl.face, src: 'reap', hy: 1.2 }); }, 60 + n * 45);
+    }
+    if (n) { sfx.boom(); hud.banner(`명부 회수 · ${n}`); }
+  }
+  /** Z held: each hero gathers power their own way, released on letting go. */
+  function startCharge() { pl.st = 'charge'; pl.t = 0; pl.chLv = 0; pl.atk = null; pl.pulseT = 0; sfx.charge(); }
+  function releaseCharge() {
+    const id = pl.cfg.id, lv = pl.chLv; pl.st = 'move';
+    if (id === 'taeho') { if (lv) { startAtk(pl.cfg.charge[lv - 1]); if (lv === 3) { sfx.roar(); hud.banner('천근참'); } } return; }
+    if (id === 'gangrim') { startAtk('kch'); return; }
+    startAtk('sch'); if (pl.foxN) { sfx.fox(); foxVolley(pl.foxN * 2, .08); hud.banner(`호화 개방 · ${pl.foxN}`); pl.foxN = 0; }
   }
   function doUlt() {
     if (G.gauge < 100 || G.ult || G.chain || pl.st === 'leap') return;
@@ -302,9 +419,13 @@ export function startGame(stage: HTMLElement, hooks: GameHooks) {
     }
     if (pl.sealT > 0) { pl.sealT -= dt; if (take('atk', 200)) { sfx.seal(); hud.banner('무기 봉인'); } }
     if (G.counterReady && G.perfectT > 0 && pl.st !== 'chain' && pl.st !== 'ult' && take('atk', 200)) { if (doCounter()) return; }
+    pl.holdT = keys.atk ? pl.holdT + dt : 0;
+    if (pl.holdT > .32 && pl.ground && pl.sealT <= 0 && (pl.st === 'move' || (pl.st === 'atk' && pl.t > A!.hit[A!.hit.length - 1] + .04))) { startCharge(); return; }
     if (canAct && take('atk', 200)) {
       if (pl.ground) {
         if (keys.up) startAtk(cfg.up);
+        else if (keys.down) startAtk(cfg.low);
+        else if (G.t - pl.blinkAt < .32 && !(cfg.id === 'gangrim' && pl.blinkFromAtk)) { pl.blinkAt = -9; startAtk(cfg.dash); }
         else {
           const L = cfg.combo, ci = pl.atk ? L.indexOf(pl.atk) : -1; let n = L[0];
           if (pl.st === 'atk' && ci >= 0 && ci + 1 < L.length) n = L[ci + 1]; else if (pl.st !== 'atk' && G.t - pl.lastAtkEnd < .25 && pl.lastNext) n = pl.lastNext;
@@ -339,6 +460,7 @@ export function startGame(stage: HTMLElement, hooks: GameHooks) {
       if (A.air) { pl.vy = Math.max(pl.vy, A.spin ? 1 : -.5); pl.vx *= Math.exp(-6 * dt); }
       if (!pl.fxDone && pl.t >= A.hit[0]) {
         pl.fxDone = true;
+        if (pl.atk === 'kch') reapMarks();
         if (A.quake) {
           const qx = pl.x + f * 2; fx.quake(X(qx), 'fire', 1.3); fx.dust(X(qx), 16, 1.8);
           const bx = f > 0 ? pl.x + A.box[0] : pl.x - A.box[1], bx1 = f > 0 ? pl.x + A.box[1] : pl.x - A.box[0];
@@ -359,9 +481,20 @@ export function startGame(stage: HTMLElement, hooks: GameHooks) {
         if (pl.t >= t0 + A.act) pl.hitN = h + 1;
       }
       if (A.launch && pl.t >= A.hit[0] + .02 && pl.ground && !pl.launched) { pl.vy = 19; pl.ground = false; pl.launched = true; pl.jumps = 1; pl.airAtk = 0; }
-      if (pl.t >= A.dur) { pl.lastAtkEnd = G.t; const L = cfg.combo, ci = L.indexOf(pl.atk!); pl.lastNext = !A.air && ci >= 0 && ci + 1 < L.length ? L[ci + 1] : null; pl.st = 'move'; pl.atk = null; pl.launched = false; }
+      if (pl.t >= A.dur) { pl.lastAtkEnd = G.t; const L = cfg.combo, ci = L.indexOf(pl.atk!); pl.lastNext = !A.air && ci >= 0 && ci + 1 < L.length ? L[ci + 1] : (pl.atk === cfg.dash || pl.atk === cfg.low) ? L[1] : null; pl.st = 'move'; pl.atk = null; pl.launched = false; }
     } else if (st === 'slam') { pl.t += dt; pl.vy = -36; if (Math.random() < .5) fx.soul(X(pl.x), Y(pl.y + 1), 1, .8, pal()); if (pl.t > .02 && Math.random() < .5) ghostOf(.35, .18); }
     else if (st === 'leap') { pl.t += dt; if (Math.random() < .6) ghostOf(.35, .2); }
+    else if (st === 'charge') {
+      pl.t += dt; pl.vx *= Math.exp(-12 * dt); pl.pulseT -= dt; const T = cfg.chargeT, c = pal() as Pal;
+      if (ax) pl.face = ax;
+      if (pl.chLv < T.length && pl.t >= T[pl.chLv]) {
+        pl.chLv++; sfx.level(pl.chLv); fx.flash(X(pl.x), Y(pl.y + 1.3), 10 + pl.chLv * 5, cfg.id === 'taeho' && pl.chLv === 3 ? 'fire' : c); pl.sq = .6;
+        if (cfg.id === 'seolhwa' && pl.foxN < 5) pl.foxN++;
+        if (cfg.id === 'taeho') { addShake(.1 * pl.chLv); fx.dust(X(pl.x), 4 + pl.chLv * 3, .8); }
+      }
+      if (pl.pulseT <= 0) { pl.pulseT = .13; fx.ring(X(pl.x), Y(pl.y + 1.2), 40 + pl.chLv * 10, 6, .22, cfg.id === 'taeho' && pl.chLv >= 2 ? 'fire' : c, .55); }
+      if (!keys.atk) releaseCharge();
+    }
     else if (st === 'hurt') { pl.t += dt; pl.vx *= Math.exp(-6 * dt); if (pl.t > .32) pl.st = 'move'; }
     else if (st === 'chain') { updateChain(dt); return; }
     else if (st === 'ult') return;
@@ -412,7 +545,8 @@ export function startGame(stage: HTMLElement, hooks: GameHooks) {
         C.phase = 2; C.t = 0;
         for (const b of C.bombs) {
           const e: Enemy = b.e; fx.ring(X(b.x), Y(b.y + 1.2), 6, 70, .35, 'spirit'); fx.soul(X(b.x), Y(b.y + 1.2), 14, 1.4, 'spirit'); fx.flash(X(b.x), Y(b.y + 1.2), 18, 'spirit');
-          if (!e.dead) hitEnemy(e, { dmg: 16, kb: [2, 11], stop: .1, heavy: true, launch: true, shake: .3, dir: Math.sign(e.x - b.x) || 1 });
+          const m = e.mark || 0; e.mark = 0; if (m) fx.ring(X(b.x), Y(b.y + 1.2), 10, 70 + m * 18, .45, 'spirit', .5);
+          if (!e.dead) hitEnemy(e, { dmg: 16 + m * 6, kb: [2, 11 + m], stop: .1, heavy: true, launch: true, shake: .3 + m * .05, dir: Math.sign(e.x - b.x) || 1, src: 'chainB' });
         }
         sfx.boom(); hud.flash = Math.max(hud.flash, .12); addShake(.6);
       }
@@ -519,9 +653,10 @@ export function startGame(stage: HTMLElement, hooks: GameHooks) {
     const freeze = G.ult && !G.ult.release ? .1 : 1;
     for (const e of enemies) {
       const T = e.T, edt = dt * (G.perfectT > 0 ? .35 : 1) * freeze;
-      if (e.spawnT > 0) e.spawnT -= dt; e.flash -= dt; e.shk -= dt;
+      if (e.spawnT > 0) e.spawnT -= dt; e.flash -= dt; e.shk -= dt; if (e.markT! > 0 && (e.markT! -= dt) <= 0) e.mark = 0;
       if (e.dead) { e.fade -= dt * (e.T.boss ? .6 : 1.8); if (e.fade > 0 && Math.random() < (e.T.boss ? 1 : .5)) fx.soul(X(e.x + rnd(-.4, .4) * (e.T.boss ? 4 : 1)), Y(e.y + rnd(.2, 1.4) * (e.T.boss ? 2 : 1)), 1, 1, 'spirit'); if (e.boss) e.boss.update('hurt', dt, 0); continue; }
       if (e.boss) { updateBoss(e, edt); continue; }
+      if (e.T.gate) { updateGate(e, edt); continue; }
       if (T.fly && e.st !== 'air' && e.st !== 'down') {
         if (e.st === 'idle' || e.st === 'walk') {
           e.cd -= edt; e.st = 'idle'; e.face = pl.x > e.x ? 1 : -1;
@@ -590,8 +725,19 @@ export function startGame(stage: HTMLElement, hooks: GameHooks) {
   }
   let clearing = false;
   function checkClear() {
-    if (alive().length || G.queue.length || !G.started || G.over || clearing) return;
-    if (G.wave < waves().length) { slowmo(.2, .7); addShake(.3); hud.banner('돌파'); G.nextAt = G.t + 1.4; return; }
+    if (!G.started || G.over || clearing) return;
+    const O = G.obj;
+    if (O) {
+      if (O.done || !objDone()) return;
+      O.done = true; if (O.kind !== 'kill') dissolveRest();
+      if (O.bonus && bonusMet()) {
+        G.gauge = Math.min(100, G.gauge + 30); G.score += 1500; for (const id of ORDER) if (!team[id].ko) team[id].hp = Math.min(team[id].max, team[id].hp + team[id].max * .15);
+        pl.hp = Math.min(pl.maxHp, pl.hp + pl.maxHp * .15); syncTeam();
+        setTimeout(() => { hud.banner('도전 성공 · 체력과 잔영 회복'); sfx.perfect(); }, 900);
+      }
+      hud.objective(...objText());
+    } else if (alive().length || G.queue.length) return;
+    if (G.wave < waves().length) { slowmo(.2, .7); addShake(.3); hud.banner('돌파'); G.nextAt = G.t + 1.9; return; }
     // chapter cleared
     clearing = true; G.active = false; releaseAll(); slowmo(.2, 1); music.play('calm');
     G.score += Math.round(teamRatio() * 2000);
@@ -756,6 +902,7 @@ export function startGame(stage: HTMLElement, hooks: GameHooks) {
       return [pl.ground ? D.idle(G.t) : Pz.fall, 14];
     }
     if (st === 'blink') return [Pz.dash, 60];
+    if (st === 'charge') return [D.atk.g4.w, 30];
     if (st === 'slam') return [Pz.slam, 30];
     if (st === 'hurt') return [pl.hurtV ? Pz.hurt2 || Pz.hurt : Pz.hurt, 40];
     if (st === 'leap') return [pl.vy > 0 ? D.atk.g4.w : D.atk.g4.s, 30];
@@ -782,6 +929,7 @@ export function startGame(stage: HTMLElement, hooks: GameHooks) {
       else if (pl.t < last + .07) { lean = .05; push = 5; }                 // strike: snap forward
     }
     else if (st === 'blink') f = 'dash';
+    else if (st === 'charge') { f = 'special'; push = Math.sin(G.t * 60) * pl.chLv * .8; lean = -.05; }
     else if (st === 'slam') { f = 'atk4'; lean = .15; }
     else if (st === 'hurt') { f = 'hurt'; lean = -.22; push = -4; }
     else if (st === 'leap') f = pl.vy > 0 ? 'jump' : 'atk4';
@@ -809,9 +957,19 @@ export function startGame(stage: HTMLElement, hooks: GameHooks) {
     const sh = G.shake * G.shake; if (sh > 0) { camera.position.x += rnd(-1, 1) * sh * .6; camera.position.y += rnd(-1, 1) * sh * .45; camera.rotateZ(rnd(-1, 1) * sh * .03); }
     G.shake = Math.max(0, G.shake - rdt * 2.4);
   }
-  /** pane px per ink unit */
-  const kz = () => PANE.pp * BU;
-  function worldTf() { const k = kz(); g.setTransform(k, 0, 0, k, -X(PANE.x0) * k, (PANE.y0 + PANE.h) / BU * k); }
+  /** device px per ink unit on the action canvas */
+  const kz = () => KZ;
+  function worldTf() { g.setTransform(TF[0], TF[1], TF[2], TF[3], TF[4], TF[5]); }
+  const P3 = new THREE.Vector3();
+  const proj = (x: number, y: number, z: number) => { P3.set(x, y, z).project(camera); return [(P3.x * .5 + .5) * W * DPR, (-P3.y * .5 + .5) * H * DPR, P3.z] as const; };
+  /** Map the z = 0 plane (turned a little toward a swinging camera) onto the screen as one affine transform. */
+  function planeTf() {
+    camera.updateMatrixWorld(); const r = cam.yaw * .6;
+    const o = proj(cam.x, 0, 0), px = proj(cam.x + Math.cos(r), 0, -Math.sin(r)), py = proj(cam.x, 1, 0);
+    const ex = [px[0] - o[0], px[1] - o[1]], ey = [py[0] - o[0], py[1] - o[1]];
+    TF[0] = BU * ex[0]; TF[1] = BU * ex[1]; TF[2] = -BU * ey[0]; TF[3] = -BU * ey[1]; TF[4] = o[0] - cam.x * ex[0]; TF[5] = o[1] - cam.x * ex[1];
+    KZ = Math.hypot(TF[0], TF[1]);
+  }
   const V3 = new THREE.Vector3();
   const toScreen = (x: number, y: number) => { V3.set(x, y, 0).project(camera); return { x: (V3.x * .5 + .5) * W * DPR, y: (-V3.y * .5 + .5) * H * DPR, ok: V3.z < 1 }; };
   function blitHero(h: Hero, x: number, y: number, rot: number, sq: number, alpha = 1, tint?: string) {
@@ -841,8 +999,75 @@ export function startGame(stage: HTMLElement, hooks: GameHooks) {
     rg.globalCompositeOperation = 'destination-out'; rg.drawImage(L.cv, 1.6 * k, 1.3 * k);
     g2.globalAlpha = .55; g2.drawImage(L.rc, 0, 0); g2.globalAlpha = 1; g2.globalCompositeOperation = 'source-over';
   }
+  /** 귀문: a broken red 홍살문 with an ink vortex tearing open between its posts. */
+  function drawGate(e: Enemy) {
+    const cx = X(e.x), a = e.dead ? Math.max(0, e.fade / 1.2) : e.spawnT > 0 ? 1 - e.spawnT : 1, t = G.t + e.seed, hpk = Math.max(0, e.hp / e.T.hp);
+    const sh = e.shk > 0 ? rnd(-1.5, 1.5) : 0;
+    g.save(); g.translate(cx + sh, 0); g.globalAlpha = a;
+    const W = X(1.15), Hh = -Y(3.7);
+    // vortex
+    const vr = W * (.75 + .1 * Math.sin(t * 3)) * (e.dead ? 1 + (1 - a) * 1.5 : 1);
+    const gr = g.createRadialGradient(0, -Hh * .45, 2, 0, -Hh * .45, vr * 1.25);
+    gr.addColorStop(0, 'rgba(10,8,16,.95)'); gr.addColorStop(.45, 'rgba(36,28,58,.75)'); gr.addColorStop(.8, 'rgba(70,240,214,.12)'); gr.addColorStop(1, 'rgba(27,24,32,0)');
+    g.fillStyle = gr; g.beginPath(); g.ellipse(0, -Hh * .45, vr * 1.1, Hh * .5, 0, 0, TAU); g.fill();
+    g.lineCap = 'round';
+    for (let i = 0; i < 6; i++) {
+      const r0 = vr * (.35 + i * .12), sp = t * (2.2 - i * .2) + i * 1.7;
+      g.strokeStyle = i % 2 ? `rgba(27,24,32,${.55 - i * .05})` : `rgba(90,230,210,${.32 - i * .03})`; g.lineWidth = 2.6 - i * .25;
+      g.beginPath(); g.ellipse(0, -Hh * .45, r0, r0 * 1.7, 0, sp, sp + 2.2); g.stroke();
+    }
+    // posts and the arrow-row lintel of a 홍살문, splintered
+    const red = e.flash > 0 ? '#e0574a' : '#9b2d2a';
+    g.fillStyle = red; g.strokeStyle = '#1b1820'; g.lineWidth = 1.2;
+    for (const sd of [-1, 1]) { g.save(); g.translate(sd * W, 0); g.rotate(sd * .04); g.beginPath(); g.rect(-3.2, -Hh, 6.4, Hh); g.fill(); g.stroke(); g.restore(); }
+    g.save(); g.translate(0, -Hh * .93); g.rotate(-.06);
+    g.beginPath(); g.rect(-W - 8, -3, W * 2 + 16, 6); g.fill(); g.stroke();
+    for (let i = -4; i <= 4; i++) { if (i === 1 || i === -2) continue; const x = i * W / 4.6; g.strokeStyle = red; g.lineWidth = 2; g.beginPath(); g.moveTo(x, -3); g.lineTo(x, -16 - (i % 2 ? 4 : 0)); g.stroke(); g.fillStyle = red; g.beginPath(); g.moveTo(x - 2.5, -16 - (i % 2 ? 4 : 0)); g.lineTo(x, -22 - (i % 2 ? 4 : 0)); g.lineTo(x + 2.5, -16 - (i % 2 ? 4 : 0)); g.fill(); }
+    // 태극 badge, cracked
+    g.translate(0, -24); g.fillStyle = '#f1ead8'; g.beginPath(); g.arc(0, 0, 7, 0, TAU); g.fill(); g.fillStyle = '#b3262b'; g.beginPath(); g.arc(0, 0, 7, Math.PI, 0); g.fill(); g.fillStyle = '#283c76'; g.beginPath(); g.arc(0, 0, 7, 0, Math.PI); g.fill();
+    g.strokeStyle = '#1b1820'; g.lineWidth = 1; g.beginPath(); g.moveTo(-2, -7); g.lineTo(1, -1); g.lineTo(-1, 3); g.lineTo(2, 7); g.stroke();
+    g.restore();
+    // paper talismans that flutter loose as it weakens
+    for (let i = 0; i < 4; i++) {
+      if (i / 4 > hpk + .1) continue; const sd = i % 2 ? 1 : -1, y = -Hh * (.35 + i * .12), sw = Math.sin(t * 4 + i) * .15;
+      g.save(); g.translate(sd * W, y); g.rotate(sw); g.fillStyle = '#efd88a'; g.fillRect(-4, 0, 8, 18); g.strokeStyle = '#b3262b'; g.lineWidth = 1; g.beginPath(); g.moveTo(-2, 4); g.lineTo(2, 7); g.lineTo(-2, 10); g.lineTo(2, 13); g.stroke(); g.restore();
+    }
+    // integrity
+    if (!e.dead) { g.globalAlpha = a * .9; g.fillStyle = 'rgba(27,24,32,.25)'; g.fillRect(-W, 8, W * 2, 4); g.fillStyle = '#2f6f86'; g.fillRect(-W, 8, W * 2 * hpk, 4); }
+    g.restore();
+  }
+  /** A villager in white bound to a stake; stand beside them to cut the rope. */
+  function drawCaptive(c: Captive) {
+    const a = c.freed ? Math.max(0, c.fade) : 1; if (a <= 0) return;
+    const cx = X(c.x), t = G.t + c.seed;
+    g.save(); g.translate(cx, 0); g.globalAlpha = a; g.lineJoin = 'round'; g.lineCap = 'round';
+    if (!c.freed) { g.fillStyle = '#5a4030'; g.fillRect(-14, -78, 5, 78); g.fillStyle = '#efd88a'; g.save(); g.translate(-11.5, -80); g.rotate(Math.sin(t * 3) * .1); g.fillRect(-4, 0, 8, 16); g.strokeStyle = '#b3262b'; g.lineWidth = 1; g.beginPath(); g.moveTo(-2, 3); g.lineTo(2, 7); g.lineTo(-2, 11); g.stroke(); g.restore(); }
+    const run = c.freed, bob = run ? Math.abs(Math.sin(t * 14)) * 3 : Math.sin(t * 2) * .8;
+    g.scale(run ? c.dir : 1, 1);
+    g.fillStyle = '#f4efe4'; g.strokeStyle = '#1b1820'; g.lineWidth = 1.5;
+    if (run) { g.beginPath(); g.moveTo(-8, -46 - bob); g.quadraticCurveTo(-10, -20, -12, 0); g.lineTo(-2, 0); g.lineTo(2, -18); g.lineTo(8, 0); g.lineTo(14, -2); g.quadraticCurveTo(10, -26, 7, -46 - bob); g.closePath(); g.fill(); g.stroke(); }
+    else { g.beginPath(); g.moveTo(-9, -40 + bob); g.quadraticCurveTo(-14, -16, -15, 0); g.lineTo(13, 0); g.quadraticCurveTo(10, -18, 8, -40 + bob); g.closePath(); g.fill(); g.stroke(); }
+    const hy = run ? -54 - bob : -47 + bob;
+    g.fillStyle = '#e8c9a6'; g.beginPath(); g.arc(0, hy, 7, 0, TAU); g.fill(); g.stroke();
+    g.fillStyle = '#1b1820'; g.beginPath(); g.arc(0, hy - 2, 7.2, Math.PI * 1.05, Math.PI * 1.95); g.fill(); g.beginPath(); g.arc(1, hy - 10, 2.6, 0, TAU); g.fill();
+    if (!c.freed) { g.strokeStyle = '#7a5532'; g.lineWidth = 2; for (const y of [-30, -20]) { g.beginPath(); g.moveTo(-15, y + bob * .5); g.quadraticCurveTo(0, y + 4, 11, y - 1 + bob * .5); g.stroke(); } }
+    g.restore();
+    if (!c.freed) {
+      const y = Y(2.45);
+      if (c.guarded) { g.fillStyle = 'rgba(179,38,43,.85)'; g.font = '700 9px sans-serif'; g.textAlign = 'center'; g.fillText('적을 쫓아내라', cx, y - 6); }
+      else if (c.prog <= 0) { const k = .55 + .45 * Math.sin(G.t * 5); g.fillStyle = `rgba(27,24,32,${k})`; g.beginPath(); g.moveTo(cx - 4, y - 6); g.lineTo(cx + 4, y - 6); g.lineTo(cx, y); g.fill(); }
+      g.lineWidth = 3; g.strokeStyle = 'rgba(27,24,32,.18)'; g.beginPath(); g.arc(cx, Y(1.1), 24, 0, TAU); g.stroke();
+      if (c.prog > 0) { g.strokeStyle = '#c9861c'; g.beginPath(); g.arc(cx, Y(1.1), 24, -Math.PI / 2, -Math.PI / 2 + TAU * c.prog); g.stroke(); }
+    }
+  }
   function drawFoe(e: Enemy) {
-    const kk = kz(), B = e.boss ? BOSSBOX : FOEBOX, L = foeLayer(e, B, kk), lg = L.g, tone = e.flash > 0 ? HIT_TONE : TONE;
+    if (e.T.gate) { drawGate(e); return; }
+    if (e.T.elite && !e.dead) {
+      const cx = X(e.x), cy = Y(e.y), r = X(e.T.w * 2.2), p = .5 + .2 * Math.sin(G.t * 6);
+      const gr = g.createRadialGradient(cx, cy - 40, 4, cx, cy - 40, r * 1.6); gr.addColorStop(0, `rgba(179,38,43,${.32 * p})`); gr.addColorStop(1, 'rgba(179,38,43,0)');
+      g.fillStyle = gr; g.beginPath(); g.ellipse(cx, cy - 40, r * 1.2, r * 1.8, 0, 0, TAU); g.fill();
+    }
+    const kk = kz() * .8, B = e.boss ? BOSSBOX : FOEBOX, L = foeLayer(e, B, kk), lg = L.g, tone = e.flash > 0 ? HIT_TONE : TONE;
     lg.setTransform(1, 0, 0, 1, 0, 0); lg.globalAlpha = 1; lg.globalCompositeOperation = 'source-over'; lg.clearRect(0, 0, L.cv.width, L.cv.height);
     lg.setTransform(kk, 0, 0, kk, B.x * kk, B.top * kk);
     let alpha = 1, sy = 1;
@@ -901,18 +1126,15 @@ export function startGame(stage: HTMLElement, hooks: GameHooks) {
     }
   }
   function render(rdt: number, dt: number) {
-    // the pane follows the camera; it is a little wider than the view so a swinging camera never sees its edge
-    const viewW = 2 * cam.d * Math.tan(THREE.MathUtils.degToRad(17)) * (W / H);
-    PANE.w = clamp(viewW * 1.55, 20, 42); PANE.x0 = cam.x - PANE.w / 2;
-    const pp = Math.min(U * DPR, 2600 / PANE.w);
-    if (Math.abs(pp - PANE.pp) > .5 || !pane.width) { PANE.pp = pp; }
-    const pw = Math.round(PANE.w * PANE.pp), ph = Math.round(PANE.h * PANE.pp);
-    if (pane.width !== pw || pane.height !== ph) { pane.width = pw; pane.height = ph; paneTex.dispose(); }
-    g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, pane.width, pane.height);
+    planeTf();
+    g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, act.width, act.height);
+    // the world dims behind the fight during an ultimate
+    dim = lerp(dim, G.ult && !G.ult.release ? .28 : G.perfectT > 0 ? .1 : 0, .15);
+    if (dim > .005) { g.fillStyle = `rgba(21,18,27,${dim})`; g.fillRect(0, 0, act.width, act.height); }
     const k = kz();
     worldTf();
     // dry-brush line where the feet meet the ground
-    g.strokeStyle = 'rgba(27,24,32,.35)'; g.lineWidth = 1.6; g.beginPath(); g.moveTo(X(PANE.x0), .6); g.lineTo(X(PANE.x0 + PANE.w), .6); g.stroke();
+    g.strokeStyle = 'rgba(27,24,32,.35)'; g.lineWidth = 1.6; g.beginPath(); g.moveTo(X(cam.x - 40), .6); g.lineTo(X(cam.x + 40), .6); g.stroke();
     fx.px = k; fx.drawParts(g, 'back');
     // molten iron pools
     for (const hz of G.hazards) {
@@ -920,7 +1142,13 @@ export function startGame(stage: HTMLElement, hooks: GameHooks) {
       const gr = g.createRadialGradient(cx, 0, 2, cx, 0, r); gr.addColorStop(0, `rgba(255,236,170,${.95 * a})`); gr.addColorStop(.45, `rgba(255,120,40,${.85 * a})`); gr.addColorStop(1, 'rgba(214,58,40,0)');
       g.fillStyle = gr; g.beginPath(); g.ellipse(cx, 0, r, r * .22, 0, 0, Math.PI * 2); g.fill();
     }
+    for (const c of G.captives) drawCaptive(c);
     for (const e of enemies) drawFoe(e);
+    // 혼표 marks over marked foes
+    for (const e of enemies) {
+      const m = e.mark || 0; if (!m || e.dead) continue; const cx = X(e.x), cy = Y(e.y + e.T.h + .45);
+      for (let i = 0; i < m; i++) { const x = cx + (i - (m - 1) / 2) * 7, a = .55 + .45 * Math.sin(G.t * 8 + i); g.fillStyle = `rgba(70,240,214,${a})`; g.beginPath(); g.moveTo(x, cy - 4); g.lineTo(x + 2.6, cy); g.lineTo(x, cy + 4); g.lineTo(x - 2.6, cy); g.fill(); }
+    }
     // arrows
     g.lineCap = 'round';
     for (const a of G.arrows) { const ang = Math.atan2(-a.vy, a.vx), x = X(a.x), y = Y(a.y), c = Math.cos(ang), sn = Math.sin(ang); g.strokeStyle = '#1b1820'; g.lineWidth = 1.2; g.beginPath(); g.moveTo(x - c * 26, y - sn * 26); g.lineTo(x, y); g.stroke(); g.fillStyle = '#b3262b'; g.beginPath(); g.moveTo(x - c * 26, y - sn * 26); g.lineTo(x - c * 20 - sn * 3, y - sn * 20 + c * 3); g.lineTo(x - c * 20 + sn * 3, y - sn * 20 - c * 3); g.fill(); }
@@ -942,18 +1170,36 @@ export function startGame(stage: HTMLElement, hooks: GameHooks) {
     const vis = !(pl.flick > 0 && pl.st !== 'ult' && pl.st !== 'chain' && Math.floor(performance.now() / 40) % 2);
     pl.flick -= rdt;
     if (vis) blitHero(h, pl.x, pl.y, down ? pl.down : pl.rot, pl.sq, 1, pl.flash > 0 ? 'rgba(207,58,44,.45)' : undefined);
+    // 호화: fox flames circling 설화
+    if (pl.cfg.id === 'seolhwa') for (let i = 0; i < pl.foxN; i++) { const a = G.t * 2.6 + i * TAU / pl.foxN; fx.orb(g, X(pl.x + Math.cos(a) * 1.05), Y(pl.y + 1.5 + Math.sin(a) * .35), 4.4, 'fox', G.t + i); }
     // spirit orbs
     for (const p of projs) if (p.glow) fx.orb(g, X(p.x), Y(p.y), 4.2 * p.size, p.trail || 'fox', G.t + p.orb);
     fx.drawStrokes(g); fx.drawParts(g, 'front');
-    // place the pane, shadows and the mist, then draw the 3D stage
-    paneTex.needsUpdate = true;
-    paneMesh.scale.set(PANE.w, PANE.h, 1); paneMesh.position.set(PANE.x0 + PANE.w / 2, PANE.y0 + PANE.h / 2, 0); paneMesh.rotation.y = cam.yaw * .6;
+    // props in front of the fight (reeds, 장승, 장독대), projected from their own depth
+    g.setTransform(1, 0, 0, 1, 0, 0);
+    for (const p of world.fg) {
+      if (Math.abs(p.x - cam.x) > 30) continue;
+      const b = proj(p.x, 0, p.z), t = proj(p.x, p.h, p.z), r = proj(p.x + p.w / 2, 0, p.z); if (b[2] > 1) continue;
+      const w = Math.abs(r[0] - b[0]) * 2, h = b[1] - t[1]; if (b[0] + w < 0 || b[0] - w > act.width) continue;
+      g.drawImage(p.img, b[0] - w / 2, t[1], w, h);
+    }
+    // arrows at the screen edge toward objectives that are out of view
+    if (G.obj && !G.obj.done) {
+      const tg: [number, number, string][] = [];
+      for (const e of enemies) if (!e.dead && (e.T.gate || e.T.elite)) tg.push([e.x, e.T.gate ? 1.8 : 1.4, e.T.gate ? '#2f6f86' : '#b3262b']);
+      for (const c of G.captives) if (!c.freed) tg.push([c.x, 1, '#c9861c']);
+      const m = 26 * DPR;
+      for (const [x, y, col] of tg) {
+        const q = proj(x, y, 0); if (q[0] > m && q[0] < act.width - m) continue;
+        const sd = q[0] < m ? -1 : 1, ex = sd < 0 ? m : act.width - m, ey = clamp(q[1], m * 3, act.height - m * 2), s2 = 9 * DPR;
+        g.fillStyle = col; g.globalAlpha = .7 + .3 * Math.sin(G.t * 6); g.beginPath(); g.moveTo(ex + sd * s2, ey); g.lineTo(ex - sd * s2 * .6, ey - s2); g.lineTo(ex - sd * s2 * .6, ey + s2); g.fill(); g.globalAlpha = 1;
+      }
+    }
     const feet: [number, number, number][] = [[pl.x, pl.y, 1]];
     if (!G.started) for (const id of ORDER) if (id !== pl.cfg.id) feet.push([id === 'taeho' ? -9.6 : id === 'seolhwa' ? -2.6 : -6.2, 0, 1]);
     for (const e of enemies) if (!e.dead) feet.push([e.x, e.y, e.T.boss ? 2.6 : e.fake ? 1.8 : e.type === 'dokkaebi' ? 1.5 : 1]);
     while (shadows.length < feet.length) shadows.push(world.shadow());
     shadows.forEach((m, i) => { const f = feet[i]; m.visible = !!f; if (!f) return; const s = Math.max(.3, 1 - f[1] / 7) * f[2]; m.position.set(f[0], .02, .05); m.scale.set(s, s, 1); (m.material as THREE.MeshBasicMaterial).opacity = s; });
-    const dimT = G.ult && !G.ult.release ? .28 : G.perfectT > 0 ? .1 : 0; const dm = dimmer.material as THREE.MeshBasicMaterial; dm.opacity = lerp(dm.opacity, dimT, .15); dimmer.position.x = cam.x; dimmer.rotation.y = cam.yaw * .6;
     world.update(cam.x, rdt);
     renderer.render(scene, camera);
   }
@@ -963,7 +1209,7 @@ export function startGame(stage: HTMLElement, hooks: GameHooks) {
     const w = stage.clientWidth, h = stage.clientHeight; if (!w || !h) return;
     W = w; H = h; DPR = Math.min(window.devicePixelRatio || 1, 2);
     renderer.setPixelRatio(DPR); renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix();
-    fxc.width = Math.round(w * DPR); fxc.height = Math.round(h * DPR);
+    fxc.width = act.width = Math.round(w * DPR); fxc.height = act.height = Math.round(h * DPR);
     U = h / (2 * DEF_D * Math.tan(THREE.MathUtils.degToRad(17)));
   }
   new ResizeObserver(resize).observe(stage); resize();
@@ -977,7 +1223,7 @@ export function startGame(stage: HTMLElement, hooks: GameHooks) {
     if (G.started) {
       if (G.ult) { G.ult.t += stopped ? 0 : rdt; ULTS[G.ult.id](G.ult, stopped ? 0 : rdt); }
       if (!G.over) { updatePlayer(dt); G.runTime += rdt / TIME; }
-      processQueue();
+      processQueue(); updObjective(dt);
       if (G.nextAt && G.t >= G.nextAt) { G.nextAt = 0; nextWave(); }
     }
     pl.runP += Math.abs(pl.vx) * dt;
@@ -1064,7 +1310,7 @@ export function startGame(stage: HTMLElement, hooks: GameHooks) {
       if (a.life <= 0 || a.y < 0) { if (a.y < 0) fx.dust(X(a.x), 2, .4); G.arrows.splice(i, 1); }
     }
   }
-  function clearField() { foeCv.clear(); enemies.length = 0; projs.length = 0; G.queue.length = 0; G.nextAt = 0; fx.clear(); G.hazards.length = 0; G.arrows.length = 0; G.says.length = 0; G.boss = null; hud.boss(null, 0, 0); clearing = false; }
+  function clearField() { foeCv.clear(); enemies.length = 0; projs.length = 0; G.queue.length = 0; G.nextAt = 0; fx.clear(); G.hazards.length = 0; G.arrows.length = 0; G.says.length = 0; G.boss = null; hud.boss(null, 0, 0); clearing = false; G.obj = null; G.captives.length = 0; hud.objective(null); }
   function attract() {
     clearField();
     spawnEnemy('grunt', 2.5); spawnEnemy('grunt', 6); spawnEnemy('wraith', 4.5); spawnEnemy('dokkaebi', 10);

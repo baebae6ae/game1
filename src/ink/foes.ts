@@ -50,7 +50,8 @@ export class InkFoe {
     this.tail = new Chain(6, 8, 0, .08, -40); this.hair = new Chain(5, 5, .3, .06, 300);
     this.tail.reset(0, -22);
   }
-  get scale() { return this.kind === 'dokkaebi' ? 1.32 : this.kind === 'wraith' ? 1.15 : this.kind === 'bomber' ? 1 : .96; }
+  boost = 1;
+  get scale() { return this.boost * (this.kind === 'dokkaebi' ? 1.32 : this.kind === 'wraith' ? 1.15 : this.kind === 'bomber' ? 1 : .96); }
   /** state: idle|walk|wind|atk|rec|hurt|air|down; k = progress within the state. */
   update(st: string, k: number, dt: number, vx: number) {
     this.t += dt;

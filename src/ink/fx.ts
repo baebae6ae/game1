@@ -55,12 +55,15 @@ export class InkFX {
     for (let i = 0; i < 14 * size; i++) this.parts.push({ k: 'ember', x: x + R(-40, 40) * size, y: -1, vx: R(-60, 60), vy: R(-260, -90), r: R(.6, 1.4), t: 0, life: R(.5, 1), c: FXP[pal].soul });
   }
   /** Afterimage: a copy of the hero canvas, tinted with the hero's light. */
+  private pool: HTMLCanvasElement[] = [];
   ghost(src: HTMLCanvasElement, x: number, y: number, w: number, h: number, a: number, life: number, pal: Pal) {
-    const c = document.createElement('canvas'); c.width = src.width; c.height = src.height; const g = c.getContext('2d')!;
+    if (this.ghosts.length >= 14) this.pool.push(this.ghosts.shift()!.c);
+    const c = this.pool.pop() || document.createElement('canvas'); if (c.width !== src.width || c.height !== src.height) { c.width = src.width; c.height = src.height; }
+    const g = c.getContext('2d')!; g.globalCompositeOperation = 'source-over'; g.clearRect(0, 0, c.width, c.height);
     g.drawImage(src, 0, 0); g.globalCompositeOperation = 'source-atop'; const s = FXP[pal].soul; g.fillStyle = `rgba(${s[0]},${s[1]},${s[2]},.92)`; g.fillRect(0, 0, c.width, c.height);
-    this.ghosts.push({ c, x, y, w, h, t: 0, life, a }); if (this.ghosts.length > 14) this.ghosts.shift();
+    this.ghosts.push({ c, x, y, w, h, t: 0, life, a });
   }
-  clear() { this.strokes.length = 0; this.parts.length = 0; this.ghosts.length = 0; }
+  clear() { this.strokes.length = 0; this.parts.length = 0; for (const o of this.ghosts) this.pool.push(o.c); this.ghosts.length = 0; }
 
   update(dt: number) {
     for (const s of this.strokes) { s.t += dt; if (s.vx && s.t > 0) s.cx += s.vx * dt; }
@@ -74,7 +77,7 @@ export class InkFX {
     }
     for (let i = this.parts.length - 1; i >= 0; i--) if (this.parts[i].t > this.parts[i].life) this.parts.splice(i, 1);
     for (const g of this.ghosts) g.t += dt;
-    for (let i = this.ghosts.length - 1; i >= 0; i--) if (this.ghosts[i].t > this.ghosts[i].life) this.ghosts.splice(i, 1);
+    for (let i = this.ghosts.length - 1; i >= 0; i--) if (this.ghosts[i].t > this.ghosts[i].life) this.pool.push(this.ghosts.splice(i, 1)[0].c);
   }
 
   drawGhosts(g: CanvasRenderingContext2D) {
@@ -99,7 +102,7 @@ export class InkFX {
       });
       const C = FXP[o.pal], fade = 1 - Math.pow(p, 2.2);
       const poly = (A: [number, number][], B: [number, number][]) => { g.beginPath(); g.moveTo(A[0][0], A[0][1]); A.forEach(q => g.lineTo(q[0], q[1])); for (let i = B.length - 1; i >= 0; i--) g.lineTo(B[i][0], B[i][1]); g.closePath(); };
-      g.globalAlpha = fade; g.shadowColor = C.glow; g.shadowBlur = 9 * this.px; g.fillStyle = C.body; poly(top, bot); g.fill(); g.shadowBlur = 0;
+      poly(top, bot); g.globalAlpha = fade * .35; g.strokeStyle = C.glow; g.lineWidth = 5; g.lineJoin = 'round'; g.stroke(); g.globalAlpha = fade; g.fillStyle = C.body; g.fill();
       const inner = top.map((q, i): [number, number] => [lerp(q[0], bot[i][0], .34), lerp(q[1], bot[i][1], .34)]);
       g.globalAlpha = fade * (1 - p * .6); g.fillStyle = C.core; poly(top, inner); g.fill();
       g.globalAlpha = fade * .8; g.strokeStyle = C.edge; g.lineWidth = .45; g.beginPath(); top.forEach((q, i) => i ? g.lineTo(q[0], q[1]) : g.moveTo(q[0], q[1])); g.stroke();
@@ -133,7 +136,7 @@ export class InkFX {
           star(r * 1.6, r * .12); g.rotate(Math.PI / 4); star(r * .7, r * .1); g.restore(); break;
         }
         case 'ring': { const C = FXP[p.pal as Pal], r = lerp(p.r0, p.r1, easeOut(k)); g.strokeStyle = C.body; g.globalAlpha = 1 - k; g.lineWidth = 2.2 * (1 - k) + .3; g.beginPath(); g.ellipse(p.x, p.y, Math.max(.1, r), Math.max(.1, r * p.flat), 0, 0, TAU); g.stroke(); g.globalAlpha = 1; break; }
-        case 'spark': { const C = FXP[p.pal as Pal], d = p.v * p.t; g.strokeStyle = C.core; g.shadowColor = C.glow; g.shadowBlur = 4 * this.px; g.lineWidth = 1.1 * (1 - k); g.lineCap = 'round'; g.beginPath(); g.moveTo(p.x + Math.cos(p.a) * d, p.y + Math.sin(p.a) * d); g.lineTo(p.x + Math.cos(p.a) * (d + p.l * (1 - k)), p.y + Math.sin(p.a) * (d + p.l * (1 - k))); g.stroke(); g.shadowBlur = 0; break; }
+        case 'spark': { const C = FXP[p.pal as Pal], d = p.v * p.t; g.strokeStyle = C.core; g.lineWidth = 1.1 * (1 - k); g.lineCap = 'round'; g.beginPath(); g.moveTo(p.x + Math.cos(p.a) * d, p.y + Math.sin(p.a) * d); g.lineTo(p.x + Math.cos(p.a) * (d + p.l * (1 - k)), p.y + Math.sin(p.a) * (d + p.l * (1 - k))); g.stroke(); break; }
         case 'soul': {
           const x = p.x + Math.sin(p.ph + p.t * 9) * 2.5, r = p.r * (1 - k * .7), a = 1 - k, c = p.c;
           const gr = g.createRadialGradient(x, p.y, 0, x, p.y, r * 1.8); gr.addColorStop(0, `rgba(248,252,255,${a})`); gr.addColorStop(.35, `rgba(${c[0]},${c[1]},${c[2]},${.85 * a})`); gr.addColorStop(1, `rgba(${c[0]},${c[1]},${c[2]},0)`);

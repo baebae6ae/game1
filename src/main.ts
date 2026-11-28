@@ -1,6 +1,6 @@
 import './style.css';
 import { setMuted, muted, initAudio, sfx, music } from './core/audio';
-import { PROLOGUE, Screen, buildCards, markCards, showResult, bestLine, showUpgrades } from './ui/screens';
+import { PROLOGUE, Screen, buildCards, markCards, showResult, bestLine, showUpgrades, buildMoves } from './ui/screens';
 import { ORDER, CHAPTERS } from './game/data';
 import type { RunResult } from './game/game';
 import { artMode, setArt } from './ink/sprites';
@@ -51,13 +51,14 @@ function toTitle() { game?.setPaused(false); game?.toTitle(); go('title'); }
 
 const artLabel = () => (artMode() === 'dot' ? '캐릭터 그림 · 도트' : '캐릭터 그림 · 수묵');
 document.getElementById('artBtn')!.textContent = artLabel();
+const showMoves = buildMoves(document.getElementById('moves')!); let movesId = 'gangrim';
 buildCards(cards, id => { pick = id; markCards(cards, id); sfx.blink(); }, id => { pick = id; launch(); });
 
 app.addEventListener('click', e => {
   const b = (e.target as HTMLElement).closest<HTMLElement>('[data-act]'); if (!b) return;
   initAudio(); const a = b.dataset.act;
   if (a === 'story') { lines = PROLOGUE; afterStory = () => toSelect(); go('story'); story(0); }
-  else if (a === 'help') { back = screen; go('help'); }
+  else if (a === 'help') { back = screen; movesId = (game as any)?.pl?.cfg?.id || pick || movesId; showMoves(movesId); go('help'); }
   else if (a === 'close') go(back);
   else if (a === 'art') { setArt(artMode() === 'dot' ? 'ink' : 'dot'); b.textContent = artLabel(); (game as any)?.refreshHeroes(); }
   else if (a === 'sound') { setMuted(!muted); b.textContent = muted ? '소리 꺼짐' : '소리 켜짐'; }
@@ -86,6 +87,7 @@ window.addEventListener('keydown', e => {
   }
   if (screen === 'pause' && (e.code === 'Escape' || e.code === 'KeyP')) { e.preventDefault(); resume(); return; }
   if (screen === 'help' && e.code === 'Escape') { go(back); return; }
+  if (screen === 'help' && (e.code === 'ArrowLeft' || e.code === 'ArrowRight')) { const i = ORDER.indexOf(movesId); movesId = ORDER[(i + (e.code === 'ArrowLeft' ? 2 : 1)) % 3]; showMoves(movesId); return; }
   if (screen === 'upgrade' && ['ArrowLeft', 'ArrowRight', 'KeyA', 'KeyS'].includes(e.code)) {
     const b = [...document.querySelectorAll<HTMLElement>('#ups .up')], i = b.indexOf(document.activeElement as HTMLElement), d = ['ArrowLeft', 'KeyA'].includes(e.code) ? -1 : 1;
     b[(i + d + b.length) % b.length]?.focus(); e.preventDefault(); return;
