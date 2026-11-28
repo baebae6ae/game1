@@ -29,7 +29,7 @@ export function setArt(m: 'dot' | 'ink') { art = m; try { localStorage.setItem('
 export const useSprite = (id: string) => art === 'dot' && spriteReady(id);
 
 // missing states fall back to the closest drawing
-const FALLBACK: Record<string, string[]> = { atk4: ['atk2', 'atk1'], hurt: ['idle'], dash: ['run1'], jump: ['run1'], atk3: ['atk1'], atk2: ['atk1'], run2: ['run1'], run1: ['idle'] };
+const FALLBACK: Record<string, string[]> = { fall: ['jump'], special: ['idle'], atk4: ['atk2', 'atk1'], hurt: ['idle'], dash: ['run1'], jump: ['run1'], atk3: ['atk1'], atk2: ['atk1'], run2: ['run1'], run1: ['idle'] };
 function frameOf(sh: Sheet, name: string): Fr {
   if (sh.frames[name]) return sh.frames[name];
   for (const f of FALLBACK[name] || []) if (sh.frames[f]) return sh.frames[f];

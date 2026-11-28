@@ -262,7 +262,7 @@ export function startGame(stage: HTMLElement, hooks: GameHooks) {
     if (G.gauge < 100 || G.ult || G.chain || pl.st === 'leap') return;
     G.gauge = 0; G.ult = { id: pl.cfg.ult, t: 0, n: 0, stepT: 0, phase: 0, cam: { yaw: .78, d: 12.5, ty: 2.4 }, release: false };
     pl.st = 'ult'; pl.t = 0; pl.iframe = 99; pl.rot = 0;
-    hud.cutin(pl.cfg.ultName, useSprite(pl.cfg.id) ? drawSprite(Object.assign(document.createElement('canvas'), { width: 300, height: 300 }), pl.cfg.id as HeroId, 'atk2', 0, 1.1) : portrait(pl.cfg.id as HeroId, 'g4w', 240, 240));
+    hud.cutin(pl.cfg.ultName, useSprite(pl.cfg.id) ? drawSprite(Object.assign(document.createElement('canvas'), { width: 300, height: 300 }), pl.cfg.id as HeroId, 'special', 0, 1.1) : portrait(pl.cfg.id as HeroId, 'g4w', 240, 240));
     sfx.charge(); hud.flash = Math.max(hud.flash, .16);
   }
 
@@ -739,10 +739,10 @@ export function startGame(stage: HTMLElement, hooks: GameHooks) {
     else if (st === 'slam') { f = 'atk4'; lean = .15; }
     else if (st === 'hurt') { f = 'hurt'; lean = -.22; push = -4; }
     else if (st === 'leap') f = pl.vy > 0 ? 'jump' : 'atk4';
-    else if (st === 'chain') f = G.chain && G.chain.phase === 0 ? (G.chain.i % 2 ? 'atk2' : 'atk1') : 'idle';
-    else if (st === 'ult') { const U = G.ult; f = !U || U.phase === 0 ? 'idle' : U.phase === 1 ? (U.n % 2 ? 'atk2' : 'atk1') : 'atk4'; }
+    else if (st === 'chain') f = G.chain && G.chain.phase === 0 ? (G.chain.i % 2 ? 'atk2' : 'atk1') : 'special';
+    else if (st === 'ult') { const U = G.ult; f = !U || U.phase === 0 ? 'special' : U.phase === 1 ? (U.n % 2 ? 'atk2' : 'atk1') : 'atk4'; }
     else if (G.over && pl.hp <= 0) f = 'hurt';
-    else if (!pl.ground) f = pl.vy > 1 ? 'jump' : 'run1';
+    else if (!pl.ground) f = pl.vy > 1 ? 'jump' : 'fall';
     else if (Math.abs(pl.vx) > 1) f = Math.floor(pl.runP / 1.6) % 2 ? 'run2' : 'run1';
     h.frame = f; h.lean = lean; h.push = push;
   }
