@@ -1,4 +1,5 @@
 // The game: combat logic in metres, drawn as ink-wash on a 2D canvas.
+import * as THREE from 'three';
 import { clamp, lerp, rnd, eOut, eIn, TAU, reduceMotion } from '../core/util';
 import { sfx, initAudio } from '../core/audio';
 import { keys, take, press, release, releaseAll, KEYMAP, Action } from '../core/input';
@@ -7,7 +8,8 @@ import { InkHero, HeroId, BOX } from '../ink/heroes';
 import { POSES, Pose } from '../ink/rig';
 import { InkFoe, TONE, HIT_TONE } from '../ink/foes';
 import { InkFX, Pal } from '../ink/fx';
-import { InkStage } from '../ink/stage';
+import { paperURL } from '../ink/stage';
+import { buildWorld } from '../ink/world3d';
 import { portrait } from '../ink/portrait';
 import { PLAYERS, ORDER, ATK, ETYPE, EType, PlayerCfg } from './data';
 import { Hud } from './hud';
@@ -30,9 +32,23 @@ const X = (m: number) => m / BU, Y = (m: number) => -m / BU;
 export function startGame(stage: HTMLElement, hooks: GameHooks) {
   const onCharChange = hooks.onCharChange;
   const cv = stage.querySelector('#gl') as HTMLCanvasElement, fxc = stage.querySelector('#fx') as HTMLCanvasElement;
-  const g = cv.getContext('2d')!;
-  const bg = new InkStage(), fx = new InkFX(), hud = new Hud(stage, fxc);
-  let W = 1, H = 1, DPR = 1, U = 60, GY = 400;   // U: CSS px per metre
+  // 3D paper stage (WebGL) + one 2D "action pane" standing at z = 0 that carries every ink actor and effect
+  const renderer = new THREE.WebGLRenderer({ canvas: cv, antialias: true, alpha: true, powerPreference: 'high-performance' });
+  renderer.setClearColor(0xebe3d1, 0);
+  stage.style.backgroundImage = `url(${paperURL()})`;
+  const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(34, 16 / 9, .1, 500);
+  const world = buildWorld(scene);
+  const pane = document.createElement('canvas'), g = pane.getContext('2d')!;
+  const paneTex = new THREE.CanvasTexture(pane); paneTex.colorSpace = THREE.SRGBColorSpace; paneTex.generateMipmaps = false; paneTex.minFilter = THREE.LinearFilter;
+  const paneMesh = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ map: paneTex, transparent: true, depthWrite: false, fog: false }));
+  paneMesh.renderOrder = 10; scene.add(paneMesh);
+  // the world dims behind the fight during an ultimate
+  const dimmer = new THREE.Mesh(new THREE.PlaneGeometry(600, 300), new THREE.MeshBasicMaterial({ color: 0x15121b, transparent: true, opacity: 0, depthWrite: false, fog: false }));
+  dimmer.position.set(0, 0, -.6); dimmer.renderOrder = 5; scene.add(dimmer);
+  const shadows: THREE.Mesh[] = [];
+  const fx = new InkFX(), hud = new Hud(stage, fxc);
+  let W = 1, H = 1, DPR = 1, U = 60;   // U: CSS px per metre on the z = 0 plane at the resting camera distance
+  const PANE = { x0: 0, y0: -1, w: 30, h: 13, pp: 60 };   // pane rectangle in metres + pane px per metre
 
   // ------------------------------------------------------------ state
   const G = { t: 0, stop: 0, ts: 1, tsHold: 0, shake: 0, combo: 0, comboT: 0, gauge: 0, wave: 0, perfectT: 0, started: false, active: false, paused: false, over: false, intro: 0, ult: null as any, chain: null as any, kills: 0, score: 0, maxCombo: 0, runTime: 0, queue: [] as { type: string; at: number; side: number }[], nextAt: 0 };
@@ -189,7 +205,7 @@ export function startGame(stage: HTMLElement, hooks: GameHooks) {
   }
   function doUlt() {
     if (G.gauge < 100 || G.ult || G.chain || pl.st === 'leap') return;
-    G.gauge = 0; G.ult = { id: pl.cfg.ult, t: 0, n: 0, stepT: 0, phase: 0, cam: { zoom: 1.35, tilt: -.04, ty: 0 }, release: false };
+    G.gauge = 0; G.ult = { id: pl.cfg.ult, t: 0, n: 0, stepT: 0, phase: 0, cam: { yaw: .78, d: 12.5, ty: 2.4 }, release: false };
     pl.st = 'ult'; pl.t = 0; pl.iframe = 99; pl.rot = 0;
     hud.cutin(pl.cfg.ultName, portrait(pl.cfg.id as HeroId, 'g4w', 240, 240));
     sfx.charge(); hud.flash = Math.max(hud.flash, .16);
@@ -334,7 +350,7 @@ export function startGame(stage: HTMLElement, hooks: GameHooks) {
   const nearest = () => { let tg: Enemy | null = null, best = 1e9; for (const e of alive()) { const d = Math.abs(e.x - pl.x); if (d < best) { best = d; tg = e; } } return tg; };
   const ULTS: Record<string, (U: any, rdt: number) => void> = {
     moon(U, rdt) {
-      if (U.phase === 0) { if (U.t > .75) { U.phase = 1; U.t = 0; hud.cutOut(); U.cam = { zoom: 1.12, tilt: .03, ty: 0 }; } }
+      if (U.phase === 0) { if (U.t > .75) { U.phase = 1; U.t = 0; hud.cutOut(); U.cam = { yaw: .55, d: 13, ty: 2.4 }; } }
       else if (U.phase === 1) {
         U.stepT -= rdt;
         if (U.stepT <= 0 && U.n < 16) {
@@ -346,10 +362,10 @@ export function startGame(stage: HTMLElement, hooks: GameHooks) {
           fx.slash(Math.random() < .5 ? 'cut1' : 'cut2', X(pl.x), Y(pl.y), pl.face, U.n % 3 ? 'spirit' : 'gold', 1.3, { rz: rnd(-.8, .8) });
           sfx.blink();
         }
-        if (U.n >= 16 && U.stepT <= 0) { U.phase = 2; U.t = 0; pl.y = 0; U.cam = { zoom: 1.3, tilt: -.02, ty: 0 }; }
+        if (U.n >= 16 && U.stepT <= 0) { U.phase = 2; U.t = 0; pl.y = 0; U.cam = { yaw: .18, d: 11, ty: 2.4 }; }
       } else if (U.phase === 2) {
         if (U.t > .45) {
-          U.phase = 3; U.t = 0; U.release = true; U.cam = { zoom: .95, tilt: 0, ty: 0 };
+          U.phase = 3; U.t = 0; U.release = true; U.cam = { yaw: 0, d: 17.6, ty: 2.5 };
           fx.slash('big', X(pl.x), Y(pl.y), pl.face, 'gold', 1.2, { life: .5 });
           for (const e of alive()) hitEnemy(e, { dmg: 38, kb: [6, 13], stop: .18, heavy: true, launch: true, shake: .2, dir: Math.sign(e.x - pl.x) || 1, pal: 'fire' });
           hud.flash = .3; addShake(1.1); sfx.boom(); hitstop(.22); fx.ring(X(pl.x), 0, 20, 420, .6, 'gold', .2);
@@ -359,12 +375,12 @@ export function startGame(stage: HTMLElement, hooks: GameHooks) {
     tiger(U, rdt) {
       if (U.phase === 0) { if (U.t > .75) { U.phase = 1; U.t = 0; hud.cutOut(); sfx.roar(); fx.dust(X(pl.x), 20, 2); fx.ring(X(pl.x), 0, 10, 160, .4, 'gold', .2); } }
       else if (U.phase === 1) {
-        pl.y = eOut(Math.min(1, U.t / .5)) * 7; U.cam = { zoom: .9, tilt: -.03, ty: 2 }; if (Math.random() < .7) ghostOf(.4, .3);
+        pl.y = eOut(Math.min(1, U.t / .5)) * 7; U.cam = { yaw: -.55, d: 14.3, ty: 3.5 }; if (Math.random() < .7) ghostOf(.4, .3);
         if (U.t > .65) { U.phase = 2; U.t = 0; const tg = nearest(); if (tg) { pl.face = tg.x > pl.x ? 1 : -1; pl.x = clamp(lerp(pl.x, tg.x, .6), -BOUND, BOUND); } }
       } else if (U.phase === 2) {
-        pl.y -= rdt * 60; U.cam = { zoom: 1.1, tilt: -.01, ty: 0 }; ghostOf(.45, .25);
+        pl.y -= rdt * 60; U.cam = { yaw: -.2, d: 13.2, ty: 2.4 }; ghostOf(.45, .25);
         if (pl.y <= 0) {
-          pl.y = 0; U.phase = 3; U.t = 0; U.release = true; U.cam = { zoom: .92, tilt: 0, ty: 0 };
+          pl.y = 0; U.phase = 3; U.t = 0; U.release = true; U.cam = { yaw: 0, d: 18, ty: 2.8 };
           fx.quake(X(pl.x), 'fire', 4); fx.dust(X(pl.x), 40, 3); fx.flash(X(pl.x), -16, 40, 'gold');
           for (let i = -1; i <= 1; i++) fx.line(X(pl.x + i * 2.6 - 3), Y(4.5), X(pl.x + i * 2.6 + .8), Y(0), i ? 10 : 16, .5, 0, i ? 'gold' : 'fire');
           for (const e of alive()) hitEnemy(e, { dmg: 58, kb: [8, 15], stop: .25, heavy: true, launch: true, shake: .3, dir: Math.sign(e.x - pl.x) || 1, pal: 'fire' });
@@ -373,19 +389,19 @@ export function startGame(stage: HTMLElement, hooks: GameHooks) {
       } else if (U.t > .9) endUlt();
     },
     nine(U, rdt) {
-      if (U.phase === 0) { if (U.t > .75) { U.phase = 1; U.t = 0; hud.cutOut(); U.cam = { zoom: 1.15, tilt: .02, ty: 0 }; } }
+      if (U.phase === 0) { if (U.t > .75) { U.phase = 1; U.t = 0; hud.cutOut(); } }
       else if (U.phase === 1) {
-        U.stepT -= rdt;
+        U.stepT -= rdt; U.cam = { yaw: lerp(.9, -.9, Math.min(1, U.t / 1.05)), d: 13.2, ty: 2.6 };
         if (U.stepT <= 0 && U.n < 9) {
           U.stepT = .115; U.n++; const ang = U.n * TAU / 9;
           fx.slash(U.n % 2 ? 'cut1' : 'cut2', X(pl.x), Y(pl.y), U.n % 2 ? 1 : -1, 'fox', 1.5, { rz: ang });
           fx.soul(X(pl.x + Math.cos(ang) * 3), Y(1.6 + Math.sin(ang) * 1.5), 10, 1.3, 'fox'); sfx.swing(.8);
           for (const e of alive()) if (Math.abs(e.x - pl.x) < 10) { hitEnemy(e, { dmg: 5, kb: [0, 1.5], stop: .02, shake: .1, dir: Math.sign(e.x - pl.x) || 1, pal: 'fox' }); e.st = 'air'; e.vy = Math.max(2, e.vy * .3); e.vx *= .2; }
         }
-        if (U.n >= 9 && U.stepT <= 0) { U.phase = 2; U.t = 0; U.cam = { zoom: 1.3, tilt: -.02, ty: 0 }; }
+        if (U.n >= 9 && U.stepT <= 0) { U.phase = 2; U.t = 0; U.cam = { yaw: .25, d: 11.5, ty: 2.4 }; }
       } else if (U.phase === 2) {
         if (U.t > .4) {
-          U.phase = 3; U.t = 0; U.release = true; U.cam = { zoom: .95, tilt: 0, ty: 0 };
+          U.phase = 3; U.t = 0; U.release = true; U.cam = { yaw: 0, d: 17.6, ty: 2.5 };
           for (const e of alive()) { fx.ring(X(e.x), Y(e.y + 1.2), 6, 90, .45, 'fox'); fx.soul(X(e.x), Y(e.y + 1.2), 20, 1.6, 'fox'); hitEnemy(e, { dmg: 42, kb: [6, 13], stop: .2, heavy: true, launch: true, shake: .2, dir: Math.sign(e.x - pl.x) || 1, pal: 'fox' }); }
           fx.ring(X(pl.x), 0, 20, 380, .6, 'fox', .2); hud.flash = .3; addShake(1.1); sfx.boom(); hitstop(.22);
         }
@@ -495,28 +511,26 @@ export function startGame(stage: HTMLElement, hooks: GameHooks) {
   }
 
   // ------------------------------------------------------------ camera + rendering
-  const cam = { x: -3.4, y: 0, zoom: 1, tilt: 0 };
+  const DEF_D = 16.2;   // resting camera distance: about ten metres of the z = 0 plane fill the screen height
+  const cam = { x: -3.4, y: 2.6, d: DEF_D, yaw: 0 };
   function updateCamera(rdt: number) {
-    let tx = pl.x + pl.face * 1.6 + pl.vx * .12, ty = Math.max(0, pl.y - 3.2) * .9, tz = G.combo > 8 ? 1.06 : 1, tt = 0;
-    if (G.chain) tz = 1.12;
-    if (G.ult) { tz = G.ult.cam.zoom; tt = G.ult.cam.tilt; ty += G.ult.cam.ty || 0; }
-    if (!G.started) { tx = -3.4; ty = 0; tz = 1; }
-    if (G.intro > 0) { tz = .82 + .18 * (1 - eIn(G.intro)); G.intro = Math.max(0, G.intro - rdt * .7); }
-    if (G.perfectT > 0) tz += .06;
-    cam.x = lerp(cam.x, tx, 1 - Math.exp(-6 * rdt)); cam.y = lerp(cam.y, ty, 1 - Math.exp(-5 * rdt));
-    cam.zoom = lerp(cam.zoom, tz, 1 - Math.exp(-4 * rdt)); cam.tilt = lerp(cam.tilt, tt, 1 - Math.exp(-5 * rdt));
+    let tx = pl.x + pl.face * 1.4 + pl.vx * .12, ty = 2.6 + pl.y * .45, td = G.combo > 8 ? DEF_D - 1.4 : DEF_D, yawT = 0;
+    if (G.chain) { td = DEF_D - 2.6; yawT = .22; }
+    if (G.ult) { const c = G.ult.cam; yawT = c.yaw; td = c.d; ty = c.ty + pl.y * .3; }
+    if (!G.started) { yawT = Math.sin(performance.now() / 3800) * .3; td = DEF_D - .6; tx = -3.4; ty = 2.6; }
+    if (G.intro > 0) { yawT = 1.05 * eIn(G.intro); td = DEF_D + G.intro * 6; G.intro = Math.max(0, G.intro - rdt * .6); }
+    if (G.perfectT > 0) td -= 1.3;
+    cam.x = lerp(cam.x, tx, 1 - Math.exp(-6 * rdt)); cam.y = lerp(cam.y, ty, 1 - Math.exp(-5 * rdt)); cam.d = lerp(cam.d, td, 1 - Math.exp(-4 * rdt));
+    cam.yaw = lerp(cam.yaw, yawT, 1 - Math.exp(-(G.ult ? 5 : 3) * rdt));
+    camera.position.set(cam.x + Math.sin(cam.yaw) * cam.d, cam.y + 1.9, Math.cos(cam.yaw) * cam.d); camera.lookAt(cam.x, cam.y + .75, 0);
+    const sh = G.shake * G.shake; if (sh > 0) { camera.position.x += rnd(-1, 1) * sh * .6; camera.position.y += rnd(-1, 1) * sh * .45; camera.rotateZ(rnd(-1, 1) * sh * .03); }
     G.shake = Math.max(0, G.shake - rdt * 2.4);
   }
-  /** device px per ink unit (with zoom) */
-  const kz = () => U * BU * cam.zoom * DPR;
-  function worldTf() {
-    const sh = G.shake * G.shake, k = kz();
-    const ox = W * DPR / 2 + rnd(-1, 1) * sh * 14 * DPR, oy = GY * DPR + cam.y * U * cam.zoom * DPR + rnd(-1, 1) * sh * 10 * DPR;
-    const c = Math.cos(cam.tilt + (sh > 0 ? rnd(-1, 1) * sh * .012 : 0)), s = Math.sin(cam.tilt);
-    g.setTransform(k * c, k * s, -k * s, k * c, ox, oy); g.translate(-X(cam.x), 0);
-  }
-  const toScreen = (x: number, y: number) => ({ x: W * DPR / 2 + (x - cam.x) * U * cam.zoom * DPR, y: GY * DPR - (y - cam.y) * U * cam.zoom * DPR, ok: true });
-
+  /** pane px per ink unit */
+  const kz = () => PANE.pp * BU;
+  function worldTf() { const k = kz(); g.setTransform(k, 0, 0, k, -X(PANE.x0) * k, (PANE.y0 + PANE.h) / BU * k); }
+  const V3 = new THREE.Vector3();
+  const toScreen = (x: number, y: number) => { V3.set(x, y, 0).project(camera); return { x: (V3.x * .5 + .5) * W * DPR, y: (-V3.y * .5 + .5) * H * DPR, ok: V3.z < 1 }; };
   function blitHero(h: InkHero, x: number, y: number, rot: number, sq: number, alpha = 1, tint?: string) {
     h.render(tint);
     g.save(); g.translate(X(x), Y(y));
@@ -541,22 +555,29 @@ export function startGame(stage: HTMLElement, hooks: GameHooks) {
   }
   const extras: Partial<Record<string, InkHero>> = {};
   function render(rdt: number, dt: number) {
+    // the pane follows the camera; it is a little wider than the view so a swinging camera never sees its edge
+    const viewW = 2 * cam.d * Math.tan(THREE.MathUtils.degToRad(17)) * (W / H);
+    PANE.w = clamp(viewW * 1.55, 20, 42); PANE.x0 = cam.x - PANE.w / 2;
+    const pp = Math.min(U * DPR, 2600 / PANE.w);
+    if (Math.abs(pp - PANE.pp) > .5 || !pane.width) { PANE.pp = pp; }
+    const pw = Math.round(PANE.w * PANE.pp), ph = Math.round(PANE.h * PANE.pp);
+    if (pane.width !== pw || pane.height !== ph) { pane.width = pw; pane.height = ph; paneTex.dispose(); }
+    g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, pane.width, pane.height);
     const k = kz();
-    bg.drawBack(g, cam.x * U * DPR * cam.zoom, cam.y * U * DPR * cam.zoom, rdt, G.ult && !G.ult.release ? .22 : G.perfectT > 0 ? .1 : 0);
     worldTf();
-    const x0 = X(cam.x) - W * DPR / k, x1 = X(cam.x) + W * DPR / k;
-    bg.drawGround(g, x0, x1);
+    // dry-brush line where the feet meet the ground
+    g.strokeStyle = 'rgba(27,24,32,.35)'; g.lineWidth = 1.6; g.beginPath(); g.moveTo(X(PANE.x0), .6); g.lineTo(X(PANE.x0 + PANE.w), .6); g.stroke();
     fx.px = k; fx.drawParts(g, 'back');
     for (const e of enemies) drawFoe(e);
     fx.drawGhosts(g);
     // title-screen companions
     for (const id of ORDER) {
       if (id === pl.cfg.id || G.started) continue;
-      const h = extras[id] ||= new InkHero(id as HeroId); h.setScale(U * BU * DPR); h.face = 1; h.update(h.def.idle(G.t + id.length), 20, rdt);
+      const h = extras[id] ||= new InkHero(id as HeroId); h.setScale(k); h.face = 1; h.update(h.def.idle(G.t + id.length), 20, rdt);
       blitHero(h, id === 'taeho' ? -9.6 : id === 'seolhwa' ? -2.6 : -6.2, 0, 0, 0);
     }
     // player
-    const h = pl.hero; h.setScale(U * BU * DPR); h.face = pl.face;
+    const h = pl.hero; h.setScale(k); h.face = pl.face;
     const [tp, rate] = heroTarget();
     h.update(tp, rate, Math.max(dt, rdt * .15), pl.vx / BU, -pl.vy / BU);
     pl.sq = lerp(pl.sq, 0, .25);
@@ -567,16 +588,26 @@ export function startGame(stage: HTMLElement, hooks: GameHooks) {
     // spirit orbs
     for (const p of projs) if (p.glow) fx.orb(g, X(p.x), Y(p.y), 4.2 * p.size, p.trail || 'fox', G.t + p.orb);
     fx.drawStrokes(g); fx.drawParts(g, 'front');
+    // place the pane, shadows and the mist, then draw the 3D stage
+    paneTex.needsUpdate = true;
+    paneMesh.scale.set(PANE.w, PANE.h, 1); paneMesh.position.set(PANE.x0 + PANE.w / 2, PANE.y0 + PANE.h / 2, 0); paneMesh.rotation.y = cam.yaw * .6;
+    const feet: [number, number, number][] = [[pl.x, pl.y, 1]];
+    if (!G.started) for (const id of ORDER) if (id !== pl.cfg.id) feet.push([id === 'taeho' ? -9.6 : id === 'seolhwa' ? -2.6 : -6.2, 0, 1]);
+    for (const e of enemies) if (!e.dead) feet.push([e.x, e.y, e.type === 'dokkaebi' ? 1.5 : 1]);
+    while (shadows.length < feet.length) shadows.push(world.shadow());
+    shadows.forEach((m, i) => { const f = feet[i]; m.visible = !!f; if (!f) return; const s = Math.max(.3, 1 - f[1] / 7) * f[2]; m.position.set(f[0], .02, .05); m.scale.set(s, s, 1); (m.material as THREE.MeshBasicMaterial).opacity = s; });
+    const dimT = G.ult && !G.ult.release ? .28 : G.perfectT > 0 ? .1 : 0; const dm = dimmer.material as THREE.MeshBasicMaterial; dm.opacity = lerp(dm.opacity, dimT, .15); dimmer.position.x = cam.x; dimmer.rotation.y = cam.yaw * .6;
+    world.update(cam.x);
+    renderer.render(scene, camera);
   }
 
   // ------------------------------------------------------------ loop
   function resize() {
     const w = stage.clientWidth, h = stage.clientHeight; if (!w || !h) return;
     W = w; H = h; DPR = Math.min(window.devicePixelRatio || 1, 2);
-    cv.width = Math.round(w * DPR); cv.height = Math.round(h * DPR); fxc.width = cv.width; fxc.height = cv.height;
-    // compact: the hero stands about a quarter of the screen tall
-    U = Math.min(h / 10, w / 15); GY = h * .8;
-    bg.build(w, h, DPR, GY);
+    renderer.setPixelRatio(DPR); renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix();
+    fxc.width = Math.round(w * DPR); fxc.height = Math.round(h * DPR);
+    U = h / (2 * DEF_D * Math.tan(THREE.MathUtils.degToRad(17)));
   }
   new ResizeObserver(resize).observe(stage); resize();
   let last = performance.now(), visible = true;

@@ -46,6 +46,8 @@ export class InkStage {
   }
 }
 
+/** Tileable hanji texture as a data URL (used as the page background behind the 3D stage). */
+export function paperURL() { srand(11); return makePaper().toDataURL(); }
 function makePaper() {
   const c = document.createElement('canvas'); c.width = c.height = 256; const g = c.getContext('2d')!;
   const im = g.createImageData(256, 256);
