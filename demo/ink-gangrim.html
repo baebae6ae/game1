@@ -67,7 +67,7 @@ const easeOut = k => 1 - Math.pow(1 - clamp(k, 0, 1), 3);
 let seed = 7; const rnd = () => ((seed = (seed * 16807) % 2147483647) - 1) / 2147483646;
 const R = (a, b) => a + Math.random() * (b - a);
 const dir = a => [Math.sin(a), Math.cos(a)];           // 0 = down, +PI/2 = forward, PI = up
-const INK = '#121016', PAPER = '#ebe3d1', SEAL = '#b3262b', SPIRIT = '#8fe6ff';
+const FAR = '#34303c', NEAR = '#08070b', INK = '#1b1820', PAPER = '#ebe3d1', SEAL = '#b3262b', SPIRIT = '#8fe6ff';
 let W = 0, H = 0, DPR = 1, S = 1, BGS = 1, GY = 0;
 
 // ------------------------------------------------------------------ paper + ink-wash landscape (pre-rendered)
@@ -213,10 +213,10 @@ function ribbon(g, pts, w1, w2) {
   pts.forEach((p, i) => { const q = pts[Math.min(i + 1, pts.length - 1)], r = pts[Math.max(i - 1, 0)]; const dx = q[0] - r[0], dy = q[1] - r[1], d = Math.hypot(dx, dy) || 1; const w = lerp(w1, w2, i / (pts.length - 1)) / 2; top.push([p[0] - dy / d * w, p[1] + dx / d * w]); bot.push([p[0] + dy / d * w, p[1] - dx / d * w]); });
   const all = top.concat(bot.reverse()); g.moveTo(all[0][0], all[0][1]); smoothPoly(g, all);
 }
-function blade(g, hand, ang, len, glow) {
+function blade(g, hand, ang, len, col = INK) {
   const [dx, dy] = dir(ang), nx = -dy, ny = dx, tip = [hand[0] + dx * len, hand[1] + dy * len];
   g.beginPath(); g.moveTo(hand[0] + nx * 1.1, hand[1] + ny * 1.1); g.quadraticCurveTo(hand[0] + dx * len * .6 + nx * 1.6, hand[1] + dy * len * .6 + ny * 1.6, tip[0], tip[1]);
-  g.lineTo(hand[0] - nx * .7, hand[1] - ny * .7); g.closePath(); g.fillStyle = INK; g.fill();
+  g.lineTo(hand[0] - nx * .7, hand[1] - ny * .7); g.closePath(); g.fillStyle = col; g.fill();
   return { tip, edge: [hand[0] + nx * 1.4 + dx * 2, hand[1] + ny * 1.4 + dy * 2] };
 }
 
@@ -241,42 +241,49 @@ function drawKangrim(pl) {
   ribbon(g, sim.sashA.p.map(q => [q[0] * f, q[1]]), 3.2, 1.2);
   ribbon(g, sim.sashB.p.map(q => [q[0] * f, q[1]]), 2.8, 1);
   g.fillStyle = SEAL; g.fill();
-  g.fillStyle = INK;
   const sh = fn => { g.beginPath(); fn(); g.fill(); };
-  const cap = (...a) => sh(() => capsule(...a));
-  cap(g, k.legB.knee, k.legB.ank, 6, 3.6); cap(g, k.hip, k.legB.knee, 8, 6); cap(g, k.legB.ank, k.legB.toe, 4, 2.4);
-  cap(g, k.legF.knee, k.legF.ank, 6, 3.6); cap(g, k.hip, k.legF.knee, 8, 6); cap(g, k.legF.ank, k.legF.toe, 4, 2.4);
-  // robe 도포: from the waist, the two cloth panels
-  const ls = Math.sin(pl.pose.lean), lc = Math.cos(pl.pose.lean);
-  const wF = [k.hip[0] + lc * 5, k.hip[1] + ls * 5 - 2], wB = [k.hip[0] - lc * 6, k.hip[1] - ls * 6 - 1];
-  const pf = sim.robeF.p.map(q => [q[0] * f, q[1]]), pb = sim.robeB.p.map(q => [q[0] * f, q[1]]);
-  const robe = [wB, [k.chest[0] - lc * 6.5, k.chest[1] - ls * 6.5 + 3], [k.chest[0] + lc * 6, k.chest[1] + ls * 6 + 3], wF, ...pf.slice(1), [(pf[pf.length - 1][0] + pb[pb.length - 1][0]) / 2, Math.max(pf[pf.length - 1][1], pb[pb.length - 1][1]) - 2], ...pb.slice(1).reverse()];
-  sh(() => { g.moveTo(robe[0][0], robe[0][1]); smoothPoly(g, robe); });
-  // torso
-  const n = [lc, ls];
-  const torso = [[k.hip[0] - n[0] * 6, k.hip[1] - n[1] * 6], [k.hip[0] + n[0] * 5, k.hip[1] + n[1] * 5], [k.chest[0] + n[0] * 7.5, k.chest[1] + n[1] * 7.5], [k.neck[0] + n[0] * 2.4, k.neck[1] + n[1] * 2.4], [k.neck[0] - n[0] * 2.6, k.neck[1] - n[1] * 2.6], [k.chest[0] - n[0] * 7.5, k.chest[1] - n[1] * 7.5]];
-  sh(() => { g.moveTo(torso[0][0], torso[0][1]); smoothPoly(g, torso); });
-  // head + 갓 crown
-  sh(() => g.arc(k.head[0], k.head[1], L.head, 0, TAU));
-  const ha = k.ha, [ux, uy] = [Math.sin(ha), -Math.cos(ha)], [rx, ry] = [Math.cos(ha), Math.sin(ha)];
-  const cb = [k.head[0] + ux * 4.2, k.head[1] + uy * 4.2];
-  sh(() => { g.moveTo(cb[0] - rx * 4.6, cb[1] - ry * 4.6); g.lineTo(cb[0] + rx * 4.6, cb[1] + ry * 4.6);
-  g.lineTo(cb[0] + rx * 3.9 + ux * 8, cb[1] + ry * 3.9 + uy * 8); g.quadraticCurveTo(cb[0] + ux * 9.6, cb[1] + uy * 9.6, cb[0] - rx * 3.9 + ux * 8, cb[1] - ry * 3.9 + uy * 8); g.closePath(); });
-  // back arm with its wide sleeve
+  const ls = Math.sin(pl.pose.lean), lc = Math.cos(pl.pose.lean), n = [lc, ls], up = [ls, -lc];
+  const at = (p, a, b = 0, c = up) => [p[0] + n[0] * a + c[0] * b, p[1] + n[1] * a + c[1] * b];
+  // far side first, in a lighter ink so the limbs read in depth
+  g.fillStyle = FAR;
+  sh(() => limbPath(g, [k.hip, k.legB.knee, k.legB.ank], [9.5, 8.6, 6.6, 7.2, 4.6])); sh(() => joint(g, k.legB.knee, 6.6));
+  sh(() => shoe(g, k.legB));
   armShape(g, k.armB, sim.slvB, f, sh);
-  // red sash band
-  g.strokeStyle = SEAL; g.lineWidth = 3; g.lineCap = 'butt'; g.beginPath(); g.moveTo(wB[0] + n[0] * .5, wB[1] - 1.5); g.lineTo(wF[0] - n[0] * .5, wF[1] - 1.5); g.stroke();
-  // back blade
-  const bB = blade(g, k.armB.hand, k.armB.fa + Math.PI + .35 + pl.pose.gB, 13);
-  // front arm: cut a hairline gap first so it reads against the body
-  g.save(); g.globalCompositeOperation = 'destination-out'; g.lineWidth = 1.6; g.strokeStyle = '#000'; g.beginPath(); armShape(g, k.armF, sim.slvF, f); g.stroke(); g.restore();
-  g.fillStyle = INK; armShape(g, k.armF, sim.slvF, f, fn => { g.beginPath(); fn(); g.fill(); });
-  const bF = blade(g, k.armF.hand, k.armF.fa + Math.PI + .35 + pl.pose.gF, 14);
+  const bB = blade(g, k.armB.hand, k.armB.fa + Math.PI + .35 + pl.pose.gB, 13, FAR);
+  g.fillStyle = INK;
+  g.fillStyle = NEAR;
+  sh(() => limbPath(g, [k.hip, k.legF.knee, k.legF.ank], [10, 9, 6.8, 7.4, 4.8])); sh(() => joint(g, k.legF.knee, 6.8));
+  sh(() => shoe(g, k.legF));
+  g.fillStyle = INK;
+  // 도포: chest to waist, then the two cloth panels down past the knees
+  const wF = at(k.hip, 5.5, -1), wB = at(k.hip, -6.5, -1);
+  const pf = sim.robeF.p.map(q => [q[0] * f, q[1]]), pb = sim.robeB.p.map(q => [q[0] * f, q[1]]);
+  const hemF = pf[pf.length - 1], hemB = pb[pb.length - 1];
+  const robe = [wB, at(k.chest, -7.5, -3), at(k.chest, 7, -3), wF, ...pf.slice(1), [(hemF[0] + hemB[0]) / 2, Math.max(hemF[1], hemB[1]) - 1.5], ...pb.slice(1).reverse()];
+  sh(() => { g.moveTo(robe[0][0], robe[0][1]); smoothPoly(g, robe); });
+  // torso: broad shoulders, a chest, a narrow waist
+  const torso = [at(k.hip, -6.5), at(k.hip, -7.5, 12), at(k.chest, -8, 1), at(k.neck, -2.2), at(k.neck, 2.6), at(k.chest, 7.8, -1), at(k.hip, 6.5, 9), at(k.hip, 6)];
+  sh(() => { g.moveTo(torso[0][0], torso[0][1]); smoothPoly(g, torso); });
+  // head in profile: brow, nose, lips, chin
+  const ha = k.ha, fw = [Math.cos(ha), Math.sin(ha)], dn = [-Math.sin(ha), Math.cos(ha)], [ux, uy] = [Math.sin(ha), -Math.cos(ha)];
+  const H = (x, y) => [k.head[0] + fw[0] * x + dn[0] * y, k.head[1] + fw[1] * x + dn[1] * y];
+  const face = [[-5.6, -1.5], [-5, -5.5], [-1, -7.2], [3.6, -6.2], [5.4, -3.6], [5.5, -1.4], [7.2, .7], [5.6, 1.7], [6.1, 2.7], [5.4, 3.5], [5.7, 4.7], [3.2, 6.4], [-.4, 6.6], [-3.6, 4.6], [-5.8, 1.6]].map(([x, y]) => H(x, y));
+  sh(() => { g.moveTo(face[0][0], face[0][1]); smoothPoly(g, face); });
+  // 갓 crown
+  const cb = H(0, -4.4), cr = [fw[0], fw[1]], cu = [ux, uy];
+  sh(() => { g.moveTo(cb[0] - cr[0] * 4.4, cb[1] - cr[1] * 4.4); g.lineTo(cb[0] + cr[0] * 4.4, cb[1] + cr[1] * 4.4);
+    g.lineTo(cb[0] + cr[0] * 3.7 + cu[0] * 8.4, cb[1] + cr[1] * 3.7 + cu[1] * 8.4); g.quadraticCurveTo(cb[0] + cu[0] * 10, cb[1] + cu[1] * 10, cb[0] - cr[0] * 3.7 + cu[0] * 8.4, cb[1] - cr[1] * 3.7 + cu[1] * 8.4); g.closePath(); });
+  // red 세조대 sash at the waist
+  g.strokeStyle = SEAL; g.lineWidth = 2.6; g.lineCap = 'round'; g.beginPath(); g.moveTo(wB[0] + n[0], wB[1] + n[1] - .5); g.lineTo(wF[0] - n[0] * .5, wF[1] - .5); g.stroke();
+  // near arm: a hairline gap along its outline so it reads against the body
+  g.fillStyle = NEAR; armShape(g, k.armF, sim.slvF, f, sh);
+  pl.dk = { n, up, H, ha };
+  const bF = blade(g, k.armF.hand, k.armF.fa + Math.PI + .35 + pl.pose.gF, 14, NEAR);
   g.restore();
   // ink-wash gradation + moonlit rim (light from the upper left, independent of facing)
   g.setTransform(1, 0, 0, 1, 0, 0);
   g.globalCompositeOperation = 'source-atop';
-  const gr = g.createLinearGradient(0, 0, 0, cc.height); gr.addColorStop(0, '#0e0c12'); gr.addColorStop(.55, '#17141c'); gr.addColorStop(.9, '#3b3644');
+  const gr = g.createLinearGradient(0, 0, 0, cc.height); gr.addColorStop(0, 'rgba(74,69,82,0)'); gr.addColorStop(.62, 'rgba(74,69,82,0)'); gr.addColorStop(.9, 'rgba(74,69,82,.55)');
   g.fillStyle = gr; g.fillRect(0, 0, cc.width, cc.height);
   rg.setTransform(1, 0, 0, 1, 0, 0); rg.globalCompositeOperation = 'source-over'; rg.clearRect(0, 0, rc.width, rc.height);
   rg.drawImage(cc, 0, 0); rg.globalCompositeOperation = 'source-in'; rg.fillStyle = '#a7a6b4'; rg.fillRect(0, 0, rc.width, rc.height);
@@ -285,33 +292,54 @@ function drawKangrim(pl) {
   g.globalCompositeOperation = 'source-over';
   // see-through horsehair brim of the 갓
   g.setTransform(CK, 0, 0, CK, BOX.x * CK, BOX.top * CK); g.scale(f, 1);
-  const bc = [k.head[0] + ux * 3.9, k.head[1] + uy * 3.9];
+  const bc = H(0, -4.1);
   g.save(); g.translate(bc[0], bc[1]); g.rotate(ha);
   g.fillStyle = 'rgba(14,12,18,.62)'; g.beginPath(); g.ellipse(1, 0, 17.5, 2.4, 0, 0, TAU); g.fill();
   g.strokeStyle = 'rgba(14,12,18,.95)'; g.lineWidth = .7; g.stroke();
   g.strokeStyle = 'rgba(169,180,200,.45)'; g.lineWidth = .5; g.beginPath(); g.ellipse(1, -.4, 16.5, 1.7, 0, Math.PI * 1.05, Math.PI * 1.6); g.stroke();
   g.restore();
   // 갓끈 bead string
-  sim.beads.p.forEach((q, i) => { if (!i) return; const x = q[0] * f, y = q[1]; g.fillStyle = i % 2 ? '#d89b3c' : '#8e1b22'; g.beginPath(); g.arc(x, y, i % 2 ? 1 : .8, 0, TAU); g.fill(); });
+  sim.beads.p.forEach((q, i) => { if (!i) return; const x = q[0] * f, y = q[1]; if (i < 1) return; g.fillStyle = i % 2 ? '#a8763a' : '#6e1a20'; g.beginPath(); g.arc(x, y, i % 2 ? .75 : .6, 0, TAU); g.fill(); });
   // spirit eyes under the brim
-  const eye = [k.head[0] + rx * 3.4 + ux * -.2, k.head[1] + ry * 3.4 + uy * -.2];
+  const eye = H(3.3, -1.8);
   g.save(); g.shadowColor = SPIRIT; g.shadowBlur = 6 * CK; g.fillStyle = '#e8fbff';
-  g.translate(eye[0], eye[1]); g.rotate(ha); g.beginPath(); g.ellipse(0, 0, 1.5, .55, -.15, 0, TAU); g.fill();
-  g.beginPath(); g.ellipse(2.6, .1, .7, .45, -.15, 0, TAU); g.fill(); g.restore();
+  g.translate(eye[0], eye[1]); g.rotate(ha); g.beginPath(); g.moveTo(-1.6, -.2); g.quadraticCurveTo(0, -.9, 1.5, -.1); g.quadraticCurveTo(0, .5, -1.6, -.2); g.fill(); g.restore();
+  // 동정: the white collar line of the 도포
+  const c0 = at(k.neck, -1.6, -.4), c1 = at(k.neck, 1.8, -1.2), c2 = at(k.neck, 3.4, -4.2);
+  g.strokeStyle = 'rgba(233,225,207,.75)'; g.lineWidth = .7; g.lineCap = 'round'; g.beginPath(); g.moveTo(c0[0], c0[1]); g.quadraticCurveTo(c1[0], c1[1], c2[0], c2[1]); g.stroke();
   // blade edges catch the light
   g.strokeStyle = 'rgba(200,240,255,.9)'; g.lineWidth = .45;
   [[k.armB.hand, bB.tip], [k.armF.hand, bF.tip]].forEach(([a, b]) => { g.beginPath(); g.moveTo(a[0], a[1]); g.lineTo(b[0], b[1]); g.stroke(); });
   pl.eyeW = [pl.x + eye[0] * f, pl.y + eye[1]];
   pl.tipW = [pl.x + bF.tip[0] * f, pl.y + bF.tip[1]];
 }
+function limbPath(g, pts, ws) {
+  const mid = (a, b) => [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2];
+  const P = [pts[0], mid(pts[0], pts[1]), pts[1], mid(pts[1], pts[2]), pts[2]], Lf = [], Rt = [];
+  P.forEach((p, i) => { const a = P[Math.max(i - 1, 0)], b = P[Math.min(i + 1, 4)]; let dx = b[0] - a[0], dy = b[1] - a[1]; const d = Math.hypot(dx, dy) || 1; dx /= d; dy /= d; const w = ws[i] / 2; Lf.push([p[0] - dy * w, p[1] + dx * w]); Rt.push([p[0] + dy * w, p[1] - dx * w]); });
+  const dir2 = (a, b, k) => { const dx = b[0] - a[0], dy = b[1] - a[1], d = Math.hypot(dx, dy) || 1; return [b[0] + dx / d * k, b[1] + dy / d * k]; };
+  const all = [dir2(P[1], P[0], ws[0] * .45), ...Lf, dir2(P[3], P[4], ws[4] * .5), ...Rt.reverse()];
+  g.moveTo(all[0][0], all[0][1]); smoothPoly(g, all);
+}
+const joint = (g, p, w) => { g.moveTo(p[0] + w / 2, p[1]); g.arc(p[0], p[1], w / 2, 0, TAU); };
+function shoe(g, leg) {
+  // 태사혜 with an upturned toe
+  const a = leg.ank, dx = leg.toe[0] - a[0], dy = leg.toe[1] - a[1], d = Math.hypot(dx, dy) || 1, fd = [dx / d, dy / d], dn = [-fd[1], fd[0]];
+  const Q = (u, v) => [a[0] + fd[0] * u + dn[0] * v, a[1] + fd[1] * u + dn[1] * v];
+  const pts = [Q(-1.6, -1.4), Q(-2.8, 1.4), Q(-1, 2.4), Q(6.5, 2.2), Q(9.4, -.4), Q(7.6, -.6), Q(4, -1.9)];
+  g.moveTo(pts[0][0], pts[0][1]); smoothPoly(g, pts);
+}
+function armLimb(g, a) {
+  limbPath(g, [a.sh, a.el, a.hand], [6.4, 5.6, 4.4, 4.3, 3.2]);
+}
 function armShape(g, a, slv, f, sh = fn => fn()) {
-  sh(() => capsule(g, a.sh, a.el, 5.4, 4.2)); sh(() => capsule(g, a.el, a.hand, 4.2, 3.2));
-  sh(() => { g.moveTo(a.hand[0] + 1.9, a.hand[1]); g.arc(a.hand[0], a.hand[1], 1.9, 0, TAU); });
-  // 도포 sleeve: hangs from the forearm toward a lagging cloth point
-  const s = [slv.x * f, slv.y], m = [(a.el[0] + a.hand[0]) / 2, (a.el[1] + a.hand[1]) / 2];
-  const w = [a.el[0] * .25 + a.hand[0] * .75, a.el[1] * .25 + a.hand[1] * .75];
-  sh(() => { g.moveTo(a.el[0], a.el[1]); g.lineTo(w[0], w[1]); g.quadraticCurveTo(w[0] * .5 + s[0] * .5 + 1, w[1] * .5 + s[1] * .5 + 1, s[0], s[1]);
-  g.quadraticCurveTo(m[0] * .3 + s[0] * .7 - 3, m[1] * .3 + s[1] * .7, a.el[0] - 1, a.el[1] + 1); g.closePath(); });
+  sh(() => armLimb(g, a)); sh(() => joint(g, a.el, 4.4));
+  sh(() => { g.moveTo(a.hand[0] + 2.2, a.hand[1]); g.arc(a.hand[0], a.hand[1], 2.2, 0, TAU); });
+  // wide 도포 sleeve: hangs from the whole arm toward a lagging cloth point
+  const s = [slv.x * f, slv.y], m = [(a.sh[0] + a.el[0]) / 2, (a.sh[1] + a.el[1]) / 2];
+  const w = [a.el[0] * .2 + a.hand[0] * .8, a.el[1] * .2 + a.hand[1] * .8];
+  const pts = [m, a.el, w, [w[0] * .55 + s[0] * .45 + 1.2, w[1] * .55 + s[1] * .45 + 1.5], s, [s[0] * .6 + a.el[0] * .4 - 2.5, s[1] * .6 + a.el[1] * .4 + 1.5], [m[0] - 1, m[1] + 3]];
+  sh(() => { g.moveTo(pts[0][0], pts[0][1]); smoothPoly(g, pts); });
 }
 
 // ------------------------------------------------------------------ poses
@@ -360,8 +388,8 @@ const pl = {
   x: 0, y: 0, vx: 0, vy: 0, face: 1, ground: true, state: 'idle', t: 0, atk: -1, buf: 0, hidden: false,
   pose: P({}), sk: null, ph: 0, eyeW: [0, 0], tipW: [0, 0], blink: null,
   sim: {
-    robeF: new Chain(5, 7, .25, .12, 520), robeB: new Chain(5, 7, -.35, .12, 520),
-    sashA: new Chain(6, 4.2, -.9, .05, 300), sashB: new Chain(5, 4, -.7, .05, 300), beads: new Chain(8, 2.4, .15, .02, 600),
+    robeF: new Chain(6, 7.2, .22, .12, 520), robeB: new Chain(6, 7.2, -.32, .12, 520),
+    sashA: new Chain(6, 4.2, -.9, .05, 300), sashB: new Chain(5, 4, -.7, .05, 300), beads: new Chain(6, 2.2, .1, .04, 600),
     slvF: { x: 0, y: 0, vx: 0, vy: 0 }, slvB: { x: 0, y: 0, vx: 0, vy: 0 },
   },
 };
@@ -513,19 +541,27 @@ function update(dt) {
   // cloth: chains live in body space (x mirrored by facing), wind from motion
   const s = pl.sim, f = pl.face, wind = -pl.vx * f * 9;
   const ls = Math.sin(pl.pose.lean), lc = Math.cos(pl.pose.lean);
-  const wFx = k.hip[0] + lc * 5, wFy = k.hip[1] + ls * 5 - 2, wBx = k.hip[0] - lc * 6, wBy = k.hip[1] - ls * 6 - 1;
+  const wFx = k.hip[0] + lc * 5.5 - ls, wFy = k.hip[1] + ls * 5.5 + lc, wBx = k.hip[0] - lc * 6.5 - ls, wBy = k.hip[1] - ls * 6.5 + lc;
   const lift = -pl.vy * .9;
-  s.robeF.step(wFx, wFy, 1, wind * .7, dt); s.robeB.step(wBx, wBy, 1, wind, dt);
+  s.robeF.step(wFx, wFy, 1, wind * .3, dt); s.robeB.step(wBx, wBy, 1, wind * .45, dt);
   s.robeF.p.forEach(q => q[1] += lift * dt * .02); s.robeB.p.forEach(q => q[1] += lift * dt * .02);
   // keep the robe off the inside of the legs a little
   [s.robeF, s.robeB].forEach(c => c.p.forEach(q => { if (q[1] > -1) q[1] = -1; }));
+  // the panels drape over the thighs: front panel stays in front of the forward thigh, back panel behind the rear one
+  const thighX = (leg, y) => { const a = k.hip, b = leg.knee; if ((y - a[1]) * (y - b[1]) > 0 || a[1] === b[1]) return null; return a[0] + (b[0] - a[0]) * (y - a[1]) / (b[1] - a[1]); };
+  for (let i = 1; i < s.robeF.n; i++) {
+    const q = s.robeF.p[i], xs = [thighX(k.legF, q[1]), thighX(k.legB, q[1])].filter(v => v !== null);
+    if (xs.length && q[0] < Math.max(...xs) + 4) q[0] = Math.max(...xs) + 4;
+    const r = s.robeB.p[i], xb = [thighX(k.legF, r[1]), thighX(k.legB, r[1])].filter(v => v !== null);
+    if (xb.length && r[0] > Math.min(...xb) - 4) r[0] = Math.min(...xb) - 4;
+  }
   s.sashA.step(wBx + 1, wBy - 1, 1, wind * 1.4 - 60, dt); s.sashB.step(wBx + 1, wBy, 1, wind * 1.2 - 40, dt);
-  const ha = k.ha; s.beads.step(k.head[0] + Math.cos(ha) * 2 + Math.sin(ha) * 3, k.head[1] + Math.sin(ha) * 2 - Math.cos(ha) * 3, 1, wind * .5, dt);
+  const ha = k.ha; s.beads.step(k.head[0] + Math.cos(ha) * 1.5 - Math.sin(ha) * 5.5, k.head[1] + Math.sin(ha) * 1.5 + Math.cos(ha) * 5.5, 1, wind * .25, dt);
   [[s.slvF, k.armF], [s.slvB, k.armB]].forEach(([q, a]) => {
-    const tx = (a.el[0] * .4 + a.hand[0] * .6) + 1, ty = (a.el[1] * .4 + a.hand[1] * .6) + 8;
+    const tx = (a.el[0] * .45 + a.hand[0] * .55) - 1, ty = (a.el[1] * .45 + a.hand[1] * .55) + 12;
     q.vx += ((tx - q.x) * 260 + wind * .05) * dt; q.vy += (ty - q.y) * 260 * dt; q.vx *= Math.exp(-9 * dt); q.vy *= Math.exp(-9 * dt);
     q.x += q.vx * dt; q.y += q.vy * dt;
-    const d = Math.hypot(q.x - tx, q.y - ty); if (d > 9) { q.x = tx + (q.x - tx) / d * 9; q.y = ty + (q.y - ty) / d * 9; }
+    const d = Math.hypot(q.x - tx, q.y - ty); if (d > 11) { q.x = tx + (q.x - tx) / d * 11; q.y = ty + (q.y - ty) / d * 11; }
   });
 
   // foes (원귀)
@@ -700,7 +736,7 @@ addEventListener('resize', resize); resize();
 pl.x = 0; cam.x = 30;
 spawnFoe(110); spawnFoe(160); spawnFoe(-150); spawnFoe(-210);
 foes.forEach(e => { e.alpha = 1; e.st = 'float'; });
-window.__ink = { update, render, pl, foes, input, setManual: v => manualT = v };
+window.__ink = { update, render, pl, foes, input, setManual: v => manualT = v, screenOf: () => [W / 2 + (pl.x - cam.x) * S * cam.z, GY + pl.y * S * cam.z, S * cam.z] };
 requestAnimationFrame(frame);
 })();
 </script>
