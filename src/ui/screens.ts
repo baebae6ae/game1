@@ -2,8 +2,60 @@ import { PLAYERS, ORDER, CHAPTERS, Upgrade } from '../game/data';
 import type { RunResult } from '../game/game';
 import { drawHero } from '../ink/portrait';
 import type { HeroId } from '../ink/heroes';
+import { MapNode, NODE_INFO } from '../game/levels';
 
-export type Screen = 'title' | 'story' | 'select' | 'chapter' | 'play' | 'pause' | 'help' | 'result' | 'upgrade';
+/** 갈림길 지도: columns run left → right like the road itself. Returns a key handler for arrow / confirm keys. */
+export function showMap(nodes: MapNode[], at: number | null, chapterLabel: string, team: { name: string; accent: string; hp: number; max: number; ko: boolean }[], soul: number, onPick: (n: MapNode) => void) {
+  const host = document.getElementById('map')!, svg = document.getElementById('mapSvg')!, tip = document.getElementById('mapTip')!;
+  document.getElementById('mapK')!.textContent = chapterLabel;
+  document.getElementById('mapTeam')!.innerHTML = team.map(t => `<span style="--c:${t.accent}" class="${t.ko ? 'ko' : ''}"><b>${t.name}</b> ${t.ko ? '기절' : Math.round(t.hp) + ' / ' + t.max}</span>`).join('') + `<span class="soul"><b>넋</b> ${soul}</span>`;
+  host.querySelectorAll('.mnode').forEach(n => n.remove());
+  const cols = Math.max(...nodes.map(n => n.col)) + 1;
+  const pos = (n: MapNode) => ({ x: 7 + n.col * (86 / (cols - 1)), y: 14 + ((n.row + .5) / n.n) * 72 + ((n.seed % 7) - 3) * 1.2 });
+  const cur = at === null ? null : nodes[at];
+  const open = new Set(cur ? cur.next : nodes.filter(n => n.col === 0).map(n => n.id));
+  let lines = '';
+  for (const a of nodes) for (const id of a.next) {
+    const b = nodes[id], p = pos(a), q = pos(b), walked = a.done && (b.done || b.id === at);
+    const mx = (p.x + q.x) / 2, my = (p.y + q.y) / 2 + ((a.seed + id) % 5 - 2) * 1.5;
+    lines += `<path d="M${p.x} ${p.y} Q${mx} ${my} ${q.x} ${q.y}" class="${walked ? 'walked' : (a.id === at || (at === null && false)) && open.has(id) ? 'open' : ''}"/>`;
+  }
+  svg.innerHTML = lines;
+  const btns: HTMLButtonElement[] = [];
+  for (const n of nodes) {
+    const p = pos(n), I = NODE_INFO[n.kind], b = document.createElement('button');
+    b.type = 'button'; b.className = `mnode k-${n.kind}${n.done ? ' done' : ''}${n.id === at ? ' here' : ''}${open.has(n.id) && !n.done ? ' open' : ''}`;
+    b.style.left = p.x + '%'; b.style.top = p.y + '%'; b.disabled = !open.has(n.id) || !!n.done;
+    b.innerHTML = `<i>${I.seal}</i><span>${I.name}</span>`; b.setAttribute('aria-label', `${I.name} · ${I.desc}`);
+    const say = () => { tip.innerHTML = `<b>${I.name}</b> ${I.desc}`; };
+    b.addEventListener('focus', say); b.addEventListener('mouseenter', say);
+    b.addEventListener('click', () => onPick(n));
+    host.appendChild(b); if (!b.disabled) btns.push(b);
+  }
+  btns.sort((p, q) => parseFloat(p.style.top) - parseFloat(q.style.top));
+  btns[0]?.focus({ preventScroll: true }); if (btns[0]) btns[0].dispatchEvent(new Event('focus'));
+  return (code: string) => {
+    const i = btns.indexOf(document.activeElement as HTMLButtonElement);
+    if (['ArrowUp', 'ArrowLeft', 'KeyA'].includes(code)) { btns[(i - 1 + btns.length) % btns.length]?.focus(); return true; }
+    if (['ArrowDown', 'ArrowRight', 'KeyS'].includes(code)) { btns[(i + 1) % btns.length]?.focus(); return true; }
+    if (['Enter', 'KeyZ', 'Space'].includes(code)) { (btns[i] || btns[0])?.click(); return true; }
+    return false;
+  };
+}
+/** 주막 shop: buy 수련 with 넋. */
+export function showShop(list: (Upgrade & { cost: number })[], soul: () => number, onBuy: (u: Upgrade & { cost: number }, btn: HTMLButtonElement) => void) {
+  const host = document.getElementById('shop')!; host.innerHTML = '';
+  const refresh = () => host.querySelectorAll<HTMLButtonElement>('.up').forEach(b => { if (!b.classList.contains('sold')) b.disabled = soul() < +b.dataset.cost!; });
+  list.forEach(u => {
+    const b = document.createElement('button'); b.type = 'button'; b.className = 'up'; b.dataset.cost = String(u.cost);
+    b.innerHTML = `<i>넋 ${u.cost}</i><b>${u.name}</b><span>${u.desc}</span>`;
+    b.addEventListener('click', () => { if (soul() < u.cost || b.classList.contains('sold')) return; onBuy(u, b); b.classList.add('sold'); b.disabled = true; b.querySelector('i')!.textContent = '샀다'; refresh(); });
+    host.appendChild(b);
+  });
+  refresh();
+}
+
+export type Screen = 'title' | 'story' | 'select' | 'chapter' | 'play' | 'pause' | 'help' | 'result' | 'upgrade' | 'map' | 'inn';
 
 export const PROLOGUE = [
   '조선, 한양.\n백 년에 한 번, 이승과 저승의 경계가 얇아지는 월식의 밤.',

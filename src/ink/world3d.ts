@@ -7,8 +7,10 @@ import { TAU, srand, rnd } from './draw';
 const PAPER = 0xebe3d1;
 type Card = { mesh: THREE.Mesh; follow?: number; off?: number };
 
+const texCache = new WeakMap<HTMLCanvasElement, THREE.Texture>();
 function tex(c: HTMLCanvasElement, repeat = false) {
-  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4;
+  if (!repeat && texCache.has(c)) return texCache.get(c)!;
+  const t = new THREE.CanvasTexture(c); if (!repeat) texCache.set(c, t); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4;
   if (repeat) { t.wrapS = t.wrapT = THREE.RepeatWrapping; }
   return t;
 }
@@ -303,14 +305,16 @@ export function buildWorld(scene: THREE.Scene) {
   const sunMat = sun.material as THREE.MeshBasicMaterial;
   // ground
   const gt = tex(groundArt(), true); gt.repeat.set(30, 8);
-  const ground = new THREE.Mesh(new THREE.PlaneGeometry(400, 140), new THREE.MeshBasicMaterial({ map: gt }));
+  const ground = new THREE.Mesh(new THREE.PlaneGeometry(900, 140), new THREE.MeshBasicMaterial({ map: gt })); gt.repeat.set(68, 8);
   ground.rotation.x = -Math.PI / 2; ground.position.set(0, -.01, -50); ground.renderOrder = -150; scene.add(ground);
   const groundMat = ground.material as THREE.MeshBasicMaterial;
 
   let set: THREE.Group | null = null;
   const fg: { img: HTMLCanvasElement; w: number; h: number; x: number; z: number }[] = [];
   const fgCard = (img: HTMLCanvasElement, w: number, h: number, x: number, z: number) => { fg.push({ img, w, h, x, z }); };
-  function setTheme(theme: 'hanyang' | 'bamboo') {
+  /** Build the set along [a, b] (the title yard by default, or a whole road). */
+  function setTheme(theme: 'hanyang' | 'bamboo', len = 0) {
+    const a = len ? -30 : -70, b = len ? len + 30 : 70, mid = (a + b) / 2, span = b - a;
     if (set) { scene.remove(set); set.traverse(o => { const m = o as THREE.Mesh; if (m.material) { const mm = m.material as THREE.MeshBasicMaterial; mm.map?.dispose(); mm.dispose(); m.geometry.dispose(); } }); }
     set = new THREE.Group(); scene.add(set); fg.length = 0;
     for (let i = follow.length - 1; i >= 0; i--) if (follow[i].mesh.userData.set) follow.splice(i, 1);
@@ -319,23 +323,24 @@ export function buildWorld(scene: THREE.Scene) {
     if (theme === 'hanyang') {
       F(card(S, peaksArt(5, 5, '#4f7e76', '#bccfc2', .32, true), 420, 100, 0, -34, -125, { fog: false, order: -190 }), .7);
       F(card(S, peaksArt(9, 8, '#5f8476', '#c2d1c4', .3, true), 300, 44, 0, -14, -70, { fog: false, order: -180 }), .45);
-      F(card(S, hillsArt(2.2, .55), 220, 26, 0, -8.3, -48), .2);
-    } else for (const [z, w, h, sd, a, f] of [[-120, 420, 70, 1.3, .55, .7], [-80, 300, 44, 4.2, .6, .45], [-48, 220, 26, 2.2, .7, .2]] as number[][]) F(card(S, hillsArt(sd + 5, a), w, h, 0, -h * .32, z), f);
+      F(card(S, hillsArt(2.2, .55), 220 + span * .85, 26, 0, -8.3, -48), .2);
+    } else for (const [z, w, h, sd, a, f] of [[-120, 420, 70, 1.3, .55, .7], [-80, 300, 44, 4.2, .6, .45], [-48, 220, 26, 2.2, .7, .2]] as number[][]) F(card(S, hillsArt(sd + 5, a), w + span * (1 - f), h, 0, -h * .32, z), f);
     if (theme === 'hanyang') {
-      for (const x of [-14, 70]) card(S, gateKArt(), 17, 12.75, x, 0, -36);
-      for (let x = -70; x < 70; x += 26) card(S, stoneWallArt(), 26.4, 3.1, x + 13, 0, -19.5);
-      for (let x = -66; x < 66; x += 8 + rnd() * 6) card(S, hanokKArt(Math.floor(rnd() * 999), rnd() < .2), 9, 6.75, x, 0, -17 - rnd() * 8);
-      for (const x of [-20, 30]) card(S, sotdaeArt(), .9, 5.4, x, 0, -9);
-      for (const [x, z, sc] of [[-40, -6, 7], [-12, -5, 6.2], [22, -6.5, 7.5], [52, -5, 6.5], [-58, -26, 9], [-8, -30, 10], [30, -28, 9]]) card(S, pineArt(Math.floor(x + z)), sc, sc, x, 0, z);
-      for (let x = -60; x < 60; x += 9 + rnd() * 8) fgCard(reedsArt(Math.floor(x * 7)), 2.6, 1.3, x, 4 + rnd() * 2.5);
-      for (const x of [-33, 47]) fgCard(jangseungArt(), 1.4, 2.8, x, 3.6);
-      for (const x of [-12, 18]) fgCard(jangdokArt(Math.floor(x * 3)), 2.6, 1.3, x, 4.2);
+      for (let x = a + 16; x < b; x += 84) card(S, gateKArt(), 17, 12.75, x, 0, -36);
+      const wallArt = stoneWallArt(); for (let x = a; x < b; x += 26) card(S, wallArt, 26.4, 3.1, x + 13, 0, -19.5);
+      const hk = Array.from({ length: 10 }, (_, i) => hanokKArt(i * 97 + 5, i % 5 === 0)); for (let x = a + 4; x < b; x += 8 + rnd() * 6) card(S, hk[Math.floor(rnd() * hk.length)], 9, 6.75, x, 0, -17 - rnd() * 8);
+      const sd2 = sotdaeArt(); for (let x = a + 10; x < b; x += 50) card(S, sd2, .9, 5.4, x, 0, -9);
+      const pines = [0, 1, 2, 3].map(i => pineArt(i * 31 - 40)); let pi = 0; for (let x = a + 8; x < b; x += 22 + rnd() * 16) { card(S, pines[pi++ % 4], 6.2 + rnd() * 1.4, 6.2 + rnd() * 1.4, x, 0, -5 - rnd() * 1.6); if (rnd() < .6) card(S, pines[pi++ % 4], 9.5, 9.5, x + 12, 0, -26 - rnd() * 4); }
+      const rd = [0, 1, 2, 3, 4].map(i => reedsArt(i * 53 + 7)); for (let x = a + 10; x < b - 10; x += 9 + rnd() * 8) fgCard(rd[Math.floor(rnd() * 5)], 2.6, 1.3, x, 4 + rnd() * 2.5);
+      const js = jangseungArt(); for (let x = a + 3; x < b; x += 80) fgCard(js, 1.4, 2.8, x, 3.6);
+      const jd = [jangdokArt(-36), jangdokArt(54)]; for (let x = a + 18; x < b; x += 30 + rnd() * 20) fgCard(jd[Math.floor(rnd() * 2)], 2.6, 1.3, x, 4.2);
       groundMat.color.set(0xffffff);
     } else {
       // a bamboo grove in layers, thickest in the middle distance, with a few stalks right in front of the lens
-      for (let z = -42; z <= -5; z += 3.2 + rnd() * 2) for (let x = -70; x < 70; x += 5 + rnd() * 7) card(S, bambooArt(Math.floor(rnd() * 9999), 2 + Math.floor(rnd() * 3)), 3.4, 13.6 + rnd() * 3, x + rnd() * 3, 0, z + rnd() * 1.5);
-      for (const x of [-22, 18]) card(S, cairnArt(), 4.4, 4.4, x, 0, -8.5);
-      for (let x = -60; x < 60; x += 7 + rnd() * 7) fgCard(reedsArt(Math.floor(x * 5)), 2.4, 1.1, x, 3.6 + rnd() * 2);
+      const bb = Array.from({ length: 12 }, (_, i) => bambooArt(i * 811 + 3, 2 + (i % 3)));
+      for (let z = -42; z <= -5; z += 4 + rnd() * 2.4) for (let x = a; x < b; x += (z < -30 ? 8 : 5.5) + rnd() * 7) card(S, bb[Math.floor(rnd() * bb.length)], 3.4, 13.6 + rnd() * 3, x + rnd() * 3, 0, z + rnd() * 1.5);
+      const cn = cairnArt(); for (let x = a + 8; x < b; x += 40) card(S, cn, 4.4, 4.4, x, 0, -8.5);
+      const rd = [0, 1, 2, 3, 4].map(i => reedsArt(i * 41 + 3)); for (let x = a + 10; x < b - 10; x += 7 + rnd() * 7) fgCard(rd[Math.floor(rnd() * 5)], 2.4, 1.1, x, 3.6 + rnd() * 2);
       groundMat.color.set(0xe8e8dc);
     }
   }
