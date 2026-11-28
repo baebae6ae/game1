@@ -409,6 +409,38 @@ export const GANGRIM_DOT: DotDef = {
         '...oooo.....',
       ],
     },
+    // follow-through after a horizontal cut: arm swept low and forward, blade trailing back-down
+    fLow: {
+      o: [1, 1], rows: [
+        '.ooo.........',
+        'oRRRoo.......',
+        'oRRRRRoo.....',
+        '.oRRRRRRoo...',
+        '..ooRRRRJJo..',
+        '....ooJJSSSo.',
+        '......oSSSGo.',
+        '.....oWWWWoo.',
+        '....owwwoo...',
+        '...ooo.......',
+      ],
+    },
+    // follow-through after a rising cut: arm thrown up and back, blade flat behind the head
+    fHigh: {
+      o: [8, 11], rows: [
+        '..oooo......',
+        '.oWWWWo.....',
+        'owwwwoGSo...',
+        '.oooo.oSSo..',
+        '......oSSo..',
+        '.....oJJJo..',
+        '.....oRRRo..',
+        '......oRRo..',
+        '......oRRRo.',
+        '.......oRRo.',
+        '.......oRRRo',
+        '........ooo.',
+      ],
+    },
     // ---------------------------------------------------------------- back arm (darker robe, origin = shoulder)
     bIdle: {
       o: [3, 1], rows: [
@@ -465,6 +497,11 @@ export const GANGRIM_DOT: DotDef = {
     g4s: { legs: 'crouch', torso: 'tFwd', head: 'head', armF: 'fDown', armB: 'bTrail' },
     upw: { legs: 'crouch', torso: 'tFwd', head: 'head', armF: 'fDown', armB: 'bIdle' },
     ups: { legs: 'jump', torso: 'tBack', head: 'head', armF: 'fUp', armB: 'bTrail' },
+    g1f: { legs: 'stride', torso: 'tFwd', head: 'head', armF: 'fLow', armB: 'bTrail' },
+    g2f: { legs: 'stand', torso: 'tBack', head: 'head', armF: 'fHigh', armB: 'bTrail' },
+    g3f: { legs: 'stride', torso: 'tFwd', head: 'head', armF: 'fFwd', armB: 'bIdle' },
+    g4f: { legs: 'crouch', torso: 'tFwd', head: 'head', armF: 'fLow', armB: 'bTrail', dy: 1 },
+    upf: { legs: 'jump', torso: 'tUp', head: 'head', armF: 'fHigh', armB: 'bTrail' },
     hurt: { legs: 'stand', torso: 'tBack', head: 'headHurt', armF: 'fIdle', armB: 'bTrail' },
     charge: { legs: 'crouch', torso: 'tFwd', head: 'head', armF: 'fIdle', armB: 'bIdle' },
     slam: { legs: 'jump', torso: 'tFwd', head: 'head', armF: 'fDown', armB: 'bTrail' },

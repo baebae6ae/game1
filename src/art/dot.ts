@@ -20,7 +20,7 @@ function mixP(a: number, b: number, k: number) {
   return ((255 << 24) | (f(16) << 16) | (f(8) << 8) | f(0)) >>> 0;
 }
 
-export type DotRenderOpts = { chains?: Pt2[][]; flash?: boolean; tint?: [number, number, number, number] };
+export type DotRenderOpts = { chains?: Pt2[][]; flash?: boolean; tint?: [number, number, number, number]; shift?: [number, number] };
 export type DotSolved = { A: Record<string, Pt2> };
 
 export class DotSprite {
@@ -70,7 +70,7 @@ export class DotSprite {
     const d = this.def, f = d.frames[frameName] || d.frames.idle0, P = d.parts;
     this.buf.fill(0);
     const legs = P[f.legs], torso = P[f.torso], head = P[f.head], armF = P[f.armF], armB = P[f.armB], hat = f.hat ? P[f.hat] : (P.hat || null);
-    const root: [number, number] = [CX + (f.hx || 0), GROUND + (f.dy || 0)];
+    const root: [number, number] = [CX + (f.hx || 0) + (o.shift?.[0] || 0), GROUND + (f.dy || 0) + (o.shift?.[1] || 0)];
     const hip = this.pt(legs, root, 'hip');
     const neck = this.pt(torso, hip, 'neck'), shF = this.pt(torso, hip, 'shF'), shB = this.pt(torso, hip, 'shB');
     const headAt: [number, number] = [neck[0], neck[1] + (f.hy || 0)];

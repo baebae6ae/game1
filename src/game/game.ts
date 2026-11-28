@@ -20,9 +20,9 @@ export type RunResult = { cleared: boolean; score: number; maxCombo: number; kil
 export type GameHooks = { onCharChange(id: string): void; onEnd(r: RunResult): void; onPauseRequest(): void };
 
 // 제1장 「한양 거리」 — waves of the first night (gx = spawn sides, d = dokkaebi)
-const WAVES: { g: number; d: number; name: string }[] = [
-  { g: 3, d: 0, name: '저잣거리' }, { g: 5, d: 0, name: '종루 앞' }, { g: 4, d: 1, name: '육조 거리' },
-  { g: 6, d: 1, name: '광통교' }, { g: 5, d: 2, name: '저승문 아래' },
+const WAVES: { g: number; d: number; w: number; name: string }[] = [
+  { g: 3, d: 0, w: 0, name: '저잣거리' }, { g: 3, d: 0, w: 2, name: '종루 앞' }, { g: 3, d: 1, w: 2, name: '육조 거리' },
+  { g: 4, d: 1, w: 3, name: '광통교' }, { g: 4, d: 2, w: 3, name: '저승문 아래' },
 ];
 
 export function startGame(stage: HTMLElement, hooks: GameHooks) {
@@ -65,8 +65,9 @@ export function startGame(stage: HTMLElement, hooks: GameHooks) {
   const pl = {
     cfg: PLAYERS.gangrim as PlayerCfg, x: -6, y: 0, vx: 0, vy: 0, face: 1, ground: true, jumps: 0, airBlinks: 0, airAtk: 0, st: 'move', t: 0, atk: null as string | null,
     hitSet: new Set<number>(), hitN: 0, fxDone: false, iframe: 0, flick: 0, blinkCd: 0, specCd: 0, hp: 90, rot: 0, rotV: 0, runP: 0, flash: 0,
-    lastAtkEnd: -9, lastNext: null as string | null, launched: false, arcPending: null as any, chains: [] as Chain[], v: makeVisual(CHARS.gangrim, PLAYERS.gangrim.dot),
+    lastAtkEnd: -9, sq: 0, lastNext: null as string | null, launched: false, arcPending: null as any, chains: [] as Chain[], v: makeVisual(CHARS.gangrim, PLAYERS.gangrim.dot),
   };
+  const CUT: Record<string, number> = { g1: -.35, a1: -.35, g2: 1.0, a2: 1.0, g3: .05, a3: 2.2, g4: -1.1, a4: -1.1, up: 1.35 };
   const ghostOf = (o: { life?: number; bomb?: boolean; color?: number } = {}) => fx.ghost(pl.v.sprite.canvas, pl.x, pl.y, pl.face, pl.v.pivot.rotation.z, { color: pl.cfg.ghost, ...o });
   function buildChains() { pl.chains = pl.cfg.dot.chains.map(s => ({ s, p: Array.from({ length: s.n }, (_, i) => ({ x: pl.x - i * s.seg, y: pl.y + 2, px: pl.x - i * s.seg, py: pl.y + 2 })) })); }
   buildChains();
@@ -76,13 +77,14 @@ export function startGame(stage: HTMLElement, hooks: GameHooks) {
   const alive = () => enemies.filter(e => !e.dead && e.hp > 0);
   function spawnEnemy(type: string, x: number) {
     const T = ETYPE[type];
-    const e: Enemy = { type, T, x: clamp(x, -BOUND, BOUND), y: 0, vx: 0, vy: 0, face: x > pl.x ? -1 : 1, hp: T.hp, st: 'idle', t: 0, stun: 0, v: makeVisual(T.def), flash: 0, shk: 0, cd: rnd(.6, 1.6), rot: 0, bounced: false, dead: false, fade: 1, poise: 0, spawnT: .35, killed: false, seed: Math.random() * 100 };
+    const e: Enemy = { type, T, x: clamp(x, -BOUND, BOUND), y: T.fly ? T.hover! + 1.5 : 0, vx: 0, vy: 0, face: x > pl.x ? -1 : 1, hp: T.hp, st: 'idle', t: 0, stun: 0, v: makeVisual(T.def, T.dot), flash: 0, shk: 0, cd: rnd(.6, 1.6), rot: 0, bounced: false, dead: false, fade: 1, poise: 0, spawnT: .35, killed: false, seed: Math.random() * 100 };
     fx.puff(e.x, 1, 14, INK, .9, 3); fx.burst(e.x, 1.2, 10, SOUL, 5, .12, .4); enemies.push(e); return e;
   }
   function nextWave() {
     const W = WAVES[G.wave]; G.wave++;
     for (let i = 0; i < W.g; i++) G.queue.push({ type: 'grunt', at: G.t + .3 + i * .18, side: i % 2 ? 1 : -1 });
     for (let i = 0; i < W.d; i++) G.queue.push({ type: 'dokkaebi', at: G.t + .8 + i * .4, side: i % 2 ? -1 : 1 });
+    for (let i = 0; i < W.w; i++) G.queue.push({ type: 'wraith', at: G.t + 1.4 + i * .5, side: i % 2 ? 1 : -1 });
     hud.banner(`${W.name} · ${G.wave} / ${WAVES.length}`);
   }
   function processQueue() {
@@ -95,22 +97,29 @@ export function startGame(stage: HTMLElement, hooks: GameHooks) {
   const hitstop = (t: number) => { G.stop = Math.max(G.stop, t); };
   const slowmo = (ts: number, hold: number) => { G.ts = ts; G.tsHold = hold; };
   function addCombo() { G.combo++; G.comboT = 2.2; G.gauge = Math.min(100, G.gauge + 1.5); G.maxCombo = Math.max(G.maxCombo, G.combo); hud.combo(G.combo); }
-  type HitOpt = { dmg: number; kb: [number, number]; stop?: number; heavy?: boolean; launch?: boolean; shake?: number; dir?: number; col?: RGB; hy?: number };
+  type HitOpt = { dmg: number; kb: [number, number]; stop?: number; heavy?: boolean; launch?: boolean; shake?: number; dir?: number; col?: RGB; hy?: number; cut?: number };
+  const light = (c: RGB): RGB => [c[0] * .6 + .4, c[1] * .6 + .4, c[2] * .6 + .4];
   function hitEnemy(e: Enemy, o: HitOpt) {
     if (e.dead) return; const dir = o.dir || pl.face;
     e.hp -= o.dmg; e.flash = .09; e.shk = o.stop || .06; G.score += o.dmg * (1 + G.combo / 40);
     const armored = e.T.armor && !o.heavy && !o.launch && e.st !== 'air' && e.st !== 'down' && (e.poise += o.dmg) < 40;
     if (!armored) {
       e.poise = 0; let kx = o.kb[0] * dir, ky = o.kb[1]; if (e.T.armor) { kx *= .6; ky *= .65; }
-      const airborne = e.y > .05 || ky > 4 || e.st === 'air'; e.vx = kx;
-      if (airborne) { e.st = 'air'; e.vy = ky !== 0 ? ky : Math.max(e.vy, 4.5); if (o.kb[1] < 0) e.vy = o.kb[1] * 4; e.bounced = false; }
-      else { e.st = 'hurt'; e.stun = o.heavy ? .6 : .38; e.t = 0; }
+      const airborne = e.y > .05 || ky > 4 || e.st === 'air';
+      if (e.T.fly && e.hp > 0) { e.vx = kx * .7; e.vy = clamp(ky * .25, -3, 4); e.st = 'hurt'; e.stun = o.heavy ? .55 : .35; e.t = 0; }
+      else if (airborne) { e.vx = kx; e.st = 'air'; e.vy = ky !== 0 ? ky : Math.max(e.vy, 4.5); if (o.kb[1] < 0) e.vy = o.kb[1] * 4; e.bounced = false; }
+      else { e.vx = kx; e.st = 'hurt'; e.stun = o.heavy ? .6 : .38; e.t = 0; }
     }
     e.face = -dir;
-    const hx = e.x - dir * .2, hy = e.y + (o.hy || 1.4), c = o.col || pl.cfg.col;
-    fx.burst(hx, hy, o.heavy ? 26 : 12, WHITE, o.heavy ? 14 : 9, .13, .28); fx.burst(hx, hy, o.heavy ? 20 : 8, c, o.heavy ? 10 : 6, .16, .4);
-    for (let i = 0; i < (o.heavy ? 4 : 2); i++) fx.streak(hx, hy, rnd(0, Math.PI), o.heavy ? rnd(4, 7) : rnd(2, 3.6), o.heavy ? .35 : .18, i % 2 ? WHITE : c, .13);
-    fx.flash(hx, hy, c, o.heavy ? 7 : 3.5); hitstop(o.stop || .05); addShake(o.shake || .1);
+    const hx = e.x - dir * .2, hy = e.y + (o.hy || 1.4), c = o.col || pl.cfg.col, lc = light(c);
+    const cut = o.cut ?? rnd(-.5, .5), ang = dir > 0 ? cut : Math.PI - cut;
+    fx.impact(hx, hy, c, o.heavy ? 2.6 : 1.6);
+    fx.streak(hx, hy, ang, o.heavy ? 6.5 : 4, o.heavy ? .3 : .17, lc, .16);
+    if (o.heavy) fx.streak(hx, hy, ang + 1.3, 4, .18, c, .13);
+    fx.burst(hx, hy, o.heavy ? 12 : 6, lc, o.heavy ? 11 : 8, .12, .28); fx.burst(hx, hy, o.heavy ? 18 : 9, c, o.heavy ? 10 : 6, .15, .42);
+    for (let i = 0; i < (o.heavy ? 10 : 5); i++) fx.sparks.spawn({ x: hx, y: hy, z: rnd(-.2, .2), vx: dir * rnd(4, 14), vy: rnd(-2, 5), s: rnd(.07, .14), max: rnd(.2, .4), r: lc[0], g: lc[1], b: lc[2], drag: 5, grav: 10 });
+    fx.ink(hx, hy, dir, o.heavy ? 12 : 6);
+    fx.flash(hx, hy, c, o.heavy ? 3.5 : 1.8); hitstop(o.stop || .05); addShake((o.shake || .1) * .85);
     hud.number(hx, hy + .6, o.dmg, !!o.heavy); addCombo(); sfx.hit(o.heavy);
     if (e.hp <= 0 && !e.killed) { e.killed = true; if (e.st !== 'air') { e.st = 'air'; e.vy = Math.max(e.vy, 7); e.vx = dir * Math.max(Math.abs(e.vx), 6); } }
   }
@@ -167,7 +176,8 @@ export function startGame(stage: HTMLElement, hooks: GameHooks) {
     if (keys.left && !keys.right) pl.face = -1; else if (keys.right && !keys.left) pl.face = 1;
     if (A.air) { pl.vy = Math.max(pl.vy, 2.5); pl.airAtk++; }
     if (A.spin) pl.rotV = -pl.face * TAU * 3.2;
-    sfx.swing(A.sfx); const [t, ay, sc] = A.arc; pl.arcPending = { type: t, y: ay, sc, at: A.hit[0] * .85 };
+    sfx.swing(A.sfx); const [t, ay, sc] = A.arc; pl.arcPending = { type: t, y: ay, sc, at: A.hit[0] * .75 };
+    pl.sq = -.6;
   }
   function doBlink() {
     const B = pl.cfg.blink; if (pl.blinkCd > 0) return false; if (!pl.ground && pl.airBlinks >= B.air) return false;
@@ -192,7 +202,7 @@ export function startGame(stage: HTMLElement, hooks: GameHooks) {
     pl.st = 'blink'; pl.t = 0; pl.iframe = .26; pl.blinkCd = B.cd; pl.rot = 0;
     fx.puff(x1, y1 + 1.2, 8, [.12, .16, .3], .8, 2); fx.burst(x1, y1 + 1.2, 10, c, 7, .1, .3); fx.ring(x1, y1 + 1.2, 1.8, c, .25, true); sfx.blink(); addShake(.05);
     if (B.smash) { fx.ring(x1, 0, 3, GOLD, .3); addShake(.2); aoe(x1, y1, 2.8, { dmg: 8, kb: [5, 4], stop: .06, shake: .15, col: GOLD }); }
-    if (perfect) { G.perfectT = 1.4; slowmo(.2, .22); G.gauge = Math.min(100, G.gauge + 15); sfx.perfect(); hud.flash = Math.max(hud.flash, .35); hud.banner('완벽 회피'); hud.vignette(true); }
+    if (perfect) { G.perfectT = 1.4; slowmo(.2, .22); G.gauge = Math.min(100, G.gauge + 15); sfx.perfect(); hud.flash = Math.max(hud.flash, .18); hud.banner('완벽 회피'); hud.vignette(true); }
     return true;
   }
   function doSpecial() {
@@ -217,7 +227,7 @@ export function startGame(stage: HTMLElement, hooks: GameHooks) {
     G.gauge = 0; G.ult = { id: pl.cfg.ult, t: 0, n: 0, stepT: 0, phase: 0, cam: { yaw: .78, d: 11.5, ty: 2.2 }, release: false };
     pl.st = 'ult'; pl.t = 0; pl.iframe = 99; pl.rot = 0;
     const s = new DotSprite(pl.cfg.dot); s.render('g4w'); hud.cutin(pl.cfg.ultName, cropSprite(s.canvas));
-    sfx.charge(); hud.flash = Math.max(hud.flash, .4);
+    sfx.charge(); hud.flash = Math.max(hud.flash, .22);
   }
 
   // ------------------------------------------------------------ update: player
@@ -263,6 +273,11 @@ export function startGame(stage: HTMLElement, hooks: GameHooks) {
       pl.t += dt; const k = pl.t / A.dur, f = pl.face;
       if (pl.arcPending && pl.t >= pl.arcPending.at) {
         const a = pl.arcPending; pl.arcPending = null;
+        pl.sq = 1;
+        // smear: two afterimages of the strike frame trailing behind the motion
+        for (let i = 1; i <= 2; i++) fx.ghost(pl.v.sprite.canvas, pl.x - f * i * .35, pl.y, f, pl.v.pivot.rotation.z, { life: .12 + i * .03, color: pl.cfg.ghost });
+        for (let i = 0; i < 8; i++) fx.sparks.spawn({ x: pl.x + f * rnd(.6, 2.2), y: pl.y + a.y + rnd(-1, 1), z: rnd(-.3, .3), vx: f * rnd(2, 6), vy: rnd(-1, 2), s: rnd(.06, .11), max: rnd(.15, .3), r: cfg.col[0], g: cfg.col[1], b: cfg.col[2], drag: 4 });
+        if (pl.ground) fx.puff(pl.x - f * .4, .15, 4, [.25, .27, .4], .45, 2.5);
         fx.arc(a.type, pl.x + f * (a.type === 'g3' ? 1.4 : .5), pl.y + a.y, f, { sc: a.sc, rx: A.spin ? 0 : .35, life: A.heavy ? .24 : .16, tex: A.heavy && cfg.id !== 'seolhwa' ? 'gold' : cfg.tex, flip: A.flip });
         if (a.type === 'g3') for (let i = 1; i < 4; i++) setTimeout(() => { if (pl.st === 'atk') fx.arc('g3', pl.x + pl.face * 1.4, pl.y + .5 + rnd(-.5, .7), pl.face, { sc: a.sc, rz: rnd(-.25, .25) * pl.face, life: .1, tex: cfg.tex }); }, i * 55);
       }
@@ -286,7 +301,7 @@ export function startGame(stage: HTMLElement, hooks: GameHooks) {
         const b = A.box, x0 = f > 0 ? pl.x + b[0] : pl.x - b[1], x1 = f > 0 ? pl.x + b[1] : pl.x - b[0];
         for (const e of alive()) {
           const key = e.v.mesh.id * 10 + h; if (pl.hitSet.has(key)) continue;
-          if (boxHit(e, x0, x1, pl.y + b[2], pl.y + b[3])) { pl.hitSet.add(key); hitEnemy(e, { dmg: A.dmg, kb: A.kb, stop: A.stop, heavy: A.heavy, launch: A.launch, shake: A.shake, col: A.heavy && cfg.id === 'taeho' ? GOLD : cfg.col }); }
+          if (boxHit(e, x0, x1, pl.y + b[2], pl.y + b[3])) { pl.hitSet.add(key); hitEnemy(e, { dmg: A.dmg, kb: A.kb, stop: A.stop, heavy: A.heavy, launch: A.launch, shake: A.shake, col: A.heavy && cfg.id === 'taeho' ? GOLD : cfg.col, cut: CUT[A.pose] }); }
         }
         if (pl.t >= t0 + A.act) pl.hitN = h + 1;
       }
@@ -313,7 +328,7 @@ export function startGame(stage: HTMLElement, hooks: GameHooks) {
           pl.st = 'move'; pl.vx = 0; pl.iframe = .3;
           fx.ring(pl.x, 0, 7, GOLD, .5); fx.ring(pl.x, 0, 4.5, WHITE, .35); fx.puff(pl.x, .3, 26, [.25, .22, .3], 1.2, 7); fx.burst(pl.x, .5, 40, GOLD, 15, .15, .5, { grav: 18 });
           for (let i = -1; i <= 1; i++) fx.streak(pl.x + i * 1.1, 1.6, -1.1, 6, .5, i ? GOLD : WHITE, .3);
-          addShake(.9); hitstop(.14); sfx.boom(); fx.flash(pl.x, .8, GOLD, 9); hud.flash = Math.max(hud.flash, .25);
+          addShake(.9); hitstop(.14); sfx.boom(); fx.flash(pl.x, .8, GOLD, 9); hud.flash = Math.max(hud.flash, .14);
           aoe(pl.x, 0, 6, { dmg: 28, kb: [7, 12], stop: .12, heavy: true, launch: true, shake: .2, col: GOLD, hy: 1 });
         } else fx.puff(pl.x, .15, 5, [.25, .27, .4], .5, 1.5);
         if (pl.st === 'atk' && A && A.air) { pl.st = 'move'; pl.atk = null; }
@@ -346,7 +361,7 @@ export function startGame(stage: HTMLElement, hooks: GameHooks) {
           fx.ring(gx, 1.2, 2.6, JADE, .35, true); fx.burst(gx, 1.2, 24, JADE, 12, .14, .45);
           if (!e.dead) hitEnemy(e, { dmg: 16, kb: [2, 11], stop: .1, heavy: true, launch: true, shake: .3, dir: Math.sign(e.x - gx) || 1 });
         }
-        sfx.boom(); hud.flash = Math.max(hud.flash, .3); addShake(.6);
+        sfx.boom(); hud.flash = Math.max(hud.flash, .16); addShake(.6);
       }
     } else if (C.t > .15) { G.chain = null; pl.st = 'move'; pl.iframe = .3; pl.vy = 6; pl.ground = false; }
   }
@@ -374,7 +389,7 @@ export function startGame(stage: HTMLElement, hooks: GameHooks) {
           U.phase = 3; U.t = 0; U.release = true; U.cam = { yaw: 0, d: 16, ty: 2.3 };
           fx.arc('big', pl.x, 2.5, pl.face, { sc: 1.4, rx: .2, life: .45, tex: 'gold', grow: .3 });
           for (const e of alive()) hitEnemy(e, { dmg: 38, kb: [6, 13], stop: .18, heavy: true, launch: true, shake: .2, dir: Math.sign(e.x - pl.x) || 1, col: EMBER });
-          hud.flash = 1; addShake(1.1); sfx.boom(); hitstop(.22); fx.ring(pl.x, 0, 14, [1, .8, .5], .6);
+          hud.flash = .4; addShake(1.1); sfx.boom(); hitstop(.22); fx.ring(pl.x, 0, 14, [1, .8, .5], .6);
         }
       } else if (U.t > .8) endUlt();
     },
@@ -390,7 +405,7 @@ export function startGame(stage: HTMLElement, hooks: GameHooks) {
           fx.ring(pl.x, 0, 16, GOLD, .6); fx.ring(pl.x, 0, 9, WHITE, .45); fx.puff(pl.x, .3, 40, [.25, .22, .3], 1.6, 10); fx.burst(pl.x, .6, 70, GOLD, 22, .18, .6, { grav: 14 });
           for (let i = -1; i <= 1; i++) fx.streak(pl.x + i * 2.6, 3, -1.05, 18, 1.1, i ? GOLD : WHITE, .5);
           for (const e of alive()) hitEnemy(e, { dmg: 58, kb: [8, 15], stop: .25, heavy: true, launch: true, shake: .3, dir: Math.sign(e.x - pl.x) || 1, col: GOLD });
-          hud.flash = 1; addShake(1.3); sfx.boom(); sfx.roar(); hitstop(.25);
+          hud.flash = .4; addShake(1.3); sfx.boom(); sfx.roar(); hitstop(.25);
         }
       } else if (U.t > .9) endUlt();
     },
@@ -409,7 +424,7 @@ export function startGame(stage: HTMLElement, hooks: GameHooks) {
         if (U.t > .4) {
           U.phase = 3; U.t = 0; U.release = true; U.cam = { yaw: 0, d: 16, ty: 2.3 };
           for (const e of alive()) { fx.ring(e.x, e.y + 1.2, 3, FOX, .45, true); fx.burst(e.x, e.y + 1.2, 30, FOX, 14, .16, .5); hitEnemy(e, { dmg: 42, kb: [6, 13], stop: .2, heavy: true, launch: true, shake: .2, dir: Math.sign(e.x - pl.x) || 1, col: FOX }); }
-          fx.ring(pl.x, 0, 13, FOX, .6); hud.flash = 1; addShake(1.1); sfx.boom(); hitstop(.22);
+          fx.ring(pl.x, 0, 13, FOX, .6); hud.flash = .4; addShake(1.1); sfx.boom(); hitstop(.22);
         }
       } else if (U.t > .8) endUlt();
     },
@@ -423,6 +438,27 @@ export function startGame(stage: HTMLElement, hooks: GameHooks) {
       const T = e.T, edt = dt * (G.perfectT > 0 ? .35 : 1) * freeze;
       if (e.spawnT > 0) e.spawnT -= dt; e.flash -= dt; e.shk -= dt;
       if (e.dead) { e.fade -= dt * 1.8; continue; }
+      if (T.fly && e.st !== 'air' && e.st !== 'down') {
+        // 원귀: hover beside the player, telegraph, then dive straight at them
+        if (e.st === 'idle' || e.st === 'walk') {
+          e.cd -= edt; e.st = 'idle'; e.face = pl.x > e.x ? 1 : -1;
+          const side = Math.sign(e.x - pl.x) || 1, tx = pl.x + side * 3.8 + Math.sin(G.t * .8 + e.seed) * 1.2, ty = T.hover! + Math.sin(G.t * 2 + e.seed) * .45;
+          e.vx = lerp(e.vx, clamp((tx - e.x) * 2.2, -T.spd, T.spd), 1 - Math.exp(-4 * edt)); e.vy = lerp(e.vy, clamp((ty - e.y) * 2.5, -4, 4), 1 - Math.exp(-4 * edt));
+          if (G.started && !G.ult && e.cd <= 0 && attackers < 3 && pl.hp > 0 && Math.abs(pl.x - e.x) < T.range) { e.st = 'wind'; e.t = 0; attackers++; }
+        } else if (e.st === 'wind') {
+          e.t += edt; e.vx *= Math.exp(-6 * edt); e.vy = lerp(e.vy, 1.2, 1 - Math.exp(-6 * edt));
+          if (e.t >= T.wind) { const dx = pl.x - e.x, dy = pl.y + 1.1 - (e.y + 1), d = Math.hypot(dx, dy) || 1; e.st = 'atk'; e.t = 0; e.hitDone = false; e.vx = dx / d * 15; e.vy = dy / d * 15; e.face = dx > 0 ? 1 : -1; }
+        } else if (e.st === 'atk') {
+          e.t += edt;
+          if (!e.hitDone && Math.hypot(pl.x - e.x, pl.y + 1.1 - (e.y + 1)) < 1.3 && pl.iframe <= 0 && pl.st !== 'chain' && pl.st !== 'ult' && pl.st !== 'leap') { e.hitDone = true; hurtPlayer(T.dmg, e.face); }
+          if (e.y < .4) e.vy = Math.max(e.vy, 0);
+          if (Math.random() < .5) fx.sparks.spawn({ x: e.x, y: e.y + 1.2, z: rnd(-.2, .2), vx: -e.vx * .2, vy: rnd(-.5, .5), s: .14, max: .35, r: .85, g: .8, b: 1, drag: 2 });
+          if (e.t >= T.atk) { e.st = 'rec'; e.t = 0; }
+        } else if (e.st === 'rec') { e.t += edt; e.vx *= Math.exp(-3 * edt); e.vy = lerp(e.vy, 4, 1 - Math.exp(-3 * edt)); if (e.t >= T.rec) { e.st = 'idle'; e.cd = rnd(1.3, 2.8); } }
+        else if (e.st === 'hurt') { e.stun -= edt; e.vx *= Math.exp(-5 * edt); e.vy *= Math.exp(-5 * edt); if (e.stun <= 0) { e.st = 'idle'; e.cd = rnd(.5, 1.2); } }
+        if (G.stop <= 0 || e.shk <= 0) { e.x = clamp(e.x + e.vx * edt, -BOUND - 1, BOUND + 1); e.y = clamp(e.y + e.vy * edt, .2, 7.5); }
+        continue;
+      }
       if (e.st === 'idle' || e.st === 'walk') {
         e.cd -= edt; const dx = pl.x - e.x, ad = Math.abs(dx);
         if (G.started && !G.ult) {
@@ -469,13 +505,15 @@ export function startGame(stage: HTMLElement, hooks: GameHooks) {
 
   // ------------------------------------------------------------ sprite posing / rendering
   // Which hand-drawn frame to show for the player's current action.
-  const ARCH: Record<string, [string, string]> = { g1: ['g1w', 'g1s'], a1: ['g1w', 'g1s'], g2: ['g2w', 'g2s'], a2: ['g2w', 'g2s'], g3: ['g3w', 'g3s'], a3: ['g1w', 'g1s'], g4: ['g4w', 'g4s'], a4: ['g4w', 'g4s'], up: ['upw', 'ups'] };
+  const ARCH: Record<string, [string, string, string]> = { g1: ['g1w', 'g1s', 'g1f'], a1: ['g1w', 'g1s', 'g1f'], g2: ['g2w', 'g2s', 'g2f'], a2: ['g2w', 'g2s', 'g2f'], g3: ['g3w', 'g3s', 'g3f'], a3: ['g1w', 'g1s', 'g1f'], g4: ['g4w', 'g4s', 'g4f'], a4: ['g4w', 'g4s', 'g4f'], up: ['upw', 'ups', 'upf'] };
+  let shiftX = 0;
   function playerFrame(): string {
-    const st = pl.st;
+    const st = pl.st; shiftX = 0;
     if (st === 'atk' && pl.atk) {
-      const A = ATK[pl.atk], [w, s] = ARCH[A.pose], last = A.hit[A.hit.length - 1];
-      if (pl.t < A.hit[0] * .8) return w;
-      if (pl.t < Math.max(last + .08, A.dur * .8)) return s;
+      const A = ATK[pl.atk], [w, s, f] = ARCH[A.pose], last = A.hit[A.hit.length - 1];
+      if (pl.t < A.hit[0] * .75) { shiftX = -2; return w; }
+      if (pl.t < last + .07) { shiftX = 3; return s; }
+      if (pl.t < A.dur * .92) { shiftX = 1; return f; }
       return pl.ground ? 'idle0' : 'fall';
     }
     if (st === 'blink') return 'dash'; if (st === 'slam') return 'slam'; if (st === 'hurt') return 'hurt';
@@ -495,11 +533,16 @@ export function startGame(stage: HTMLElement, hooks: GameHooks) {
   function cropSprite(src: HTMLCanvasElement) { const c = document.createElement('canvas'); c.width = 64; c.height = 64; c.getContext('2d')!.drawImage(src, 32, 58, 64, 64, 0, 0, 64, 64); return c; }
   const chainSprite = (): Pt2[][] => pl.chains.map(ch => ch.p.map(n => ({ x: CX + pl.face * (n.x - pl.x) / PX, y: GROUND - (n.y - pl.y) / PX })));
   function renderPlayer() {
-    (pl.v.sprite as DotSprite).render(playerFrame(), { chains: chainSprite(), flash: pl.flash > 0 });
+    (pl.v.sprite as DotSprite).render(playerFrame(), { chains: chainSprite(), tint: pl.flash > 0 ? [255, 80, 90, .55] : undefined, shift: [shiftX, 0] });
+    // squash on wind-up, stretch on the strike, settling back over ~0.1 s
+    pl.sq = lerp(pl.sq, 0, .25);
+    const sq = pl.sq;
+    pl.v.mesh.scale.set(pl.face * (1 + sq * .12), 1 - sq * .07, 1);
     pl.v.tex.needsUpdate = true;
     const down = G.over && pl.hp <= 0;
     if (down) { pl.y = Math.max(0, pl.y - .25); pl.v.pivY = lerp(pl.v.pivY, .45, .12); }
     place(pl.v, pl.x, pl.y, pl.face, down ? lerp(pl.v.pivot.rotation.z, pl.face * Math.PI / 2, .12) : pl.rot, down ? pl.v.pivY : PIV);
+    pl.v.mesh.scale.x = pl.face * (1 + sq * .12);
     if (!down) pl.v.pivY = PIV;
     pl.flick -= 1 / 60; pl.v.mesh.visible = !(pl.flick > 0 && pl.st !== 'ult' && pl.st !== 'chain' && Math.floor(performance.now() / 40) % 2);
   }
@@ -521,12 +564,15 @@ export function startGame(stage: HTMLElement, hooks: GameHooks) {
     let tl = 0;
     if (e.st === 'wind') tl = Math.round((Math.sin(e.t * 40) * .5 + .5) * (e.t / e.T.wind) * 3);
     const dl = e.dead ? Math.round((1 - e.fade) * 3) : 0;
-    const { key, pose } = enemyFrame(e);
+    const dotF = e.T.dot ? (e.st === 'wind' ? 'wind' : e.st === 'atk' ? 'swoop' : e.st === 'hurt' || e.st === 'air' || e.st === 'down' ? 'hurt' : (Math.floor(G.t * 3 + e.seed) % 2 ? 'idle1' : 'idle0')) : '';
+    const { key, pose } = e.T.dot ? { key: dotF, pose: null as any } : enemyFrame(e);
     const full = `${e.type}|${key}|${e.flash > 0 ? 1 : 0}|${tl}|${dl}`;
     let cv = frameCache.get(full);
     if (!cv) {
-      const tint: [number, number, number, number] | undefined = dl ? [10, 12, 25, .3 + dl * .2] : tl ? [255, 60, 70, tl * .18] : undefined;
-      (e.v.sprite as Sprite).render(pose, { ground: e.st !== 'air' && e.st !== 'down', air: e.st === 'air', flash: e.flash > 0, tint });
+      // a hit tints the sprite warm instead of blanking it to white
+      const tint: [number, number, number, number] | undefined = e.flash > 0 ? [255, 228, 205, .55] : dl ? [10, 12, 25, .3 + dl * .2] : tl ? [255, 60, 70, tl * .18] : undefined;
+      if (e.T.dot) (e.v.sprite as DotSprite).render(dotF, { tint });
+      else (e.v.sprite as Sprite).render(pose, { ground: e.st !== 'air' && e.st !== 'down', air: e.st === 'air', tint });
       cv = document.createElement('canvas'); cv.width = CW; cv.height = CH; cv.getContext('2d')!.drawImage(e.v.sprite.canvas, 0, 0);
       if (frameCache.size > 600) frameCache.delete(frameCache.keys().next().value!);
       frameCache.set(full, cv);
@@ -695,7 +741,7 @@ export function startGame(stage: HTMLElement, hooks: GameHooks) {
   attract();
   hud.setAccent(pl.cfg.accent, pl.cfg.def.name);
   requestAnimationFrame(frame);
-  const api = { G, pl, enemies, newRun, toTitle, setPaused, setChar: (id: string) => setChar(id), waves: WAVES.length, debugEnd: (c: boolean) => hooks.onEnd(result(c)) };
+  const api = { G, pl, enemies, newRun, toTitle, setPaused, setChar: (id: string) => setChar(id), waves: WAVES.length, debugEnd: (c: boolean) => hooks.onEnd(result(c)), spawn: (t: string, x: number) => spawnEnemy(t, x), fx };
   (window as any).__janyeong = api;
   return api;
 }

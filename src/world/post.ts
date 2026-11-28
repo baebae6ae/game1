@@ -30,7 +30,7 @@ const HD2D = {
 export function buildPost(renderer: THREE.WebGLRenderer, scene: THREE.Scene, camera: THREE.Camera) {
   const composer = new EffectComposer(renderer);
   composer.addPass(new RenderPass(scene, camera));
-  const bloom = new UnrealBloomPass(new THREE.Vector2(512, 512), .6, .55, .78);
+  const bloom = new UnrealBloomPass(new THREE.Vector2(512, 512), .42, .5, .86);
   composer.addPass(bloom);
   const hd = new ShaderPass(HD2D);
   composer.addPass(hd);

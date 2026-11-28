@@ -53,12 +53,13 @@ const hem = (row: string) => ((row.match(/J/g) || []).length >= 6 ? { J: 'Y' } :
 const legs: Record<string, DotPart> = {};
 for (const k of ['stand', 'stride', 'runA', 'runB', 'crouch', 'jump', 'dash']) legs[k] = remap(G[k], legMap, hem);
 const armF: Record<string, DotPart> = {}, armB: Record<string, DotPart> = {};
-for (const k of ['fIdle', 'fBack', 'fFwd', 'fThrust', 'fUp', 'fOver', 'fDown', 'fTrail']) armF[k] = remap(stripWeapon(G[k]), { R: 'W', r: 'w', q: 'W', J: '1', j: 'c' });
+for (const k of ['fIdle', 'fBack', 'fFwd', 'fThrust', 'fUp', 'fOver', 'fDown', 'fTrail', 'fLow', 'fHigh']) armF[k] = remap(stripWeapon(G[k]), { R: 'W', r: 'w', q: 'W', J: '1', j: 'c' });
 for (const k of ['bIdle', 'bTrail', 'bFwd']) armB[k] = remap(stripWeapon(G[k]), { r: 'w', j: '1' });
 const sword = weapon8([['G', ''], ['G', ''], ['Y', 'Y'], ...Array(12).fill(['B', 'b']), ['B', ''], ['B', '']] as [string, string][], [['G', '']]);
 const swords: Record<string, DotPart> = {}; for (const d in sword) swords['sw' + d] = sword[d];
 
 const WPN: Record<string, string> = {
+  g1f: 'SE', g2f: 'NW', g3f: 'E', g4f: 'S', upf: 'NW', 
   idle0: 'NE', idle1: 'NE', run0: 'SW', run1: 'SW', run2: 'SW', run3: 'SW', jump: 'NW', fall: 'SE', dash: 'W',
   g1w: 'NW', g1s: 'E', g2w: 'SE', g2s: 'N', g3w: 'E', g3s: 'E', g4w: 'NW', g4s: 'SE', upw: 'SE', ups: 'N', hurt: 'S', charge: 'SW', slam: 'S',
 };

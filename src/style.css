@@ -42,7 +42,7 @@ button{font:inherit;color:inherit}
 .wave{position:absolute;left:0;right:0;top:38%;text-align:center;font-family:var(--f-display);font-size:clamp(24px,5vw,56px);
   color:var(--fg);text-shadow:0 0 24px var(--acc),3px 3px 0 #071022;opacity:0;transition:opacity .3s,transform .3s;transform:translateY(8px)}
 .wave.on{opacity:1;transform:none}
-.flash{position:absolute;inset:0;background:#fff;opacity:0;pointer-events:none;mix-blend-mode:screen}
+.flash{position:absolute;inset:0;background:#ffe9d8;opacity:0;pointer-events:none;mix-blend-mode:screen}
 .vig{position:absolute;inset:0;pointer-events:none;opacity:0;transition:opacity .25s}
 .vig.on{opacity:1}
 .cutin{position:absolute;left:-5%;right:-5%;top:30%;height:34%;background:linear-gradient(90deg,#06101e 0%,#0d1f36 50%,#06101e 100%);

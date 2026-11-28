@@ -2,7 +2,8 @@ import { DotSprite, lintParts } from '../art/dot';
 import { GANGRIM_DOT } from '../art/dots/gangrim';
 import { SEOLHWA_DOT } from '../art/dots/seolhwa';
 import { TAEHO_DOT } from '../art/dots/taeho';
-const defs = [TAEHO_DOT, GANGRIM_DOT, SEOLHWA_DOT];
+import { WRAITH_DOT } from '../art/dots/wraith';
+const defs = [TAEHO_DOT, GANGRIM_DOT, SEOLHWA_DOT, WRAITH_DOT];
 const out = document.getElementById('out')!;
 const issues: string[] = [];
 for (const d of defs) {

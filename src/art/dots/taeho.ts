@@ -58,7 +58,7 @@ for (const k of ['stand', 'stride', 'runA', 'runB', 'crouch', 'jump', 'dash']) {
   legs[k] = studs(remap(tallen(widen(src, at, 3), src.pts!.hip[1] + 4, 3), { R: 'A', r: 'a', q: 'q', J: 'Y', j: 'y' }));
 }
 const armF: Record<string, DotPart> = {}, armB: Record<string, DotPart> = {};
-for (const k of ['fIdle', 'fBack', 'fFwd', 'fThrust', 'fUp', 'fOver', 'fDown', 'fTrail']) armF[k] = remap(stripWeapon(G[k]), { R: 'A', r: 'a', q: 'q', J: 'Y', j: 'y' });
+for (const k of ['fIdle', 'fBack', 'fFwd', 'fThrust', 'fUp', 'fOver', 'fDown', 'fTrail', 'fLow', 'fHigh']) armF[k] = remap(stripWeapon(G[k]), { R: 'A', r: 'a', q: 'q', J: 'Y', j: 'y' });
 for (const k of ['bIdle', 'bTrail', 'bFwd']) armB[k] = remap(stripWeapon(G[k]), { r: 'a', j: 'y' });
 const glaive = weapon8(
   [['L', ''], ['L', ''], ['L', 'l'], ['L', 'l'], ['L', 'l'], ['L', 'l'], ['L', 'l'], ['L', 'l'], ['L', 'l'], ['L', 'l'], ['Y', 'Y'], ['T', 'T'], ['W', 'w'], ['W', 'w'], ['W', 'W'], ['W', 'W'], ['W', 'W'], ['W', 'w'], ['W', 'w'], ['W', ''], ['W', '']] as [string, string][],
@@ -67,6 +67,7 @@ const glaive = weapon8(
 const glaives: Record<string, DotPart> = {}; for (const d in glaive) glaives['gl' + d] = glaive[d];
 
 const WPN: Record<string, string> = {
+  g1f: 'SE', g2f: 'NW', g3f: 'E', g4f: 'S', upf: 'NW', 
   idle0: 'N', idle1: 'N', run0: 'NW', run1: 'NW', run2: 'NW', run3: 'NW', jump: 'NW', fall: 'N', dash: 'W',
   g1w: 'W', g1s: 'E', g2w: 'SE', g2s: 'N', g3w: 'E', g3s: 'E', g4w: 'NW', g4s: 'SE', upw: 'SE', ups: 'N', hurt: 'NW', charge: 'SW', slam: 'S',
 };

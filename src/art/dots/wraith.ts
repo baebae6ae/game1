@@ -1,0 +1,82 @@
+import type { DotDef } from '../dot';
+import { shear } from '../dotkit';
+
+// 원귀 — a drowned bride's grudge. White mourning dress fraying into a wisp, hair over the face,
+// one red eye, long pale claws. Floats above the street and dives at the living.
+const body = {
+  o: [6, 11] as [number, number], pts: { neck: [6, 0] as [number, number], shF: [8, 2] as [number, number], shB: [3, 2] as [number, number] }, rows: [
+    '....oooo....',
+    '...oSSWo....',
+    '..oWWWWWoo..',
+    '.oWWWWWWWWo.',
+    'oWWWwWWWWWWo',
+    'oWWwWWWWWwWo',
+    'oWWwWWRWWwWo',
+    'oWwWWWRWWwWo',
+    'oWwWWWWWWwWo',
+    'oWwWWWWWWWWo',
+    '.oWWWWWWWWo.',
+    '.oWWWWWWWWo.',
+  ],
+};
+export const WRAITH_DOT: DotDef = {
+  id: 'wraith', outline: '#120c1c',
+  pal: { o: '#120c1c', W: '#e6e2f0', w: '#b4accb', v: '#7e74a2', H: '#120e1c', h: '#2e2842', E: '#ff3c5c', S: '#d6cee2', R: '#b8283e' },
+  chains: [],
+  parts: {
+    tail: {
+      o: [7, 15], pts: { hip: [7, 0] }, rows: [
+        '..oWWWWWWWo...',
+        '.oWWWWWWWWwo..',
+        '.oWWWWWWWwwo..',
+        '.oWWWWWWwwvo..',
+        '..oWWWWWwvvo..',
+        '..oWWWWwvvo...',
+        '...oWWWwvvo...',
+        '...oWWwvvo....',
+        '....oWwvvo....',
+        '....owvvo.....',
+        '.....ovvo.....',
+        '.....ovo......',
+        '......ovo.....',
+        '.......ovo....',
+        '........oo....',
+        '..............',
+      ],
+    },
+    body, bodyFwd: shear(body, .35), bodyBack: shear(body, -.25),
+    head: {
+      o: [9, 17], pts: {}, rows: [
+        '.....oooooo.....',
+        '...ooHHHHHHoo...',
+        '..oHHHHhhHHHHo..',
+        '.oHHHHhHHHHHHHo.',
+        '.oHHHHHHHHHHHHHo',
+        'oHHHHHHHHHHHHHHo',
+        'oHHHHHHHHHSHHHHo',
+        'oHHHHHHHHSSHHHHo',
+        'oHHHHHHHHSEHHHo.',
+        'oHHHHHHHHSSHHHo.',
+        'oHHHHHHHHHSHHHo.',
+        'oHHHHHHHHHHHHHo.',
+        'oHHHHHHHHHHHHo..',
+        'oHHHoHHHHHHHHo..',
+        '.oHo.oHHHHHHHo..',
+        '.oo..oHHoHHHo...',
+        '......oo.oHo....',
+        '.........oo.....',
+      ],
+    },
+    cIdle: { o: [1, 1], rows: ['.oo.....', 'oWWo....', 'oWWWo...', '.oWWo...', '.oWWWo..', '..oSSo..', '..oSSo..', '.oSoSo..', '.oo.oo..'] },
+    cUp: { o: [1, 10], rows: ['..o.o.o.', '..oSoSo.', '..oSSSo.', '.oSSSo..', '.oWWWo..', '.oWWo...', 'oWWWo...', 'oWWo....', 'oWWo....', 'oWo.....', '.o......'] },
+    cFwd: { o: [1, 2], rows: ['..oooo..........', '.oWWWWooo.......', 'oWWWWWWWWoo.o.o.', '.oWWWWWWWSSoSoSo', '..oooooooSSSSSo.', '.........ooooo..'] },
+    cB: { o: [2, 1], rows: ['.oo...', 'ovvo..', 'ovvvo.', '.ovvo.', '.oSSo.', '.oSo..', '..o...'] },
+  },
+  frames: {
+    idle0: { legs: 'tail', torso: 'body', head: 'head', armF: 'cIdle', armB: 'cB' },
+    idle1: { legs: 'tail', torso: 'body', head: 'head', armF: 'cIdle', armB: 'cB', dy: -1, hy: 1 },
+    wind: { legs: 'tail', torso: 'bodyBack', head: 'head', armF: 'cUp', armB: 'cB' },
+    swoop: { legs: 'tail', torso: 'bodyFwd', head: 'head', armF: 'cFwd', armB: 'cB' },
+    hurt: { legs: 'tail', torso: 'bodyBack', head: 'head', armF: 'cUp', armB: 'cB', hx: -2 },
+  },
+};

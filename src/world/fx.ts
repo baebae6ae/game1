@@ -62,7 +62,8 @@ export class FX {
   sparks: Particles; smoke: Particles; amb: Particles;
   private ambData: { x: number; y: number; z: number; vy: number; vx: number; ph: number; c: RGB }[] = [];
   private ARCTEX: Record<string, THREE.Texture>; private ARCS: Record<string, THREE.BufferGeometry>;
-  private arcs: { m: THREE.Mesh; life: number; max: number; s0: number; vx: number; sy: number; face: number; grow: number }[] = []; private ai = 0;
+  private arcs: { m: THREE.Mesh; u: Record<string, THREE.IUniform>; life: number; max: number; s0: number; vx: number; sy: number; face: number; grow: number; peak: number }[] = []; private ai = 0;
+  private stars: { m: THREE.Mesh; life: number; max: number; s: number }[] = []; private sti = 0;
   private streaks: { m: THREE.Mesh; life: number; max: number; len: number; w: number }[] = []; private si = 0;
   private rings: { m: THREE.Mesh; life: number; max: number; r: number }[] = []; private ri = 0;
   private lights: { L: THREE.PointLight; v: number }[] = []; private li = 0;
@@ -77,16 +78,36 @@ export class FX {
     for (let i = 0; i < 110; i++) this.ambData.push({ x: rnd(-45, 45), y: rnd(0, 12), z: rnd(-8, 4), vy: rnd(.2, .8), vx: rnd(-.6, -.1), ph: rnd(0, 9), c: Math.random() < .55 ? [1, .62, .25] : Math.random() < .5 ? [1, .7, .85] : [.75, .6, 1] });
     this.amb.P.forEach(p => { p.life = p.max = 1e9; p.s = .07; p.shrink = 0; p.drag = 0; });
 
-    this.ARCTEX = { jade: arcTex([40, 200, 190], [230, 255, 252]), red: arcTex([200, 40, 60], [255, 220, 210]), gold: arcTex([255, 150, 40], [255, 250, 220]), fox: arcTex([130, 80, 255], [255, 230, 255]) };
+    this.ARCTEX = { jade: arcTex([30, 170, 165], [170, 255, 238]), red: arcTex([200, 40, 60], [255, 170, 160]), gold: arcTex([230, 120, 30], [255, 222, 150]), fox: arcTex([110, 60, 230], [220, 190, 255]) };
     const P = Math.PI;
     this.ARCS = {
       g1: arcGeo(2.1, .9, P * .85, -P * .15), g2: arcGeo(2.0, .8, -P * .35, P * .62), g3: arcGeo(2.4, .35, P * .04, -P * .04, 6),
       g4: arcGeo(2.7, 1.3, P * .7, -P * .4), up: arcGeo(2.2, .9, -P * .45, P * .6), spin: arcGeo(2.0, .8, 0, TAU * .95, 48),
       big: arcGeo(9, 1.6, P * .95, -P * .05, 48), wave: arcGeo(1.6, .7, P * .42, -P * .42, 20),
     };
-    for (let i = 0; i < 20; i++) {
-      const m = new THREE.Mesh(this.ARCS.g1, new THREE.MeshBasicMaterial({ map: this.ARCTEX.jade, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, fog: false }));
-      m.visible = false; scene.add(m); this.arcs.push({ m, life: 0, max: 1, s0: 1, vx: 0, sy: 1, face: 1, grow: .18 });
+    // slash arcs sweep open along the swing (uv.x runs tail → head), then fade
+    for (let i = 0; i < 28; i++) {
+      const u = { map: { value: this.ARCTEX.jade }, opacity: { value: 1 }, head: { value: 1 } };
+      const mat = new THREE.ShaderMaterial({
+        uniforms: u, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide,
+        vertexShader: 'varying vec2 vUv;void main(){vUv=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
+        fragmentShader: 'uniform sampler2D map;uniform float opacity;uniform float head;varying vec2 vUv;void main(){vec4 t=texture2D(map,vUv);float a=t.a*opacity*(1.-smoothstep(head-.12,head,vUv.x));gl_FragColor=vec4(t.rgb*a,a);}',
+      });
+      mat.blending = THREE.CustomBlending; mat.blendSrc = THREE.OneFactor; mat.blendDst = THREE.OneFactor;
+      const m = new THREE.Mesh(this.ARCS.g1, mat); m.visible = false; scene.add(m);
+      this.arcs.push({ m, u, life: 0, max: 1, s0: 1, vx: 0, sy: 1, face: 1, grow: .18, peak: 1 });
+    }
+    // impact star at the point of contact
+    const starTex = canvasTex(64, 64, x => {
+      x.translate(32, 32);
+      const spike = (len: number, w: number, a: number) => { x.save(); x.rotate(a); const g = x.createLinearGradient(0, 0, len, 0); g.addColorStop(0, 'rgba(255,255,255,1)'); g.addColorStop(1, 'rgba(255,255,255,0)'); x.fillStyle = g; x.beginPath(); x.moveTo(0, -w); x.lineTo(len, 0); x.lineTo(0, w); x.fill(); x.restore(); };
+      for (let i = 0; i < 4; i++) spike(31, 4, i * Math.PI / 2);
+      for (let i = 0; i < 4; i++) spike(16, 3, i * Math.PI / 2 + Math.PI / 4);
+      const g = x.createRadialGradient(0, 0, 0, 0, 0, 12); g.addColorStop(0, 'rgba(255,255,255,.9)'); g.addColorStop(1, 'rgba(255,255,255,0)'); x.fillStyle = g; x.fillRect(-12, -12, 24, 24);
+    }, false);
+    for (let i = 0; i < 12; i++) {
+      const m = new THREE.Mesh(glowGeo, new THREE.MeshBasicMaterial({ map: starTex, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, fog: false }));
+      m.visible = false; scene.add(m); this.stars.push({ m, life: 0, max: 1, s: 1 });
     }
     const streakTex = canvasTex(64, 8, (x, w) => { const g = x.createLinearGradient(0, 0, w, 0); g.addColorStop(0, 'rgba(255,255,255,0)'); g.addColorStop(.5, 'rgba(255,255,255,1)'); g.addColorStop(1, 'rgba(255,255,255,0)'); x.fillStyle = g; x.fillRect(0, 2, w, 4); x.fillRect(w * .3, 3, w * .4, 2); }, false);
     for (let i = 0; i < 32; i++) {
@@ -120,11 +141,26 @@ export class FX {
     }
   }
   arc(type: string, x: number, y: number, face: number, o: { sc?: number; rx?: number; ry?: number; rz?: number; life?: number; tex?: string; grow?: number; vx?: number; flip?: boolean; z?: number } = {}) {
+    this.arc1(type, x, y, face, o, .9);
+    // a fainter, wider echo just behind the blade reads as motion
+    if (!o.vx && type !== 'big' && type !== 'g3') this.arc1(type, x, y, face, { ...o, sc: (o.sc || 1) * 1.14, rz: (o.rz || 0) - .14 * face, life: (o.life || .16) * 1.35 }, .38);
+  }
+  private arc1(type: string, x: number, y: number, face: number, o: { sc?: number; rx?: number; ry?: number; rz?: number; life?: number; tex?: string; grow?: number; vx?: number; flip?: boolean; z?: number }, peak: number) {
     const a = this.arcs[this.ai]; this.ai = (this.ai + 1) % this.arcs.length;
-    const mat = a.m.material as THREE.MeshBasicMaterial;
-    a.m.geometry = this.ARCS[type]; mat.map = this.ARCTEX[o.tex || 'jade']; a.m.position.set(x, y, o.z ?? .1);
+    a.m.geometry = this.ARCS[type]; a.u.map.value = this.ARCTEX[o.tex || 'jade']; a.m.position.set(x, y, o.z ?? .1);
     a.m.rotation.set(o.rx ?? .35, o.ry || 0, o.rz || 0); a.sy = o.flip ? -1 : 1; a.m.scale.set(face * (o.sc || 1), (o.sc || 1) * a.sy, 1);
-    a.max = a.life = o.life || .16; a.s0 = o.sc || 1; a.face = face; a.grow = o.grow ?? .18; a.vx = o.vx || 0; a.m.visible = true; mat.opacity = 1;
+    a.max = a.life = (o.life || .16) * 1.25; a.s0 = o.sc || 1; a.face = face; a.grow = o.grow ?? .14; a.vx = o.vx || 0; a.peak = peak; a.m.visible = true;
+    a.u.opacity.value = peak; a.u.head.value = o.vx ? 1.2 : 0;
+  }
+  /** Star-shaped flash where a blow lands. */
+  impact(x: number, y: number, c: RGB, size = 1.5) {
+    const s = this.stars[this.sti]; this.sti = (this.sti + 1) % this.stars.length;
+    s.m.position.set(x, y, .5); s.m.rotation.set(0, view.yaw, Math.random() * TAU); s.s = size; s.max = s.life = .13; s.m.visible = true;
+    (s.m.material as THREE.MeshBasicMaterial).color.setRGB(c[0] * .8 + .2, c[1] * .8 + .2, c[2] * .8 + .2);
+  }
+  /** Dark soul-ink thrown out of a struck spirit, in the knockback direction. */
+  ink(x: number, y: number, dir: number, n: number) {
+    for (let i = 0; i < n; i++) this.smoke.spawn({ x, y, z: rnd(-.2, .3), vx: dir * rnd(2, 9), vy: rnd(-1, 6), s: rnd(.12, .3), max: rnd(.35, .6), r: .2, g: .1, b: .3, drag: 2, grav: 16, shrink: 1 });
   }
   streak(x: number, y: number, ang: number, len: number, w: number, c: RGB, life = .14) {
     const s = this.streaks[this.si]; this.si = (this.si + 1) % this.streaks.length;
@@ -157,9 +193,14 @@ export class FX {
     for (const a of this.arcs) {
       if (a.life <= 0) { a.m.visible = false; continue; }
       a.life -= adt; const k = 1 - a.life / a.max; a.m.position.x += a.vx * adt;
-      (a.m.material as THREE.MeshBasicMaterial).opacity = k < .3 ? 1 : 1 - (k - .3) / .7; const s = a.s0 * (1 + a.grow * eOut(k)); a.m.scale.x = a.face * s; a.m.scale.y = s * a.sy;
+      if (!a.vx) a.u.head.value = Math.min(1.2, k / .32 * 1.2);
+      a.u.opacity.value = a.peak * (k < .4 ? 1 : 1 - (k - .4) / .6); const s = a.s0 * (1 + a.grow * eOut(k)); a.m.scale.x = a.face * s; a.m.scale.y = s * a.sy;
     }
     const sdt = stopped ? rdt * .3 : rdt;
+    for (const s of this.stars) {
+      if (s.life <= 0) { s.m.visible = false; continue; }
+      s.life -= sdt; const k = 1 - s.life / s.max, sc = s.s * (.35 + eOut(k) * .9); s.m.scale.set(sc, sc, 1); s.m.rotation.y = view.yaw; (s.m.material as THREE.MeshBasicMaterial).opacity = (1 - k) * .85;
+    }
     for (const s of this.streaks) {
       if (s.life <= 0) { s.m.visible = false; continue; }
       s.life -= sdt; const k = 1 - s.life / s.max; s.m.scale.set(s.len * (.4 + eOut(k) * .9), s.w * (1 - k), 1); (s.m.material as THREE.MeshBasicMaterial).opacity = 1 - k * k;

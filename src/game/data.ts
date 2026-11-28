@@ -3,6 +3,7 @@ import type { DotDef } from '../art/dot';
 import { GANGRIM_DOT } from '../art/dots/gangrim';
 import { SEOLHWA_DOT } from '../art/dots/seolhwa';
 import { TAEHO_DOT } from '../art/dots/taeho';
+import { WRAITH_DOT } from '../art/dots/wraith';
 import { RGB, JADE, GOLD, FOX } from '../core/util';
 
 export type PlayerCfg = {
@@ -77,9 +78,10 @@ export const ATK: Record<string, Atk> = {
   sa3: A({ pose: 'a3', dur: .36, hit: [.08, .16], act: .08, box: [-1.6, 2.3, -1.2, 3], dmg: 8, kb: [8, -2], stop: .09, arc: ['spin', 1.1, 1.25], sfx: .8, shake: .35, air: true, spin: true }),
 };
 
-export type EType = { def: CharDef; hp: number; spd: number; range: number; wind: number; atk: number; rec: number; dmg: number; w: number; h: number; armor: boolean; lunge: number };
+export type EType = { def: CharDef; dot?: DotDef; fly?: boolean; hover?: number; hp: number; spd: number; range: number; wind: number; atk: number; rec: number; dmg: number; w: number; h: number; armor: boolean; lunge: number };
 export const ETYPE: Record<string, EType> = {
   grunt: { def: CHARS.grunt, hp: 55, spd: 3.3, range: 3.4, wind: .55, atk: .22, rec: .7, dmg: 8, w: .55, h: 2.4, armor: false, lunge: 8 },
+  wraith: { def: CHARS.grunt, dot: WRAITH_DOT, fly: true, hover: 3.4, hp: 38, spd: 5.5, range: 7, wind: .55, atk: .5, rec: .8, dmg: 7, w: .6, h: 2.2, armor: false, lunge: 0 },
   dokkaebi: { def: CHARS.dokkaebi, hp: 160, spd: 2.2, range: 3.8, wind: .8, atk: .28, rec: 1.0, dmg: 14, w: .9, h: 3.0, armor: true, lunge: 5 },
 };
 export const RANKS: [number, string][] = [[120, 'SSS 잔영무쌍'], [80, 'SS 월하'], [50, 'S 섬광'], [32, 'A 질풍'], [18, 'B 연격'], [8, 'C 일섬']];
