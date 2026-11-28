@@ -70,6 +70,15 @@ window.addEventListener('keydown', e => {
   }
 });
 
+// no page zoom on phones: pinch, double-tap and the long-press menu are all off
+for (const ev of ['gesturestart', 'gesturechange', 'gestureend']) document.addEventListener(ev, e => e.preventDefault(), { passive: false } as any);
+document.addEventListener('touchstart', e => { if (e.touches.length > 1) e.preventDefault(); }, { passive: false });
+document.addEventListener('touchmove', e => { if ((e as any).scale !== undefined && (e as any).scale !== 1) e.preventDefault(); }, { passive: false });
+let lastTap = 0;
+document.addEventListener('touchend', e => { const t = performance.now(); if (t - lastTap < 320 && !(e.target as HTMLElement).closest('button')) e.preventDefault(); lastTap = t; }, { passive: false });
+document.addEventListener('dblclick', e => e.preventDefault(), { passive: false });
+document.addEventListener('contextmenu', e => e.preventDefault());
+
 go('title');
 import('./game/game').then(({ startGame }) => {
   try {

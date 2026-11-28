@@ -2,7 +2,7 @@
 <html lang="ko">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <title>잔영</title>
 <meta name="description" content="저승문이 열린 밤의 한양. 2.5D 픽셀 횡스크롤 액션.">
 <meta name="theme-color" content="#07091a">
@@ -29,9 +29,7 @@
     <div class="cutin" id="cutin"><div class="lines"></div><canvas id="cutCv" width="64" height="64"></canvas><strong><small>ULTIMATE</small><span id="cutT">월광난무</span></strong></div>
     <div class="flash" id="flash"></div>
     <div class="pad" id="pad">
-      <div class="grp">
-        <button data-k="left" aria-label="왼쪽">◀</button><button data-k="up" aria-label="위">▲</button><button data-k="right" aria-label="오른쪽">▶</button><button data-k="down" aria-label="아래">▼</button>
-      </div>
+      <div class="joy" id="joy" aria-label="이동 조이스틱"><div class="stick" id="stick"><i id="knob"></i></div></div>
       <div class="grp r">
         <button data-k="swap">교체</button><button data-k="ult">필살</button><button data-k="special">특수</button><button data-k="blink">순간</button><button data-k="jump">점프</button><button data-k="atk">공격</button>
       </div>

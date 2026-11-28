@@ -646,6 +646,30 @@ export function startGame(stage: HTMLElement, hooks: GameHooks) {
     const up = () => { if (a !== 'swap' && a !== 'pause') release(a as Action); b.classList.remove('hot'); }; b.addEventListener('pointerup', up); b.addEventListener('pointercancel', up);
   });
 
+  // floating joystick: touch anywhere on the left side, drag to move (up/down feed ↑+J, ↓+J and blink direction)
+  const joy = stage.querySelector('#joy') as HTMLElement | null, stick = stage.querySelector('#stick') as HTMLElement | null, knob = stage.querySelector('#knob') as HTMLElement | null;
+  if (joy && stick && knob) {
+    let id: number | null = null, ox = 0, oy = 0; const R = 50;
+    const held: Partial<Record<Action, boolean>> = {};
+    const set = (a: Action, on: boolean) => { if (on && !held[a]) { held[a] = true; press(a); } else if (!on && held[a]) { held[a] = false; release(a); } };
+    const end = () => { id = null; (['left', 'right', 'up', 'down'] as Action[]).forEach(a => set(a, false)); stick.classList.remove('on'); stick.style.left = stick.style.top = stick.style.bottom = ''; knob.style.transform = ''; };
+    joy.addEventListener('pointerdown', e => {
+      if (!G.active || id !== null) return; e.preventDefault(); id = e.pointerId; joy.setPointerCapture(id);
+      const r = stage.getBoundingClientRect(); ox = e.clientX - r.left; oy = e.clientY - r.top;
+      stick.style.left = ox + 'px'; stick.style.top = oy + 'px'; stick.style.bottom = 'auto'; stick.style.marginTop = '-60px'; stick.classList.add('on');
+    });
+    joy.addEventListener('pointermove', e => {
+      if (e.pointerId !== id) return; e.preventDefault();
+      const r = stage.getBoundingClientRect(); let dx = e.clientX - r.left - ox, dy = e.clientY - r.top - oy; const d = Math.hypot(dx, dy);
+      if (d > R) { ox += dx * (1 - R / d) * .6; oy += dy * (1 - R / d) * .6; stick.style.left = ox + 'px'; stick.style.top = oy + 'px'; dx = e.clientX - r.left - ox; dy = e.clientY - r.top - oy; }
+      const k = Math.min(1, R / (Math.hypot(dx, dy) || 1)); knob.style.transform = `translate(${dx * k}px,${dy * k}px)`;
+      set('right', dx > 14); set('left', dx < -14); set('up', dy < -28); set('down', dy > 28);
+    });
+    joy.addEventListener('pointerup', e => { if (e.pointerId === id) end(); });
+    joy.addEventListener('pointercancel', e => { if (e.pointerId === id) end(); });
+    joy.addEventListener('lostpointercapture', e => { if (e.pointerId === id) end(); });
+  }
+
   function clearField() {
     for (const e of enemies) disposeVisual(e.v); enemies.length = 0;
     for (const p of projs) if (p.m) fx.dropGlow(p.m); projs.length = 0;
