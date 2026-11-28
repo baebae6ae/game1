@@ -2,9 +2,12 @@
 // A SpriteHero draws one still frame per action into a canvas laid out exactly like an InkHero's, so the game,
 // afterimages and portraits use either kind the same way.
 import data from '../sprites/sprites.json';
-import gangrimUrl from '../sprites/gangrim.png';
-import taehoUrl from '../sprites/taeho.png';
-import seolhwaUrl from '../sprites/seolhwa.png';
+import gangrimUrl from '../sprites/gangrim.webp';
+import taehoUrl from '../sprites/taeho.webp';
+import seolhwaUrl from '../sprites/seolhwa.webp';
+import cutGangrim from '../sprites/cutin_gangrim.webp';
+import cutTaeho from '../sprites/cutin_taeho.webp';
+import cutSeolhwa from '../sprites/cutin_seolhwa.webp';
 import { BOX, HERO_DEFS, HeroId } from './heroes';
 import type { Pose } from './rig';
 
@@ -70,4 +73,13 @@ export function drawSprite(out: HTMLCanvasElement, id: HeroId, frame: string, t 
   g.save(); g.translate(out.width / 2, out.height * .94); g.scale(1, 1 + bob); g.imageSmoothingEnabled = s < 1;
   g.drawImage(im, f.x, f.y, f.w, f.h, -f.ax * s, -f.ay * s, f.w * s, f.h * s); g.restore();
   return out;
+}
+
+// ultimate cut-in portraits
+const CUT: Record<HeroId, HTMLImageElement> = { gangrim: new Image(), taeho: new Image(), seolhwa: new Image() };
+CUT.gangrim.src = cutGangrim; CUT.taeho.src = cutTaeho; CUT.seolhwa.src = cutSeolhwa;
+/** The hero's cut-in portrait as a canvas, or null until it has loaded. */
+export function cutinPortrait(id: string): HTMLCanvasElement | null {
+  const im = CUT[id as HeroId]; if (!im || !im.complete || !im.naturalWidth) return null;
+  const c = document.createElement('canvas'); c.width = im.naturalWidth; c.height = im.naturalHeight; c.getContext('2d')!.drawImage(im, 0, 0); return c;
 }

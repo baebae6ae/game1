@@ -12,7 +12,7 @@ import { InkFX, Pal } from '../ink/fx';
 import { paperURL } from '../ink/stage';
 import { buildWorld } from '../ink/world3d';
 import { portrait } from '../ink/portrait';
-import { SpriteHero, useSprite, onSpritesReady, drawSprite } from '../ink/sprites';
+import { SpriteHero, useSprite, onSpritesReady, drawSprite, cutinPortrait } from '../ink/sprites';
 import { PLAYERS, ORDER, ATK, ETYPE, EType, PlayerCfg, CHAPTERS, UPGRADES, Upgrade, RANKS } from './data';
 import { Hud } from './hud';
 
@@ -262,7 +262,7 @@ export function startGame(stage: HTMLElement, hooks: GameHooks) {
     if (G.gauge < 100 || G.ult || G.chain || pl.st === 'leap') return;
     G.gauge = 0; G.ult = { id: pl.cfg.ult, t: 0, n: 0, stepT: 0, phase: 0, cam: { yaw: .78, d: 12.5, ty: 2.4 }, release: false };
     pl.st = 'ult'; pl.t = 0; pl.iframe = 99; pl.rot = 0;
-    hud.cutin(pl.cfg.ultName, useSprite(pl.cfg.id) ? drawSprite(Object.assign(document.createElement('canvas'), { width: 300, height: 300 }), pl.cfg.id as HeroId, 'special', 0, 1.1) : portrait(pl.cfg.id as HeroId, 'g4w', 240, 240));
+    hud.cutin(pl.cfg.ultName, (useSprite(pl.cfg.id) && cutinPortrait(pl.cfg.id)) || (useSprite(pl.cfg.id) ? drawSprite(Object.assign(document.createElement('canvas'), { width: 300, height: 300 }), pl.cfg.id as HeroId, 'special', 0, 1.1) : portrait(pl.cfg.id as HeroId, 'g4w', 240, 240)));
     sfx.charge(); hud.flash = Math.max(hud.flash, .16);
   }
 
