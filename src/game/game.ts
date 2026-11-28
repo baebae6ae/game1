@@ -51,7 +51,8 @@ export function startGame(stage: HTMLElement, hooks: GameHooks) {
   const G = { t: 0, stop: 0, ts: 1, tsHold: 0, shake: 0, combo: 0, comboT: 0, gauge: 0, wave: 0, perfectT: 0, started: false, active: false, paused: false, over: false, intro: 0, ult: null as any, chain: null as any, kills: 0, score: 0, maxCombo: 0, runTime: 0, queue: [] as { type: string; at: number; side: number }[], nextAt: 0,
     chapter: 0, style: 0, counterReady: false, swapCd: 0, mod: { ...MOD0 }, picked: [] as string[], boss: null as Enemy | null,
     hazards: [] as { x: number; r: number; t: number; life: number; tick: number }[], arrows: [] as { x: number; y: number; vx: number; vy: number; life: number }[],
-    says: [] as { e: Enemy; text: string }[], obj: null as Obj | null, captives: [] as Captive[] };
+    says: [] as { e: Enemy; text: string }[], obj: null as Obj | null, captives: [] as Captive[],
+    killcam: 0, killSide: 1, swoop: 0, yawKick: 0, splats: [] as { x: number; y: number; t: number; r: number; blobs: number[][] }[] };
   type Obj = { kind: Objective; n: number; t: number; el: number; tt: number; trickle: string[]; every: number; cap: number; done: boolean; sealed: number; elite: Enemy | null;
     bonus: { k: string; n: number; prog: number; fail: boolean } | null };
   type Captive = { x: number; prog: number; freed: boolean; fade: number; dir: number; seed: number; guarded: boolean };
@@ -76,12 +77,12 @@ export function startGame(stage: HTMLElement, hooks: GameHooks) {
   const pal = (): Pal => PAL[pl.cfg.id];
   const ghostOf = (a = .45, life = .3) => { const h = pl.hero; fx.ghost(h.cv, X(pl.x) - BOX.x, Y(pl.y) - BOX.top, BOX.x * 2, BOX.top + BOX.bot, a, life, pal()); };
 
-  type Enemy = { wd?: number; id: number; type: string; T: EType; x: number; y: number; vx: number; vy: number; face: number; hp: number; st: string; t: number; stun: number; foe: InkFoe; boss?: InkBoss; move?: string; shell?: number; phase?: number; fake?: boolean; tx?: number; flash: number; shk: number; cd: number; rot: number; bounced: boolean; dead: boolean; fade: number; poise: number; spawnT: number; killed: boolean; hitDone?: boolean; seed: number; mark?: number; markP?: number; markT?: number };
+  type Enemy = { wd?: number; id: number; type: string; T: EType; x: number; y: number; vx: number; vy: number; face: number; hp: number; st: string; t: number; stun: number; foe: InkFoe; boss?: InkBoss; move?: string; shell?: number; phase?: number; fake?: boolean; tx?: number; flash: number; shk: number; cd: number; rot: number; bounced: boolean; dead: boolean; fade: number; poise: number; spawnT: number; killed: boolean; hitDone?: boolean; seed: number; mark?: number; markP?: number; markT?: number; z: number; vz: number; ent?: { z0: number; x0: number; x1: number; t: number; dur: number } };
   const enemies: Enemy[] = []; let eid = 0;
   const alive = () => enemies.filter(e => !e.dead && e.hp > 0);
   function spawnEnemy(type: string, x: number, T: EType = ETYPE[type]) {
     const boss = T.boss || type === 'clone';
-    const e: Enemy = { id: eid++, type, T, x: clamp(x, -BOUND, BOUND), y: T.fly ? T.hover! + 1.5 : 0, vx: 0, vy: 0, face: x > pl.x ? -1 : 1, hp: T.hp, st: 'idle', t: 0, stun: 0, foe: boss || T.gate ? (null as any) : new InkFoe(T.kind as any), flash: 0, shk: 0, cd: rnd(.6, 1.6), rot: 0, bounced: false, dead: false, fade: 1, poise: 0, spawnT: .5, killed: false, seed: Math.random() * 100 };
+    const e: Enemy = { id: eid++, type, T, x: clamp(x, -BOUND, BOUND), y: T.fly ? T.hover! + 1.5 : 0, vx: 0, vy: 0, face: x > pl.x ? -1 : 1, hp: T.hp, st: 'idle', t: 0, stun: 0, foe: boss || T.gate ? (null as any) : new InkFoe(T.kind as any), flash: 0, shk: 0, cd: rnd(.6, 1.6), rot: 0, bounced: false, dead: false, fade: 1, poise: 0, spawnT: .5, killed: false, seed: Math.random() * 100, z: 0, vz: 0 };
     if (boss) { e.boss = new InkBoss(T.kind as BossKind); e.phase = 1; }
     // ink blooms out of the paper, then the figure stands up out of it
     fx.smoke(X(e.x), Y(e.y + .5), 14, 1.3, .42); fx.soul(X(e.x), Y(e.y + 1.2), 6, 1, 'spirit'); enemies.push(e); return e;
@@ -93,7 +94,7 @@ export function startGame(stage: HTMLElement, hooks: GameHooks) {
   }
   function nextWave() {
     const Wv = waves()[G.wave]; G.wave++;
-    if (G.wave > 1) { hud.wipe(); sfx.wipe(); }
+    if (G.wave > 1) { G.swoop = 1; sfx.wipe(); }
     world.setWeather(Wv.weather || 'clear');
     if (Wv.boss) { G.queue.length = 0; G.obj = null; hud.objective(null); setTimeout(() => { if (G.started && !G.over) spawnBoss(Wv.boss!); }, 900); hud.banner(Wv.name); return; }
     let k = 0; const add = (type: string, n = 0, at = .3, gap = .2) => { for (let i = 0; i < n; i++) G.queue.push({ type, at: G.t + at + i * gap, side: (k++ % 2) ? 1 : -1 }); };
@@ -180,8 +181,17 @@ export function startGame(stage: HTMLElement, hooks: GameHooks) {
     if (O.kind === 'elite') return !!(O as any).eliteDown;
     return !alive().length && !G.queue.length;
   }
+  /** 2.5D entrance: the ghost leaps in from a back alley (or from right in front of the camera) onto the fighting line. */
+  function depthEnter(e: Enemy, side: number) {
+    const front = Math.random() < .22, z0 = front ? rnd(3.2, 4.4) : -rnd(6, 10), x1 = clamp(pl.x + side * rnd(3.5, 7), -BOUND, BOUND);
+    e.ent = { z0, x0: x1 + side * rnd(0, 2.5), x1, t: 0, dur: front ? .6 : .85 }; e.z = z0; e.x = e.ent.x0; e.st = 'enter'; e.spawnT = 0; e.face = pl.x > x1 ? 1 : -1;
+  }
   function processQueue() {
-    for (let i = G.queue.length - 1; i >= 0; i--) { const q = G.queue[i]; if (G.t >= q.at) { spawnEnemy(q.type, pl.x + q.side * rnd(8, 12)); G.queue.splice(i, 1); } }
+    for (let i = G.queue.length - 1; i >= 0; i--) {
+      const q = G.queue[i]; if (G.t < q.at) continue; G.queue.splice(i, 1);
+      const e = spawnEnemy(q.type, pl.x + q.side * rnd(8, 12));
+      if (G.started && !e.T.fly && !e.T.boss && !e.T.elite && Math.random() < .65) depthEnter(e, q.side);
+    }
   }
   const result = (cleared: boolean): RunResult => ({ cleared, score: Math.round(G.score), maxCombo: G.maxCombo, kills: G.kills, time: G.runTime, hpLeft: teamRatio(), char: pl.cfg.id, chapter: G.chapter + 1 });
   const teamRatio = () => { syncTeam(); let a = 0, b = 0; for (const id of ORDER) { a += team[id].hp; b += team[id].max; } return a / b; };
@@ -199,7 +209,7 @@ export function startGame(stage: HTMLElement, hooks: GameHooks) {
   }
   type HitOpt = { dmg: number; kb: [number, number]; stop?: number; heavy?: boolean; launch?: boolean; shake?: number; dir?: number; pal?: Pal; hy?: number; src?: string; air?: boolean };
   function hitEnemy(e: Enemy, o: HitOpt) {
-    if (e.dead) return; const dir = o.dir || pl.face;
+    if (e.dead || Math.abs(e.z) > .6) return; const dir = o.dir || pl.face;
     let dmg = o.dmg * G.mod.atk;
     // 방패귀: blocks anything light that comes from the front
     if (e.T.shield && !o.heavy && !o.launch && e.st !== 'air' && e.st !== 'hurt' && (pl.x - e.x) * e.face > 0) {
@@ -232,11 +242,18 @@ export function startGame(stage: HTMLElement, hooks: GameHooks) {
     if (!e.T.boss) e.face = -dir;
     const hx = e.x - dir * .2, hy = e.y + (o.hy || (e.T.boss ? 1.9 : 1.4));
     fx.splat(X(hx), Y(hy), dir, o.heavy ? 22 : 12, o.heavy ? 1.45 : 1, o.pal || pal());
-    hitstop(Math.min(.11, (o.stop || .05) * (o.heavy ? .8 : .55))); addShake((o.shake || .1) * .85);
+    hitstop(Math.min(.11, (o.stop || .05) * (o.heavy ? .8 : .55))); addShake((o.shake || .1) * .85); if (o.heavy) G.yawKick = clamp(G.yawKick - dir * .05, -.12, .12);
     hud.number(hx, hy + .6, dmg, !!o.heavy); addCombo(); sfx.hit(o.heavy);
     if (e.T.boss) { e.flash = .09; if (e.hp <= 0 && !e.killed) bossDown(e); return; }
     if (e.hp <= 0 && !e.killed && G.obj?.bonus?.k === 'air' && (e.y > .4 || e.st === 'air' || !pl.ground)) G.obj.bonus.prog++;
-    if (e.hp <= 0 && !e.killed) { e.killed = true; if (G.mod.drain) { pl.hp = Math.min(pl.maxHp, pl.hp + G.mod.drain); } if (e.T.bomb) { bomberBurst(e, false); return; } if (e.st !== 'air') { e.st = 'air'; e.vy = Math.max(e.vy, 7); e.vx = dir * Math.max(Math.abs(e.vx), 6); } }
+    if (e.hp <= 0 && !e.killed) { e.killed = true; if (G.mod.drain) { pl.hp = Math.min(pl.maxHp, pl.hp + G.mod.drain); } if (e.T.bomb) { bomberBurst(e, false); return; } if (e.st !== 'air') { e.st = 'air'; e.vy = Math.max(e.vy, 7); e.vx = dir * Math.max(Math.abs(e.vx), 6); }
+      // 2.5D: heavy finishers knock the body deep into the scenery, or straight into the camera
+      if (!e.T.fly && !e.T.elite && (o.heavy || o.launch)) {
+        const lastOne = G.obj?.kind === 'kill' && alive().length + G.queue.length <= 0;
+        if (lastOne || Math.random() < .2) { e.vz = rnd(19, 23); e.vy = 8.5; e.vx *= .35; slowmo(.35, .25); }
+        else if (Math.random() < .6) { e.vz = -rnd(9, 15); e.vy = Math.max(e.vy, 9); }
+      }
+    }
   }
   const boxHit = (e: Enemy, x0: number, x1: number, y0: number, y1: number) => e.x + e.T.w > x0 && e.x - e.T.w < x1 && e.y + e.T.h > y0 && e.y < y1;
   const aoe = (x: number, y: number, r: number, o: HitOpt) => { for (const e of alive()) if (Math.abs(e.x - x) < r && e.y < y + 3) hitEnemy(e, { dir: Math.sign(e.x - x) || pl.face, ...o }); };
@@ -657,6 +674,12 @@ export function startGame(stage: HTMLElement, hooks: GameHooks) {
       if (e.dead) { e.fade -= dt * (e.T.boss ? .6 : 1.8); if (e.fade > 0 && Math.random() < (e.T.boss ? 1 : .5)) fx.soul(X(e.x + rnd(-.4, .4) * (e.T.boss ? 4 : 1)), Y(e.y + rnd(.2, 1.4) * (e.T.boss ? 2 : 1)), 1, 1, 'spirit'); if (e.boss) e.boss.update('hurt', dt, 0); continue; }
       if (e.boss) { updateBoss(e, edt); continue; }
       if (e.T.gate) { updateGate(e, edt); continue; }
+      if (e.st === 'enter' && e.ent) {
+        const N = e.ent; N.t += edt; const k = Math.min(1, N.t / N.dur);
+        e.z = N.z0 * (1 - k); e.x = lerp(N.x0, N.x1, k); e.y = 4 * (N.z0 > 0 ? 1.6 : 3.2) * k * (1 - k);
+        if (k >= 1) { e.z = 0; e.y = 0; e.st = 'idle'; e.cd = rnd(.3, .8); e.ent = undefined; fx.dust(X(e.x), 8, 1); addShake(.06); }
+        e.foe.update('air', 0, edt, 0); continue;
+      }
       if (T.fly && e.st !== 'air' && e.st !== 'down') {
         if (e.st === 'idle' || e.st === 'walk') {
           e.cd -= edt; e.st = 'idle'; e.face = pl.x > e.x ? 1 : -1;
@@ -703,20 +726,33 @@ export function startGame(stage: HTMLElement, hooks: GameHooks) {
       else if (e.st === 'down') { e.t += edt; e.vx *= Math.exp(-6 * edt); if (e.killed) { e.dead = true; inkDeath(e); } else if (e.t > .9) { e.st = 'idle'; e.cd = rnd(.5, 1.2); } }
       }
       if (G.stop <= 0 || e.shk <= 0) {
-        if (e.st === 'air') { e.vy -= (G.ult && !G.ult.release ? 6 : 30) * edt; e.rot += (-e.face) * edt * (Math.abs(e.vx) * .8 + 2); }
+        if (e.st === 'air') { e.vy -= (G.ult && !G.ult.release ? 6 : e.vz > 0 ? 3 : 30) * edt; e.rot += (-e.face) * edt * (Math.abs(e.vx) * .8 + 2); e.z += e.vz * edt; }
+        if (e.vz > 0 && e.z > cam.d * .5) { lensHit(e); continue; }
         e.x += e.vx * edt; e.y += e.vy * edt; if (e.st !== 'air' && e.y > 0) e.vy -= 30 * edt;
         if (e.x < -BOUND - 1) { e.x = -BOUND - 1; e.vx = Math.abs(e.vx) * .4; } if (e.x > BOUND + 1) { e.x = BOUND + 1; e.vx = -Math.abs(e.vx) * .4; }
         if (e.y <= 0) {
           e.y = 0;
           if (e.st === 'air') {
             if (e.vy < -9 && !e.bounced) { e.vy = -e.vy * .38; e.bounced = true; fx.dust(X(e.x), 8, 1); addShake(.12); }
-            else { e.vy = 0; e.st = 'down'; e.t = 0; e.rot = 0; fx.dust(X(e.x), 6, 1); }
+            else { e.vy = 0; e.vz = 0; e.st = 'down'; e.t = 0; e.rot = 0; fx.dust(X(e.x), 6, 1); }
           } else e.vy = 0;
         }
       }
       e.foe.update(e.st, 0, edt, e.vx / BU * e.face);
     }
     for (let i = enemies.length - 1; i >= 0; i--) if (enemies[i].dead && enemies[i].fade <= 0) { foeCv.delete(enemies[i].id); enemies.splice(i, 1); }
+  }
+  /** A body flung at the camera smacks into the lens and leaves an ink blot on the screen. */
+  function lensHit(e: Enemy) {
+    const q = proj(e.x, e.y + 1.2, e.z), r = Math.min(W, H) * DPR * rnd(.13, .19);
+    // [x, y, radius, drip length] in units of r: a ragged core, splatter flung outward, a few drips
+    const blobs: number[][] = [];
+    for (let i = 0; i < 26; i++) { const a = (i / 26) * TAU, d = rnd(.32, .62); blobs.push([Math.cos(a) * d, Math.sin(a) * d * .85, rnd(.16, .3), 0]); }
+    for (let i = 0; i < 22; i++) { const a = rnd(0, TAU), d = rnd(.8, 1.9); blobs.push([Math.cos(a) * d, Math.sin(a) * d, rnd(.025, .09) * (2.2 - d), 0]); }
+    for (let i = 0; i < 5; i++) blobs.push([rnd(-.5, .5), rnd(.2, .5), rnd(.05, .09), rnd(.7, 1.8)]);
+    G.splats.push({ x: clamp(q[0], r, W * DPR - r), y: clamp(q[1], r, H * DPR - r), t: 0, r, blobs });
+    e.dead = true; e.killed = true; e.fade = 0; e.vz = 0; sfx.hit(true); sfx.boom(); addShake(.9); hitstop(.08); hud.flash = Math.max(hud.flash, .08);
+    inkDeath(e);
   }
   function inkDeath(e: Enemy) {
     fx.smoke(X(e.x), Y(e.y + .6), 12, 1.4, .3); fx.soul(X(e.x), Y(e.y + 1), 20, 1.5, 'spirit'); fx.ring(X(e.x), Y(e.y + 1), 6, 60, .4, 'spirit'); G.kills++;
@@ -730,6 +766,7 @@ export function startGame(stage: HTMLElement, hooks: GameHooks) {
     if (O) {
       if (O.done || !objDone()) return;
       O.done = true; if (O.kind !== 'kill') dissolveRest();
+      G.killcam = 1.5; G.killSide = Math.random() < .5 ? 1 : -1;
       if (O.bonus && bonusMet()) {
         G.gauge = Math.min(100, G.gauge + 30); G.score += 1500; for (const id of ORDER) if (!team[id].ko) team[id].hp = Math.min(team[id].max, team[id].hp + team[id].max * .15);
         pl.hp = Math.min(pl.maxHp, pl.hp + pl.maxHp * .15); syncTeam();
@@ -882,7 +919,7 @@ export function startGame(stage: HTMLElement, hooks: GameHooks) {
     return dmg;
   }
   function bossDown(e: Enemy) {
-    e.killed = true; e.dead = true; e.fade = 1.6; G.boss = null; hud.boss(null, 0, 0); G.kills++; G.score += 3000;
+    e.killed = true; e.dead = true; e.fade = 1.6; G.boss = null; hud.boss(null, 0, 0); G.killcam = 2.2; G.killSide = -1; G.kills++; G.score += 3000;
     for (const c of enemies) if (c.fake && !c.dead) { c.dead = true; c.fade = .4; }
     G.says.length = 0; G.hazards.length = 0; G.arrows.length = 0;
     slowmo(.15, 1.4); sfx.gong(); sfx.boom(); addShake(1.2); hitstop(.25); hud.flash = .25;
@@ -946,6 +983,10 @@ export function startGame(stage: HTMLElement, hooks: GameHooks) {
   const cam = { x: -3.4, y: 2.6, d: DEF_D, yaw: 0 };
   function updateCamera(rdt: number) {
     let tx = pl.x + pl.face * 1.4 + pl.vx * .12, ty = 2.6 + pl.y * .45, td = G.combo > 8 ? DEF_D - 1.4 : DEF_D, yawT = 0;
+    if (G.started) yawT = clamp(pl.vx * .007, -.07, .07) + G.yawKick;
+    G.yawKick *= Math.exp(-3 * rdt);
+    if (G.swoop > 0) { const b = Math.sin(Math.PI * (1 - G.swoop)); td += 9 * b; yawT += .42 * b; ty += 2.2 * b; G.swoop = Math.max(0, G.swoop - rdt / 1.9); }
+    if (G.killcam > 0) { const b = Math.min(1, G.killcam * 2); yawT = G.killSide * .55 * b; td = DEF_D - 4 * b; ty += .3 * b; G.killcam = Math.max(0, G.killcam - rdt); }
     if (G.chain) { td = DEF_D - 2.6; yawT = .22; }
     if (G.ult) { const c = G.ult.cam; yawT = c.yaw; td = c.d; ty = c.ty + pl.y * .3; }
     if (!G.started) { yawT = Math.sin(performance.now() / 3800) * .3; td = DEF_D - .6; tx = -3.4; ty = 2.6; }
@@ -963,12 +1004,29 @@ export function startGame(stage: HTMLElement, hooks: GameHooks) {
   const P3 = new THREE.Vector3();
   const proj = (x: number, y: number, z: number) => { P3.set(x, y, z).project(camera); return [(P3.x * .5 + .5) * W * DPR, (-P3.y * .5 + .5) * H * DPR, P3.z] as const; };
   /** Map the z = 0 plane (turned a little toward a swinging camera) onto the screen as one affine transform. */
-  function planeTf() {
-    camera.updateMatrixWorld(); const r = cam.yaw * .6;
-    const o = proj(cam.x, 0, 0), px = proj(cam.x + Math.cos(r), 0, -Math.sin(r)), py = proj(cam.x, 1, 0);
+  function tfAt(z: number, T: number[]) {
+    const r = cam.yaw * .6, ox = cam.x + Math.sin(r) * z, oz = Math.cos(r) * z;
+    const o = proj(ox, 0, oz), px = proj(ox + Math.cos(r), 0, oz - Math.sin(r)), py = proj(ox, 1, oz);
     const ex = [px[0] - o[0], px[1] - o[1]], ey = [py[0] - o[0], py[1] - o[1]];
-    TF[0] = BU * ex[0]; TF[1] = BU * ex[1]; TF[2] = -BU * ey[0]; TF[3] = -BU * ey[1]; TF[4] = o[0] - cam.x * ex[0]; TF[5] = o[1] - cam.x * ex[1];
-    KZ = Math.hypot(TF[0], TF[1]);
+    T[0] = BU * ex[0]; T[1] = BU * ex[1]; T[2] = -BU * ey[0]; T[3] = -BU * ey[1]; T[4] = o[0] - cam.x * ex[0]; T[5] = o[1] - cam.x * ex[1];
+  }
+  function planeTf() { camera.updateMatrixWorld(); tfAt(0, TF); KZ = Math.hypot(TF[0], TF[1]); }
+  const TZ = [1, 0, 0, 1, 0, 0];
+  /** Drifting embers / bamboo leaves at many depths, so the space between the paper layers reads as air. */
+  const motes = Array.from({ length: 56 }, () => ({ x: rnd(-26, 26), y: rnd(0, 9), z: rnd(-14, 7), vx: rnd(-.4, .4), vy: rnd(-.5, .3), ph: rnd(0, TAU), s: rnd(.6, 1.4), k: Math.random() }));
+  function drawMotes(front: boolean, dt: number) {
+    const bamboo = CHAPTERS[G.chapter]?.theme === 'bamboo' && G.started; g.setTransform(1, 0, 0, 1, 0, 0);
+    if (!front) for (const m of motes) { m.ph += dt * 1.5; m.x += (m.vx + Math.sin(m.ph) * .3 + (bamboo ? .5 : 0)) * dt; m.y += (m.vy + (bamboo ? -.35 : .25)) * dt; if (m.x < -26) m.x += 52; if (m.x > 26) m.x -= 52; if (m.y < 0) m.y += 9; if (m.y > 9) m.y -= 9; }
+    for (const m of motes) {
+      if ((m.z > 0) !== front) continue;
+      const wx = cam.x + m.x;
+      const q = proj(wx, m.y, m.z); if (q[2] > 1 || q[0] < -20 || q[0] > act.width + 20) continue;
+      const q2 = proj(wx + .06 * m.s, m.y, m.z), sz = Math.max(.6, Math.abs(q2[0] - q[0]));
+      const fade = front ? .45 : Math.min(1, .35 + (m.z + 14) / 18);
+      if (bamboo) { g.fillStyle = `rgba(78,104,62,${.6 * fade})`; g.beginPath(); g.ellipse(q[0], q[1], sz * 2.4, sz * .7, m.ph, 0, TAU); g.fill(); }
+      else if (m.k < .45) { g.fillStyle = `rgba(232,120,52,${(.55 + .45 * Math.sin(m.ph * 3)) * fade})`; g.beginPath(); g.arc(q[0], q[1], sz, 0, TAU); g.fill(); }
+      else { g.fillStyle = `rgba(60,54,66,${.4 * fade})`; g.fillRect(q[0] - sz, q[1] - sz * .5, sz * 2, sz); }
+    }
   }
   const V3 = new THREE.Vector3();
   const toScreen = (x: number, y: number) => { V3.set(x, y, 0).project(camera); return { x: (V3.x * .5 + .5) * W * DPR, y: (-V3.y * .5 + .5) * H * DPR, ok: V3.z < 1 }; };
@@ -1060,7 +1118,8 @@ export function startGame(stage: HTMLElement, hooks: GameHooks) {
       if (c.prog > 0) { g.strokeStyle = '#c9861c'; g.beginPath(); g.arc(cx, Y(1.1), 24, -Math.PI / 2, -Math.PI / 2 + TAU * c.prog); g.stroke(); }
     }
   }
-  function drawFoe(e: Enemy) {
+  function drawFoe(e: Enemy) { if (!e.z) { drawFoe0(e); return; } tfAt(e.z, TZ); g.setTransform(TZ[0], TZ[1], TZ[2], TZ[3], TZ[4], TZ[5]); drawFoe0(e); worldTf(); }
+  function drawFoe0(e: Enemy) {
     if (e.T.gate) { drawGate(e); return; }
     if (e.T.elite && !e.dead) {
       const cx = X(e.x), cy = Y(e.y), r = X(e.T.w * 2.2), p = .5 + .2 * Math.sin(G.t * 6);
@@ -1135,6 +1194,7 @@ export function startGame(stage: HTMLElement, hooks: GameHooks) {
     worldTf();
     // dry-brush line where the feet meet the ground
     g.strokeStyle = 'rgba(27,24,32,.35)'; g.lineWidth = 1.6; g.beginPath(); g.moveTo(X(cam.x - 40), .6); g.lineTo(X(cam.x + 40), .6); g.stroke();
+    drawMotes(false, rdt); worldTf();
     fx.px = k; fx.drawParts(g, 'back');
     // molten iron pools
     for (const hz of G.hazards) {
@@ -1143,7 +1203,7 @@ export function startGame(stage: HTMLElement, hooks: GameHooks) {
       g.fillStyle = gr; g.beginPath(); g.ellipse(cx, 0, r, r * .22, 0, 0, Math.PI * 2); g.fill();
     }
     for (const c of G.captives) drawCaptive(c);
-    for (const e of enemies) drawFoe(e);
+    for (const e of enemies) if (e.z <= 0) drawFoe(e);
     // 혼표 marks over marked foes
     for (const e of enemies) {
       const m = e.mark || 0; if (!m || e.dead) continue; const cx = X(e.x), cy = Y(e.y + e.T.h + .45);
@@ -1175,6 +1235,8 @@ export function startGame(stage: HTMLElement, hooks: GameHooks) {
     // spirit orbs
     for (const p of projs) if (p.glow) fx.orb(g, X(p.x), Y(p.y), 4.2 * p.size, p.trail || 'fox', G.t + p.orb);
     fx.drawStrokes(g); fx.drawParts(g, 'front');
+    for (const e of enemies) if (e.z > 0) drawFoe(e);
+    drawMotes(true, rdt);
     // props in front of the fight (reeds, 장승, 장독대), projected from their own depth
     g.setTransform(1, 0, 0, 1, 0, 0);
     for (const p of world.fg) {
@@ -1182,6 +1244,18 @@ export function startGame(stage: HTMLElement, hooks: GameHooks) {
       const b = proj(p.x, 0, p.z), t = proj(p.x, p.h, p.z), r = proj(p.x + p.w / 2, 0, p.z); if (b[2] > 1) continue;
       const w = Math.abs(r[0] - b[0]) * 2, h = b[1] - t[1]; if (b[0] + w < 0 || b[0] - w > act.width) continue;
       g.drawImage(p.img, b[0] - w / 2, t[1], w, h);
+    }
+    // ink blots on the lens
+    for (let i = G.splats.length - 1; i >= 0; i--) {
+      const S = G.splats[i]; S.t += rdt; const a = Math.min(1, (1.6 - S.t) / .6); if (a <= 0) { G.splats.splice(i, 1); continue; }
+      const sc = Math.min(1, S.t / .06), R = S.r * sc; g.fillStyle = `rgba(22,18,26,${.86 * a})`; g.strokeStyle = g.fillStyle; g.lineCap = 'round';
+      g.beginPath(); g.ellipse(S.x, S.y, R * .42, R * .36, 0, 0, TAU); g.fill();
+      for (const [bx, by, br, dl] of S.blobs) {
+        const x = S.x + bx * R, y = S.y + by * R; g.beginPath(); g.arc(x, y, br * R, 0, TAU); g.fill();
+        if (dl) { const L = dl * S.r * Math.min(1, S.t * 1.1); g.lineWidth = br * S.r * 1.1; g.beginPath(); g.moveTo(x, y); g.lineTo(x, y + L); g.stroke(); g.beginPath(); g.arc(x, y + L, br * S.r * .9, 0, TAU); g.fill(); }
+      }
+      // a paler wet halo at the rim
+      g.fillStyle = `rgba(22,18,26,${.12 * a})`; g.beginPath(); g.ellipse(S.x, S.y, R * .9, R * .78, 0, 0, TAU); g.fill();
     }
     // arrows at the screen edge toward objectives that are out of view
     if (G.obj && !G.obj.done) {
@@ -1195,11 +1269,11 @@ export function startGame(stage: HTMLElement, hooks: GameHooks) {
         g.fillStyle = col; g.globalAlpha = .7 + .3 * Math.sin(G.t * 6); g.beginPath(); g.moveTo(ex + sd * s2, ey); g.lineTo(ex - sd * s2 * .6, ey - s2); g.lineTo(ex - sd * s2 * .6, ey + s2); g.fill(); g.globalAlpha = 1;
       }
     }
-    const feet: [number, number, number][] = [[pl.x, pl.y, 1]];
+    const feet: [number, number, number, number?][] = [[pl.x, pl.y, 1]];
     if (!G.started) for (const id of ORDER) if (id !== pl.cfg.id) feet.push([id === 'taeho' ? -9.6 : id === 'seolhwa' ? -2.6 : -6.2, 0, 1]);
-    for (const e of enemies) if (!e.dead) feet.push([e.x, e.y, e.T.boss ? 2.6 : e.fake ? 1.8 : e.type === 'dokkaebi' ? 1.5 : 1]);
+    for (const e of enemies) if (!e.dead || e.vz) feet.push([e.x, e.y, e.T.boss ? 2.6 : e.fake ? 1.8 : e.type === 'dokkaebi' ? 1.5 : 1, e.z]);
     while (shadows.length < feet.length) shadows.push(world.shadow());
-    shadows.forEach((m, i) => { const f = feet[i]; m.visible = !!f; if (!f) return; const s = Math.max(.3, 1 - f[1] / 7) * f[2]; m.position.set(f[0], .02, .05); m.scale.set(s, s, 1); (m.material as THREE.MeshBasicMaterial).opacity = s; });
+    shadows.forEach((m, i) => { const f = feet[i]; m.visible = !!f; if (!f) return; const s = Math.max(.3, 1 - f[1] / 7) * f[2]; m.position.set(f[0], .02, .05 + (f[3] || 0)); m.scale.set(s, s, 1); (m.material as THREE.MeshBasicMaterial).opacity = s; });
     world.update(cam.x, rdt);
     renderer.render(scene, camera);
   }
@@ -1310,7 +1384,7 @@ export function startGame(stage: HTMLElement, hooks: GameHooks) {
       if (a.life <= 0 || a.y < 0) { if (a.y < 0) fx.dust(X(a.x), 2, .4); G.arrows.splice(i, 1); }
     }
   }
-  function clearField() { foeCv.clear(); enemies.length = 0; projs.length = 0; G.queue.length = 0; G.nextAt = 0; fx.clear(); G.hazards.length = 0; G.arrows.length = 0; G.says.length = 0; G.boss = null; hud.boss(null, 0, 0); clearing = false; G.obj = null; G.captives.length = 0; hud.objective(null); }
+  function clearField() { foeCv.clear(); enemies.length = 0; projs.length = 0; G.queue.length = 0; G.nextAt = 0; fx.clear(); G.hazards.length = 0; G.arrows.length = 0; G.says.length = 0; G.boss = null; hud.boss(null, 0, 0); clearing = false; G.obj = null; G.captives.length = 0; hud.objective(null); G.splats.length = 0; G.killcam = 0; G.swoop = 0; }
   function attract() {
     clearField();
     spawnEnemy('grunt', 2.5); spawnEnemy('grunt', 6); spawnEnemy('wraith', 4.5); spawnEnemy('dokkaebi', 10);
