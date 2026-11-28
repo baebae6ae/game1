@@ -44,6 +44,7 @@ export const POSES = {
   fall: P({ lean: .1, neck: 0, tF: .6, kF: .5, tB: -.25, kB: .3, aF: .9, eF: .8, aB: -.6, eB: .5 }),
   dash: P({ lean: .9, neck: -.5, tF: 1.0, kF: 1.4, tB: -.9, kB: .3, aF: -1.5, eF: .2, aB: -1.3, eB: .3 }),
   hurt: P({ lean: -.35, neck: .35, tF: .35, kF: .5, tB: -.25, kB: .35, aF: -.6, eF: .8, aB: -1.3, eB: .4 }),
+  hurt2: P({ lean: .7, neck: .45, tF: .6, kF: 1.1, tB: -.2, kB: .7, aF: .3, eF: 1.6, aB: .5, eB: 1.5 }),
   slam: P({ lean: .7, neck: -.5, ...TUCK, aF: .7, eF: .2, aB: .5, eB: .3 }),
   charge: P({ lean: .35, neck: -.2, tF: .9, kF: 1.5, tB: -.6, kB: 1.1, aF: .9, eF: 1.7, aB: .6, eB: 1.6 }),
   down: P({ lean: -.1, neck: .2, tF: .2, kF: .2, tB: -.1, kB: .1, aF: -.4, eF: .3, aB: .3, eB: .3 }),

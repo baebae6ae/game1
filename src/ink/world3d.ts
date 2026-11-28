@@ -120,34 +120,104 @@ function shadowArt() {
   const [c, g] = canvas(64, 64); const gr = g.createRadialGradient(32, 32, 2, 32, 32, 32); gr.addColorStop(0, 'rgba(27,24,32,.42)'); gr.addColorStop(1, 'rgba(27,24,32,0)'); g.fillStyle = gr; g.fillRect(0, 0, 64, 64); return c;
 }
 
-export function buildWorld(scene: THREE.Scene) {
-  scene.fog = new THREE.Fog(PAPER, 9, 85);
-  const follow: Card[] = [];
-  // red sun far behind everything, untouched by mist
-  const sun = card(scene, sunArt(), 24, 24, 0, 9, -150, { fog: false, order: -200 }); follow.push({ mesh: sun, follow: .93 });
-  // hills: three ranges fading into the paper
-  for (const [z, w, h, s, a, f] of [[-120, 420, 70, 1.3, .55, .7], [-80, 300, 44, 4.2, .6, .45], [-48, 220, 26, 2.2, .7, .2]] as number[][]) {
-    const m = card(scene, hillsArt(s, a), w, h, 0, -h * .32, z); follow.push({ mesh: m, follow: f });
+function bambooArt(seed: number, n: number) {
+  const [c, g] = canvas(384, 1536); srand(seed); g.lineCap = 'round';
+  for (let i = 0; i < n; i++) {
+    const x = 60 + rnd() * 260, w = 9 + rnd() * 9, lean = (rnd() - .5) * 40, a = .75 + rnd() * .25;
+    g.strokeStyle = `rgba(22,20,28,${a})`; g.lineWidth = w;
+    let y = 1536; const seg = 110 + rnd() * 60;
+    while (y > 120) { const y2 = Math.max(120, y - seg), x1 = x + lean * (1 - y / 1536), x2 = x + lean * (1 - y2 / 1536); g.beginPath(); g.moveTo(x1, y - 4); g.lineTo(x2, y2 + 4); g.stroke(); y = y2; }
+    // leaf sprays near the top
+    g.fillStyle = `rgba(22,20,28,${a * .9})`;
+    for (let k = 0; k < 9; k++) { const ly = 160 + rnd() * 520, lx = x + lean * (1 - ly / 1536), s = rnd() < .5 ? -1 : 1; for (let j = 0; j < 4; j++) { g.beginPath(); g.ellipse(lx + s * (24 + j * 15), ly + j * 10 + rnd() * 10, 22, 4.2, s * (.35 + rnd() * .5), 0, TAU); g.fill(); } }
   }
-  srand(17);
+  return c;
+}
+function cairnArt() {
+  const [c, g] = canvas(384, 384); srand(41); g.translate(192, 384);
+  let y = 0, w = 120; g.fillStyle = '#2a2630';
+  while (w > 18) { const h = 22 + rnd() * 10; g.beginPath(); g.ellipse((rnd() - .5) * 10, y - h / 2, w / 2, h / 2, 0, 0, TAU); g.fill(); y -= h * .8; w *= .8; }
+  // 오방색 cloth strips tied to a rope
+  g.strokeStyle = '#2a2630'; g.lineWidth = 2; g.beginPath(); g.moveTo(-170, -230); g.quadraticCurveTo(0, -180, 170, -240); g.stroke();
+  const cols = ['#b3262b', '#d9a640', '#2f6fb0', '#ece3cf', '#2f7a52'];
+  for (let i = 0; i < 9; i++) { const x = -150 + i * 37, yy = -224 + Math.abs(i - 4) * -4 + 22; g.fillStyle = cols[i % 5]; g.fillRect(x, yy, 9, 40 + rnd() * 20); }
+  return c;
+}
+
+type Look = { fog: number; near: number; far: number; tint: number; tintA: number; sun: 'sun' | 'moon' | 'none' | 'dusk'; rain: boolean };
+const LOOKS: Record<string, Look> = {
+  clear: { fog: 0xebe3d1, near: 9, far: 85, tint: 0xebe3d1, tintA: 0, sun: 'sun', rain: false },
+  dusk: { fog: 0xe6d0b6, near: 8, far: 75, tint: 0xd9924f, tintA: .14, sun: 'dusk', rain: false },
+  rain: { fog: 0xd6d3cc, near: 5, far: 52, tint: 0x8a8f99, tintA: .22, sun: 'none', rain: true },
+  moon: { fog: 0xc9c4b8, near: 7, far: 68, tint: 0x262b42, tintA: .34, sun: 'moon', rain: false },
+  mist: { fog: 0xebe3d1, near: 2.5, far: 36, tint: 0xebe3d1, tintA: 0, sun: 'sun', rain: false },
+};
+function moonArt() {
+  const [c, g] = canvas(256, 256); const gr = g.createRadialGradient(128, 128, 60, 128, 128, 126); gr.addColorStop(0, 'rgba(250,246,234,1)'); gr.addColorStop(.62, 'rgba(240,234,220,.95)'); gr.addColorStop(1, 'rgba(240,234,220,0)');
+  g.fillStyle = gr; g.beginPath(); g.arc(128, 128, 126, 0, TAU); g.fill();
+  g.fillStyle = 'rgba(160,152,140,.25)'; for (const [x, y, r] of [[100, 110, 16], [150, 140, 12], [120, 160, 9]]) { g.beginPath(); g.arc(x, y, r, 0, TAU); g.fill(); }
+  return c;
+}
+
+export function buildWorld(scene: THREE.Scene) {
+  const fog = new THREE.Fog(PAPER, 9, 85); scene.fog = fog;
+  const follow: Card[] = [];
+  // sky tint (night, dusk, rain) sits behind everything except the sun / moon
+  const skyMat = new THREE.MeshBasicMaterial({ color: PAPER, transparent: true, opacity: 0, depthWrite: false, fog: false });
+  const sky = new THREE.Mesh(new THREE.PlaneGeometry(900, 400), skyMat); sky.position.set(0, 60, -145); sky.renderOrder = -199; scene.add(sky); follow.push({ mesh: sky, follow: 1 });
+  const sunTex = tex(sunArt()), moonTex = tex(moonArt());
+  const sun = card(scene, sunArt(), 24, 24, 0, 9, -150, { fog: false, order: -200 }); follow.push({ mesh: sun, follow: .93 });
+  const sunMat = sun.material as THREE.MeshBasicMaterial;
   // ground
   const gt = tex(groundArt(), true); gt.repeat.set(30, 8);
   const ground = new THREE.Mesh(new THREE.PlaneGeometry(400, 140), new THREE.MeshBasicMaterial({ map: gt }));
   ground.rotation.x = -Math.PI / 2; ground.position.set(0, -.01, -50); ground.renderOrder = -150; scene.add(ground);
-  // back row: a long wall and the rooftops of Hanyang
-  for (let x = -70; x < 70; x += 26) card(scene, wallArt(), 26.4, 2.4, x + 13, 0, -19.5);
-  for (let x = -66; x < 66; x += 8 + rnd() * 6) card(scene, hanokArt(Math.floor(rnd() * 999), rnd() < .2), 9, 6.75, x, 0, -17 - rnd() * 8);
-  // 홍살문 gates, pines between the street and the houses, and a few far pines in the mist
-  for (const x of [-26, 9, 40]) card(scene, gateArt(), 8, 8, x, 0, -12);
-  for (const [x, z, s] of [[-40, -6, 7], [-12, -5, 6.2], [22, -6.5, 7.5], [52, -5, 6.5], [-58, -26, 9], [-8, -30, 10], [30, -28, 9]]) card(scene, pineArt(Math.floor(x + z)), s, s, x, 0, z);
-  // foreground: reeds and stone lanterns between the camera and the fight
-  for (let x = -60; x < 60; x += 9 + rnd() * 8) card(scene, reedsArt(Math.floor(x * 7)), 2.6, 1.3, x, 0, 4 + rnd() * 2.5, { order: 50 });
-  for (const x of [-33, 14, 47]) card(scene, stoneLanternArt(), 1.2, 1.8, x, 0, 3.4, { order: 49 });
+  const groundMat = ground.material as THREE.MeshBasicMaterial;
+
+  let set: THREE.Group | null = null;
+  function setTheme(theme: 'hanyang' | 'bamboo') {
+    if (set) { scene.remove(set); set.traverse(o => { const m = o as THREE.Mesh; if (m.material) { const mm = m.material as THREE.MeshBasicMaterial; mm.map?.dispose(); mm.dispose(); m.geometry.dispose(); } }); }
+    set = new THREE.Group(); scene.add(set);
+    for (let i = follow.length - 1; i >= 0; i--) if (follow[i].mesh.userData.set) follow.splice(i, 1);
+    const S = set as unknown as THREE.Scene, F = (m: THREE.Mesh, f: number) => { m.userData.set = true; follow.push({ mesh: m, follow: f }); };
+    srand(theme === 'bamboo' ? 31 : 17);
+    for (const [z, w, h, sd, a, f] of [[-120, 420, 70, 1.3, .55, .7], [-80, 300, 44, 4.2, .6, .45], [-48, 220, 26, 2.2, .7, .2]] as number[][]) F(card(S, hillsArt(sd + (theme === 'bamboo' ? 5 : 0), a), w, h, 0, -h * .32, z), f);
+    if (theme === 'hanyang') {
+      for (let x = -70; x < 70; x += 26) card(S, wallArt(), 26.4, 2.4, x + 13, 0, -19.5);
+      for (let x = -66; x < 66; x += 8 + rnd() * 6) card(S, hanokArt(Math.floor(rnd() * 999), rnd() < .2), 9, 6.75, x, 0, -17 - rnd() * 8);
+      for (const x of [-26, 9, 40]) card(S, gateArt(), 8, 8, x, 0, -12);
+      for (const [x, z, sc] of [[-40, -6, 7], [-12, -5, 6.2], [22, -6.5, 7.5], [52, -5, 6.5], [-58, -26, 9], [-8, -30, 10], [30, -28, 9]]) card(S, pineArt(Math.floor(x + z)), sc, sc, x, 0, z);
+      for (let x = -60; x < 60; x += 9 + rnd() * 8) card(S, reedsArt(Math.floor(x * 7)), 2.6, 1.3, x, 0, 4 + rnd() * 2.5, { order: 50 });
+      for (const x of [-33, 14, 47]) card(S, stoneLanternArt(), 1.2, 1.8, x, 0, 3.4, { order: 49 });
+      groundMat.color.set(0xffffff);
+    } else {
+      // a bamboo grove in layers, thickest in the middle distance, with a few stalks right in front of the lens
+      for (let z = -42; z <= -5; z += 3.2 + rnd() * 2) for (let x = -70; x < 70; x += 5 + rnd() * 7) card(S, bambooArt(Math.floor(rnd() * 9999), 2 + Math.floor(rnd() * 3)), 3.4, 13.6 + rnd() * 3, x + rnd() * 3, 0, z + rnd() * 1.5);
+      for (const x of [-22, 18]) card(S, cairnArt(), 4.4, 4.4, x, 0, -8.5);
+      for (let x = -60; x < 60; x += 7 + rnd() * 7) card(S, reedsArt(Math.floor(x * 5)), 2.4, 1.1, x, 0, 3.6 + rnd() * 2, { order: 50 });
+      groundMat.color.set(0xe8e8dc);
+    }
+  }
+  // weather blends over ~1.5 s
+  let look = LOOKS.clear; const fogCol = new THREE.Color(PAPER), tintCol = new THREE.Color(PAPER), tgtFog = new THREE.Color(PAPER), tgtTint = new THREE.Color(PAPER);
+  function setWeather(w: string) {
+    look = LOOKS[w] || LOOKS.clear; tgtFog.set(look.fog); tgtTint.set(look.tint);
+    sunMat.map = look.sun === 'moon' ? moonTex : sunTex; sunMat.needsUpdate = true;
+    sun.visible = look.sun !== 'none'; sun.scale.setScalar(look.sun === 'dusk' ? 1.5 : look.sun === 'moon' ? .85 : 1); sun.position.y = look.sun === 'dusk' ? 3 : 9;
+  }
+  setTheme('hanyang'); setWeather('clear');
   const shadowTex = tex(shadowArt());
   const shadow = () => { const m = new THREE.Mesh(new THREE.PlaneGeometry(2.4, .9), new THREE.MeshBasicMaterial({ map: shadowTex, transparent: true, depthWrite: false })); m.rotation.x = -Math.PI / 2; m.position.y = .02; m.renderOrder = -100; scene.add(m); return m; };
   return {
-    shadow,
+    shadow, setTheme, setWeather,
+    get rain() { return look.rain; },
     /** distant pieces drift with the camera so they read as very far away */
-    update(camX: number) { for (const c of follow) c.mesh.position.x = camX * (c.follow || 0); },
+    update(camX: number, dt: number) {
+      const k = 1 - Math.exp(-dt * 2);
+      fogCol.lerp(tgtFog, k); fog.color.copy(fogCol); fog.near = lerp(fog.near, look.near, k); fog.far = lerp(fog.far, look.far, k);
+      tintCol.lerp(tgtTint, k); skyMat.color.copy(tintCol); skyMat.opacity = lerp(skyMat.opacity, look.tintA, k);
+      for (const c of follow) c.mesh.position.x = camX * (c.follow || 0);
+    },
   };
 }
+const lerp = (a: number, b: number, k: number) => a + (b - a) * k;

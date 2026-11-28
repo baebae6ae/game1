@@ -11,6 +11,8 @@ export class Hud {
   private waveEl = $('wave'); private flashEl = $('flash'); private vig = $('vig');
   private hpBar = $('hpBar'); private gBar = $('gBar'); private gBox = $('gBox'); private hpTxt = $('hpTxt'); private gTxt = $('gTxt'); private hpName = $('hpName');
   private cut = $('cutin'); private cutT = $('cutT');
+  private bossEl = $('boss'); private bossName = $('bossName'); private bossBar = $('bossBar'); private bossShell = $('bossShell'); private wipeEl = $('wipe');
+  private styleTxt = ''; private rainOn = 0; private drops: { x: number; y: number; v: number; l: number }[] = [];
   private fx: CanvasRenderingContext2D;
   private waveTO = 0; private last = '';
   dmg: DmgNum[] = []; letter = 0; flash = 0;
@@ -21,8 +23,14 @@ export class Hud {
     if (n <= 0) { this.comboEl.classList.remove('on'); return; }
     this.comboN.textContent = String(n); this.comboEl.classList.add('on');
     this.comboEl.classList.remove('pop'); void this.comboEl.offsetWidth; this.comboEl.classList.add('pop');
-    let r = ''; for (const [k, t] of RANKS) if (n >= k) { r = t; break; } this.comboR.textContent = r;
   }
+  /** Style rank under the combo counter. */
+  style(v: number) { let r = ''; for (const [k, t] of RANKS) if (v >= k) { r = t; break; } if (r !== this.styleTxt) { this.styleTxt = r; this.comboR.textContent = r; this.comboR.dataset.r = r.split(' ')[0]; } }
+  boss(name: string | null, hp: number, shell: number) { this.bossEl.classList.toggle('on', !!name); if (name) { this.bossName.textContent = name; this.bossHp(hp, shell); } }
+  bossHp(hp: number, shell: number) { this.bossBar.style.transform = `scaleX(${Math.max(0, hp)})`; this.bossShell.style.transform = `scaleX(${Math.max(0, shell)})`; }
+  /** An ink stroke sweeps across between areas. */
+  wipe() { this.wipeEl.classList.remove('go'); void this.wipeEl.offsetWidth; this.wipeEl.classList.add('go'); }
+  rain(_dt: number, on: boolean) { this.rainOn = on ? Math.min(1, this.rainOn + _dt) : Math.max(0, this.rainOn - _dt); }
   setAccent(c: string, name: string) {
     document.documentElement.style.setProperty('--acc', c); this.hpName.textContent = name;
     this.vig.style.background = `radial-gradient(ellipse at center,transparent 45%,${c}59 100%)`; this.last = '';
@@ -43,7 +51,7 @@ export class Hud {
   }
   tick(rdt: number) { this.flashEl.style.opacity = this.flash.toFixed(3); this.flash = Math.max(0, this.flash - rdt * 3.2); }
 
-  overlay(rdt: number, toScreen: (x: number, y: number) => { x: number; y: number; ok: boolean }, o: { speed: boolean; letterbox: boolean; marks: { x: number; y: number; k: number }[] }) {
+  overlay(rdt: number, toScreen: (x: number, y: number) => { x: number; y: number; ok: boolean }, o: { speed: boolean; letterbox: boolean; marks: { x: number; y: number; k: number }[]; says?: { x: number; y: number; text: string }[] }) {
     const fxc = this.fxc, fx = this.fx, W = fxc.width, H = fxc.height, dpr = W / Math.max(1, this.stage.clientWidth);
     fx.clearRect(0, 0, W, H);
     if (o.speed && !reduceMotion) {
@@ -54,7 +62,20 @@ export class Hud {
       }
       fx.restore();
     }
+    if (this.rainOn > 0) {
+      // slanted ink rain
+      while (this.drops.length < 140) this.drops.push({ x: Math.random() * W * 1.2, y: Math.random() * H, v: (900 + Math.random() * 500) * dpr, l: (14 + Math.random() * 20) * dpr });
+      fx.save(); fx.strokeStyle = 'rgba(40,40,52,.32)'; fx.lineWidth = 1.1 * dpr; fx.globalAlpha = this.rainOn; fx.beginPath();
+      for (const d of this.drops) { d.y += d.v * rdt; d.x -= d.v * .22 * rdt; if (d.y > H) { d.y = -d.l; d.x = Math.random() * W * 1.2; } fx.moveTo(d.x, d.y); fx.lineTo(d.x + d.l * .22, d.y - d.l); }
+      fx.stroke(); fx.restore();
+    }
     fx.textAlign = 'center'; fx.textBaseline = 'middle';
+    for (const q of o.says || []) {
+      const s = toScreen(q.x, q.y); if (!s.ok) continue;
+      fx.font = `${Math.round(26 * dpr)}px "Nanum Brush Script", serif`; const w = fx.measureText(q.text).width + 22 * dpr;
+      fx.fillStyle = 'rgba(235,227,209,.85)'; fx.beginPath(); fx.ellipse(s.x, s.y, w / 2, 17 * dpr, 0, 0, Math.PI * 2); fx.fill();
+      fx.fillStyle = '#4a4552'; fx.fillText(q.text, s.x, s.y);
+    }
     for (const m of o.marks) {
       const s = toScreen(m.x, m.y); if (!s.ok) continue;
       fx.font = `${Math.round((30 + m.k * 14) * dpr)}px "Nanum Brush Script", serif`; fx.fillStyle = m.k > .6 ? '#b3262b' : '#d46a5c'; fx.strokeStyle = '#ebe3d1'; fx.lineWidth = 4 * dpr;

@@ -25,7 +25,9 @@
       </div>
       <div class="combo" id="combo"><b id="comboN">0</b><span>연격</span><em id="comboR"></em></div>
       <div class="wave" id="wave"></div>
+      <div class="boss" id="boss"><b id="bossName"></b><div class="bossbar"><i id="bossBar"></i><i id="bossShell" class="shell"></i></div></div>
     </div>
+    <div class="wipe" id="wipe"></div>
     <div class="cutin" id="cutin"><div class="lines"></div><canvas id="cutCv" width="64" height="64"></canvas><strong><small>필살</small><span id="cutT">월광난무</span></strong></div>
     <div class="flash" id="flash"></div>
     <div class="pad" id="pad">
@@ -58,7 +60,14 @@
     <div class="sel-foot"><button type="button" class="ghost" data-act="back">돌아가기</button><button type="button" class="go" data-act="go">출전</button></div>
   </div>
 
-  <div class="screen s-chapter" id="sChapter"><small>제1장</small><h2>한양 거리</h2><p>저승문이 열린 첫날 밤</p></div>
+  <div class="screen s-chapter" id="sChapter"><small id="chK">제1장</small><h2 id="chT">한양 거리</h2><p id="chS">저승문이 열린 첫날 밤</p></div>
+
+  <div class="screen s-upgrade" id="sUpgrade">
+    <small>수련</small>
+    <h2>하나를 골라 몸에 새긴다</h2>
+    <div class="ups" id="ups"></div>
+    <p class="tip">고른 힘은 남은 여정 내내, 세 사람 모두에게 이어집니다.</p>
+  </div>
 
   <div class="screen s-pause" id="sPause">
     <h2>일시정지</h2>
@@ -81,10 +90,10 @@
       <div><kbd>L</kbd><kbd>Shift</kbd><span>순간이동 · 방향키로 방향 지정</span></div>
       <div><kbd>U</kbd><span>특수기</span></div>
       <div><kbd>I</kbd><span>필살기 (잔영 게이지 가득)</span></div>
-      <div><kbd>1</kbd><kbd>2</kbd><kbd>3</kbd><span>동료 교대</span></div>
+      <div><kbd>1</kbd><kbd>2</kbd><kbd>3</kbd><span>동료 교대 · 들어오며 공격</span></div>
       <div><kbd>Esc</kbd><span>일시정지</span></div>
     </div>
-    <p class="tip">적이 붉게 번쩍이며 찌르기 직전에 순간이동하면 <b>완벽 회피</b>. 잠시 시간이 느려집니다.</p>
+    <p class="tip">적이 붉게 번쩍이며 공격하기 직전에 순간이동하면 <b>완벽 회피</b>. 바로 공격하면 적 뒤로 날아가 <b>반격</b>합니다. 방패귀는 뒤에서, 철식의 쇠껍질은 강공격·띄우기·특수기로 깨세요.</p>
     <nav class="menu"><button type="button" data-act="close">닫기</button></nav>
   </div>
 

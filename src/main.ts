@@ -1,30 +1,48 @@
 import './style.css';
-import { setMuted, muted, initAudio, sfx } from './core/audio';
-import { PROLOGUE, Screen, buildCards, markCards, showResult, bestLine } from './ui/screens';
-import { ORDER } from './game/data';
+import { setMuted, muted, initAudio, sfx, music } from './core/audio';
+import { PROLOGUE, Screen, buildCards, markCards, showResult, bestLine, showUpgrades } from './ui/screens';
+import { ORDER, CHAPTERS } from './game/data';
+import type { RunResult } from './game/game';
 
 const app = document.getElementById('app')!;
 const stage = document.getElementById('stage')!;
 const cards = document.getElementById('cards')!;
 let screen: Screen = 'title', back: Screen = 'title', pick = 'gangrim', storyI = 0, chapterTO = 0;
-let game: { newRun(id: string): void; toTitle(): void; setPaused(p: boolean): void } | null = null;
+let game: { newRun(id: string): void; startChapter(i: number): void; upgradeChoices(): any[]; applyUpgrade(id: string): void; toTitle(): void; setPaused(p: boolean): void; result(c: boolean): RunResult } | null = null;
+let lines = PROLOGUE, afterStory: () => void = () => toSelect(), nextChapter = 0;
 
 function go(s: Screen) {
   screen = s; app.dataset.screen = s;
+  if (s === 'title' || s === 'select') music.play('title'); else if (s === 'story' || s === 'upgrade') music.play('calm');
   if (s === 'title') document.getElementById('best')!.textContent = bestLine();
   const first = app.querySelector<HTMLElement>(`.s-${s} .menu button, .s-${s} .go`);
   if (first && s !== 'select') first.focus({ preventScroll: true });
 }
 function story(i: number) {
-  storyI = i; if (i >= PROLOGUE.length) { toSelect(); return; }
-  const el = document.getElementById('storyLine')!; el.textContent = PROLOGUE[i]; el.style.whiteSpace = 'pre-line';
+  storyI = i; if (i >= lines.length) { afterStory(); return; }
+  const el = document.getElementById('storyLine')!; el.textContent = lines[i]; el.style.whiteSpace = 'pre-line';
   el.classList.remove('in'); void el.offsetWidth; el.classList.add('in');
 }
 function toSelect() { go('select'); markCards(cards, pick); (cards.querySelector(`[data-id="${pick}"]`) as HTMLElement)?.focus({ preventScroll: true }); }
+function chapterCard(i: number) {
+  const c = CHAPTERS[i]; document.getElementById('chK')!.textContent = `제${c.n}장`; document.getElementById('chT')!.textContent = c.title; document.getElementById('chS')!.textContent = c.sub;
+  go('chapter'); sfx.charge(); clearTimeout(chapterTO);
+  chapterTO = window.setTimeout(() => { if (screen === 'chapter') go('play'); }, 2300);
+}
 function launch() {
   if (!game) return; clearTimeout(chapterTO);
-  game.newRun(pick); go('chapter'); sfx.charge();
-  chapterTO = window.setTimeout(() => { if (screen === 'chapter') go('play'); }, 2300);
+  game.newRun(pick); chapterCard(0);
+}
+/** After a boss: the chapter's closing lines, then 수련, then the next chapter (or the final result). */
+function chapterClear(n: number, last: boolean) {
+  lines = CHAPTERS[n - 1].outro; nextChapter = n;
+  afterStory = () => {
+    lines = PROLOGUE; afterStory = () => toSelect();
+    if (last) { showResult(game!.result(true)); go('result'); return; }
+    showUpgrades(document.getElementById('ups')!, game!.upgradeChoices(), id => { game!.applyUpgrade(id); sfx.perfect(); game!.startChapter(nextChapter); chapterCard(nextChapter); });
+    go('upgrade');
+  };
+  go('story'); story(0);
 }
 function pause() { if (screen !== 'play' && screen !== 'chapter') return; game?.setPaused(true); go('pause'); }
 function resume() { game?.setPaused(false); go('play'); }
@@ -35,11 +53,11 @@ buildCards(cards, id => { pick = id; markCards(cards, id); sfx.blink(); }, id =>
 app.addEventListener('click', e => {
   const b = (e.target as HTMLElement).closest<HTMLElement>('[data-act]'); if (!b) return;
   initAudio(); const a = b.dataset.act;
-  if (a === 'story') { go('story'); story(0); }
+  if (a === 'story') { lines = PROLOGUE; afterStory = () => toSelect(); go('story'); story(0); }
   else if (a === 'help') { back = screen; go('help'); }
   else if (a === 'close') go(back);
   else if (a === 'sound') { setMuted(!muted); b.textContent = muted ? '소리 꺼짐' : '소리 켜짐'; }
-  else if (a === 'skip') toSelect();
+  else if (a === 'skip') afterStory();
   else if (a === 'back') go('title');
   else if (a === 'go') launch();
   else if (a === 'resume') resume();
@@ -50,7 +68,8 @@ app.addEventListener('click', e => {
 document.getElementById('sStory')!.addEventListener('click', e => { if (!(e.target as HTMLElement).closest('[data-act]')) story(storyI + 1); });
 
 window.addEventListener('keydown', e => {
-  if (screen === 'story') { if (e.code === 'Escape') toSelect(); else if (['Enter', 'Space', 'KeyJ'].includes(e.code)) { e.preventDefault(); story(storyI + 1); } return; }
+  if (screen === 'upgrade' && ['Digit1', 'Digit2', 'Digit3'].includes(e.code)) { e.preventDefault(); (document.querySelectorAll<HTMLElement>('#ups .up')[+e.code.slice(5) - 1])?.click(); return; }
+  if (screen === 'story') { if (e.code === 'Escape') afterStory(); else if (['Enter', 'Space', 'KeyJ'].includes(e.code)) { e.preventDefault(); story(storyI + 1); } return; }
   if (screen === 'select') {
     const i = ORDER.indexOf(pick);
     if (['ArrowLeft', 'KeyA'].includes(e.code)) { pick = ORDER[(i + 2) % 3]; markCards(cards, pick); }
@@ -63,6 +82,10 @@ window.addEventListener('keydown', e => {
   }
   if (screen === 'pause' && (e.code === 'Escape' || e.code === 'KeyP')) { e.preventDefault(); resume(); return; }
   if (screen === 'help' && e.code === 'Escape') { go(back); return; }
+  if (screen === 'upgrade' && ['ArrowLeft', 'ArrowRight', 'KeyA', 'KeyD'].includes(e.code)) {
+    const b = [...document.querySelectorAll<HTMLElement>('#ups .up')], i = b.indexOf(document.activeElement as HTMLElement), d = ['ArrowLeft', 'KeyA'].includes(e.code) ? -1 : 1;
+    b[(i + d + b.length) % b.length]?.focus(); e.preventDefault(); return;
+  }
   if (['title', 'pause', 'help', 'result'].includes(screen) && ['ArrowUp', 'ArrowDown', 'KeyW', 'KeyS'].includes(e.code)) {
     const btns = [...app.querySelectorAll<HTMLElement>(`.s-${screen} .menu button`)]; if (!btns.length) return;
     const i = btns.indexOf(document.activeElement as HTMLElement), d = ['ArrowUp', 'KeyW'].includes(e.code) ? -1 : 1;
@@ -85,6 +108,7 @@ import('./game/game').then(({ startGame }) => {
     game = startGame(stage, {
       onCharChange: id => { pick = id; },
       onEnd: r => { showResult(r); go('result'); },
+      onChapterClear: chapterClear,
       onPauseRequest: pause,
     });
   } catch (err) {

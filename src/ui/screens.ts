@@ -1,9 +1,9 @@
-import { PLAYERS, ORDER } from '../game/data';
+import { PLAYERS, ORDER, CHAPTERS, Upgrade } from '../game/data';
 import type { RunResult } from '../game/game';
 import { drawHero } from '../ink/portrait';
 import type { HeroId } from '../ink/heroes';
 
-export type Screen = 'title' | 'story' | 'select' | 'chapter' | 'play' | 'pause' | 'help' | 'result';
+export type Screen = 'title' | 'story' | 'select' | 'chapter' | 'play' | 'pause' | 'help' | 'result' | 'upgrade';
 
 export const PROLOGUE = [
   '조선, 한양.\n백 년에 한 번, 이승과 저승의 경계가 얇아지는 월식의 밤.',
@@ -13,7 +13,7 @@ export const PROLOGUE = [
   '잃은 것을 되찾으려면\n문까지 가야 한다.',
 ];
 
-const RANK = (s: number) => (s >= 8000 ? 'S' : s >= 6500 ? 'A' : s >= 5000 ? 'B' : 'C');
+const RANK = (s: number) => (s >= 26000 ? 'S' : s >= 20000 ? 'A' : s >= 14000 ? 'B' : 'C');
 const mmss = (t: number) => `${Math.floor(t / 60)}:${String(Math.floor(t % 60)).padStart(2, '0')}`;
 
 type Best = { score: number; rank: string; char: string };
@@ -47,8 +47,9 @@ export function markCards(host: HTMLElement, id: string) { host.querySelectorAll
 
 export function showResult(r: RunResult) {
   const $ = (id: string) => document.getElementById(id)!;
-  const rank = r.cleared ? RANK(r.score) : '—';
-  $('resTitle').textContent = r.cleared ? '한양 거리 돌파' : '쓰러졌다';
+  const rank = r.cleared ? RANK(r.score) : '—', ch = CHAPTERS[r.chapter - 1] || CHAPTERS[0];
+  $('resKicker').textContent = `제${ch.n}장 · ${ch.title}`;
+  $('resTitle').textContent = r.cleared ? '대숲을 지나다' : '쓰러졌다';
   $('resRank').textContent = rank;
   $('resScore').textContent = r.score.toLocaleString('ko-KR');
   $('resCombo').textContent = String(r.maxCombo);
@@ -62,4 +63,15 @@ export function showResult(r: RunResult) {
 export function bestLine() {
   const b = loadBest(); if (!b) return '';
   return `최고 기록 ${b.score.toLocaleString('ko-KR')} · ${b.rank} · ${PLAYERS[b.char]?.name ?? ''}`;
+}
+
+/** The 수련 screen: three cards, pick one. */
+export function showUpgrades(host: HTMLElement, list: Upgrade[], onPick: (id: string) => void) {
+  host.innerHTML = '';
+  list.forEach((u, i) => {
+    const b = document.createElement('button'); b.type = 'button'; b.className = 'up';
+    b.innerHTML = `<i>${i + 1}</i><b>${u.name}</b><span>${u.desc}</span>`;
+    b.addEventListener('click', () => onPick(u.id)); host.appendChild(b);
+  });
+  (host.firstElementChild as HTMLElement)?.focus({ preventScroll: true });
 }
