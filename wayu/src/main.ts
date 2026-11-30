@@ -126,27 +126,28 @@ addEventListener('keydown', e => {
 });
 addEventListener('keyup', e => keys.delete(e.code));
 addEventListener('blur', () => keys.clear());
-const joy = { id: -1, x: 0, y: 0, dx: 0, dy: 0 }, drag = new Map<number, { x: number; y: number }>();
+// which finger holds the joystick: pointer ids can be any number, negative ones included (iPhone Chrome), so 'held' is its own flag
+const joy = { on: false, id: 0, x: 0, y: 0, dx: 0, dy: 0 }, drag = new Map<number, { x: number; y: number }>();
 let pinch0 = 0;
-function releaseJoy() { joy.id = -1; joy.dx = joy.dy = 0; $('#joy').classList.remove('on'); $('#knob').style.transform = ''; }
+function releaseJoy() { joy.on = false; joy.dx = joy.dy = 0; $('#joy').classList.remove('on'); $('#knob').style.transform = ''; }
 /** forget every finger: used whenever we can tell no finger is really down any more */
-function releaseAll() { if (joy.id >= 0 || drag.size) dbgEv('releaseAll'); releaseJoy(); drag.clear(); pinch0 = 0; }
+function releaseAll() { if (joy.on || drag.size) dbgEv('releaseAll'); releaseJoy(); drag.clear(); pinch0 = 0; }
 cv.addEventListener('pointerdown', e => {
   // the first finger of a new touch means nothing else is held: drop anything left over from a lift we never heard
   if (e.pointerType === 'touch' && e.isPrimary) releaseAll();
   try { cv.setPointerCapture(e.pointerId); } catch { /* some browsers refuse; the window listeners below still hear the lift */ }
-  if (e.pointerType === 'touch' && joy.id < 0 && e.clientX < innerWidth * .42 && screen === 'walk') { joy.id = e.pointerId; joy.x = e.clientX; joy.y = e.clientY; joy.dx = joy.dy = 0; const j = $('#joy'); j.style.left = joy.x + 'px'; j.style.top = joy.y + 'px'; j.classList.add('on'); return; }
+  if (e.pointerType === 'touch' && !joy.on && e.clientX < innerWidth * .42 && screen === 'walk') { joy.on = true; joy.id = e.pointerId; joy.x = e.clientX; joy.y = e.clientY; joy.dx = joy.dy = 0; const j = $('#joy'); j.style.left = joy.x + 'px'; j.style.top = joy.y + 'px'; j.classList.add('on'); return; }
   drag.set(e.pointerId, { x: e.clientX, y: e.clientY });
   if (drag.size === 2) { const [a, b] = [...drag.values()]; pinch0 = Math.hypot(a.x - b.x, a.y - b.y); }
 });
 // moves and lifts are heard on the whole window: a finger may slide off the canvas onto a button before it lifts
 addEventListener('pointermove', e => {
-  if (e.pointerId === joy.id) { joy.dx = clamp((e.clientX - joy.x) / 50, -1.3, 1.3); joy.dy = clamp((e.clientY - joy.y) / 50, -1.3, 1.3); $('#knob').style.transform = `translate(${joy.dx * 34}px,${joy.dy * 34}px)`; return; }
+  if (joy.on && e.pointerId === joy.id) { joy.dx = clamp((e.clientX - joy.x) / 50, -1.3, 1.3); joy.dy = clamp((e.clientY - joy.y) / 50, -1.3, 1.3); $('#knob').style.transform = `translate(${joy.dx * 34}px,${joy.dy * 34}px)`; return; }
   const p = drag.get(e.pointerId); if (!p) return;
   if (drag.size === 2) { const [a, b] = [...drag.values()]; p.x = e.clientX; p.y = e.clientY; const d = Math.hypot(a.x - b.x, a.y - b.y); if (pinch0) cam.tDist = clamp(cam.tDist * pinch0 / d, 2.5, 40); pinch0 = d; return; }
   cam.tYaw -= (e.clientX - p.x) * .006; cam.tPitch = clamp(cam.tPitch + (e.clientY - p.y) * .004, -.05, 1.25); p.x = e.clientX; p.y = e.clientY; cam.lastTouch = tNow;
 }, true);
-const up = (e: PointerEvent) => { if (e.pointerId === joy.id) releaseJoy(); drag.delete(e.pointerId); pinch0 = 0; };
+const up = (e: PointerEvent) => { if (joy.on && e.pointerId === joy.id) releaseJoy(); drag.delete(e.pointerId); pinch0 = 0; };
 for (const t of ['pointerup', 'pointercancel'] as const) addEventListener(t, up, true);
 cv.addEventListener('lostpointercapture', up);
 // belt and braces for phones: when the last finger leaves the glass, nothing is held, whatever the pointer events said
@@ -168,7 +169,7 @@ if (DEBUG) {
     box.textContent = [
       `screen ${screen}  mode ${w.mode}  quality ${quality}  ticks ${tickCount}  faults ${faults}`,
       `pos ${p.x.toFixed(1)},${p.y.toFixed(1)},${p.z.toFixed(1)}  vel ${w.vel.toFixed(2)}  walkable ${walkable(p.x, p.z)}  free ${walker.free(p.x, p.z)}`,
-      `joy id ${joy.id} d ${joy.dx.toFixed(2)},${joy.dy.toFixed(2)}  drag ${drag.size}  keys ${[...keys].join(',') || '-'}  input ${lastIx.toFixed(2)},${lastIz.toFixed(2)}`,
+      `joy ${joy.on ? 'on' : 'off'} id ${joy.id} d ${joy.dx.toFixed(2)},${joy.dy.toFixed(2)}  drag ${drag.size}  keys ${[...keys].join(',') || '-'}  input ${lastIx.toFixed(2)},${lastIz.toFixed(2)}`,
       `view ${innerWidth}x${innerHeight}  joyZone<${(innerWidth * .42).toFixed(0)}px  audio ${(window as any).AudioContext ? 'y' : 'n'}  ${navigator.userAgent.match(/(CriOS|Version)\/[\d.]+/)?.[0] || ''}`,
       ...dbgLog,
     ].join('\n');
@@ -377,11 +378,11 @@ function tick() {
   if (walking) {
     if (keys.has('KeyA') || keys.has('ArrowLeft')) ix -= 1; if (keys.has('KeyD') || keys.has('ArrowRight')) ix += 1;
     if (keys.has('KeyW') || keys.has('ArrowUp')) iz += 1; if (keys.has('KeyS') || keys.has('ArrowDown')) iz -= 1;
-    if (joy.id >= 0) { ix += joy.dx; iz -= joy.dy; }
+    if (joy.on) { ix += joy.dx; iz -= joy.dy; }
     if ((ix || iz) && walker.s.mode === 'sit' && sittingFor > .4) standUp();
   }
   lastIx = ix; lastIz = iz;
-  const run = keys.has('ShiftLeft') || keys.has('ShiftRight') || Math.hypot(joy.dx, joy.dy) > 1.05;
+  const run = keys.has('ShiftLeft') || keys.has('ShiftRight') || (joy.on && Math.hypot(joy.dx, joy.dy) > 1.05);
   const step = walker.update(dt, walker.s.mode === 'sit' ? 0 : ix, walker.s.mode === 'sit' ? 0 : iz, run, cam.yaw, tNow);
   if (step.stepped) sfx.step(step.surface, season === 'winter');
   if (walker.s.mode === 'boat' && Math.abs(walker.s.boatV) > .5 && Math.sin(walker.s.phase * 2.2) > .98) sfx.oar();
