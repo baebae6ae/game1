@@ -1,0 +1,365 @@
+// The painted valley: ground, water, 기암 peaks, boulders, the waterfall, a footbridge, ford stones,
+// a thatched hut by the lake, a pavilion on the hill, and the special things the 십장생 hunt leads to.
+import * as THREE from 'three';
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+import { groundY, rx, rw, fbm, WATER_Y, LAKE, POOL, HILL, HUT, BRIDGE, FORD, WORLD, PAV, SPOT, bridgeY, lakeE } from './terrain';
+import { groundArt, rockArt, stoneArt, woodArt, tileArt, thatchArt, fallArt, waterArt, mistArt, glowArt, Season } from './paint';
+import { tex, snowy, U } from './mats';
+import { srand, rnd, rr, TAU, clamp, smooth, canvas } from './util';
+
+export type Blocker = { x: number; z: number; r: number };
+export const blockers: Blocker[] = [];
+/** tops of peaks and ledges where pines can cling */
+export const ledges: { x: number; y: number; z: number; s: number }[] = [];
+
+const lam = (o: THREE.MeshLambertMaterialParameters) => new THREE.MeshLambertMaterial(o);
+function add(scene: THREE.Object3D, geo: THREE.BufferGeometry, mat: THREE.Material, shadow = true) {
+  const m = new THREE.Mesh(geo, mat); m.castShadow = shadow; m.receiveShadow = true; scene.add(m); return m;
+}
+/** collects transformed pieces per material and merges them into one mesh each */
+class Batch {
+  parts = new Map<THREE.Material, THREE.BufferGeometry[]>();
+  put(geo: THREE.BufferGeometry, mat: THREE.Material, pos: THREE.Vector3Like, rot: THREE.Euler | null = null, scale: THREE.Vector3Like | number = 1) {
+    const g = geo.index ? geo.toNonIndexed() : geo.clone();
+    const m = new THREE.Matrix4().compose(new THREE.Vector3(pos.x, pos.y, pos.z), new THREE.Quaternion().setFromEuler(rot || new THREE.Euler()), typeof scale === 'number' ? new THREE.Vector3(scale, scale, scale) : new THREE.Vector3(scale.x, scale.y, scale.z));
+    g.applyMatrix4(m); for (const k of Object.keys(g.attributes)) if (k !== 'position' && k !== 'normal' && k !== 'uv') g.deleteAttribute(k);
+    if (!this.parts.has(mat)) this.parts.set(mat, []); this.parts.get(mat)!.push(g);
+  }
+  build(scene: THREE.Object3D, shadow = true) {
+    for (const [mat, gs] of this.parts) add(scene, mergeGeometries(gs), mat, shadow);
+    this.parts.clear();
+  }
+}
+
+// ------------------------------------------------------------ ground
+const GSEG = 230;
+const GROUND_COL: Record<Season, [number, number, number]> = {
+  spring: [.95, .96, .88], summer: [.86, .91, .8], autumn: [.98, .91, .78], winter: [1.06, 1.06, 1.06],
+};
+function buildGround(scene: THREE.Scene) {
+  const size = WORLD * 2;
+  const geo = new THREE.PlaneGeometry(size, size, GSEG, GSEG); geo.rotateX(-Math.PI / 2);
+  const pos = geo.attributes.position as THREE.BufferAttribute, n = pos.count;
+  const info = new Float32Array(n * 3);   // height, river distance, noise
+  for (let i = 0; i < n; i++) {
+    const x = pos.getX(i), z = pos.getZ(i), y = groundY(x, z); pos.setY(i, y);
+    info[i * 3] = y; info[i * 3 + 1] = Math.abs(x - rx(z)); info[i * 3 + 2] = fbm(x * .08 + 9, z * .08);
+  }
+  geo.computeVertexNormals();
+  const col = new THREE.BufferAttribute(new Float32Array(n * 3), 3); geo.setAttribute('color', col);
+  const t = tex(groundArt(), true); t.repeat.set(size / 14, size / 14);
+  const mat = lam({ map: t, vertexColors: true });
+  const mesh = add(scene, geo, mat, false);
+  const nrm = geo.attributes.normal as THREE.BufferAttribute;
+  function paint(season: Season) {
+    const base = GROUND_COL[season];
+    for (let i = 0; i < n; i++) {
+      const y = info[i * 3], nz = info[i * 3 + 2], up = nrm.getY(i);
+      let r = base[0], g = base[1], b = base[2];
+      // dry-brush: patches of darker growth, pale on steep or high rock
+      const k = .9 + nz * .14; r *= k; g *= k; b *= k;
+      const rock = smooth(.86, .62, up) * (season === 'winter' ? .4 : 1), high = smooth(14, 40, y);
+      r += (.74 - r) * Math.max(rock, high * .7); g += (.72 - g) * Math.max(rock, high * .7); b += (.68 - b) * Math.max(rock, high * .7);
+      // sand and pebbles at the water's edge, dark wet bed below it
+      const wet = smooth(WATER_Y + .7, WATER_Y + .05, y); r += (.86 - r) * wet * .8; g += (.83 - g) * wet * .8; b += (.76 - b) * wet * .8;
+      const bed = smooth(WATER_Y, WATER_Y - 1, y); r *= 1 - bed * .5; g *= 1 - bed * .45; b *= 1 - bed * .4;
+      col.setXYZ(i, r, g, b);
+    }
+    col.needsUpdate = true;
+  }
+  return { mesh, paint };
+}
+
+// ------------------------------------------------------------ water (one sheet at the river's level; the ground hides it where it is dry)
+function heightTex() {
+  const N = 384, data = new Uint8Array(N * N * 4);
+  for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) {
+    const x = (i + .5) / N * WORLD * 2 - WORLD, z = (j + .5) / N * WORLD * 2 - WORLD;
+    const v = clamp((groundY(x, z) + 4.5) / 6, 0, 1) * 255, k = (j * N + i) * 4;
+    data[k] = v; data[k + 1] = clamp(1 - lakeE(x, z), 0, 1) * 255; data[k + 2] = 0; data[k + 3] = 255;
+  }
+  const t = new THREE.DataTexture(data, N, N); t.magFilter = t.minFilter = THREE.LinearFilter; t.needsUpdate = true; return t;
+}
+function buildWater(scene: THREE.Scene) {
+  const rip = tex(waterArt(), true); rip.colorSpace = THREE.NoColorSpace;
+  const uniforms = THREE.UniformsUtils.merge([THREE.UniformsLib.fog, {
+    uTime: U.time, uH: { value: heightTex() }, uRip: { value: rip }, uWorld: { value: WORLD },
+    uDeep: { value: new THREE.Color(0x3c5054) }, uShal: { value: new THREE.Color(0x7f948f) }, uSky: { value: new THREE.Color(0xebe3d1) }, uInk: { value: new THREE.Color(0x2a2a30) },
+    uLight: { value: 1 },
+  }]);
+  uniforms.uTime = U.time;
+  const mat = new THREE.ShaderMaterial({
+    uniforms, fog: true, transparent: true, depthWrite: false,
+    vertexShader: `
+      #include <fog_pars_vertex>
+      varying vec3 vW;
+      void main() { vec4 w = modelMatrix * vec4(position, 1.); vW = w.xyz; vec4 mvPosition = viewMatrix * w; gl_Position = projectionMatrix * mvPosition;
+        #include <fog_vertex>
+      }`,
+    fragmentShader: `
+      #include <fog_pars_fragment>
+      uniform float uTime, uWorld, uLight; uniform sampler2D uH, uRip; uniform vec3 uDeep, uShal, uSky, uInk;
+      varying vec3 vW;
+      void main() {
+        vec2 huv = (vW.xz + uWorld) / (2. * uWorld);
+        vec4 h = texture2D(uH, huv);
+        float g = h.r * 6. - 4.5, dep = ${WATER_Y.toFixed(2)} - g, lake = h.g;
+        if (dep < -.05) discard;
+        float flow = (1. - smoothstep(0., .3, lake)) * (vW.z < -118. ? 0. : 1.);
+        vec2 uv = vW.xz * .045; uv.y -= uTime * .09 * flow; uv.x += uTime * .004;
+        float r1 = texture2D(uRip, uv).r, r2 = texture2D(uRip, vW.xz * .021 + vec2(uTime * .006, -uTime * .04 * flow)).r;
+        vec3 col = mix(uShal, uDeep, smoothstep(.0, 1.4, dep));
+        col *= mix(.78, 1.04, r1 * r2);
+        vec3 V = normalize(cameraPosition - vW); float fres = pow(1. - clamp(V.y, 0., 1.), 3.);
+        col = mix(col, uSky, fres * .3) * uLight;
+        // an ink stroke along the shore, with a pale band just inside it
+        float shore = 1. - smoothstep(.0, .09, dep), foam = smoothstep(.06, .12, dep) * (1. - smoothstep(.12, .3, dep));
+        col = mix(col, vec3(.96, .95, .92) * uLight, foam * .35 * (.6 + r1 * .4));
+        col = mix(col, uInk, shore * .75);
+        gl_FragColor = vec4(col, mix(.82, .94, smoothstep(0., 1.5, dep)));
+        #include <fog_fragment>
+      }`,
+  });
+  const geo = new THREE.PlaneGeometry(WORLD * 2, WORLD * 2, 1, 1); geo.rotateX(-Math.PI / 2);
+  const m = new THREE.Mesh(geo, mat); m.position.y = WATER_Y; m.renderOrder = 2; scene.add(m);
+  return mat;
+}
+
+// ------------------------------------------------------------ 기암: tall rock pillars in the manner of a 산수화
+function peakGeo(R: number, H: number, seed: number) {
+  const pts: THREE.Vector2[] = [], N = 30;
+  for (let i = 0; i <= N; i++) {
+    const t = i / N; let r = R * (1 - .5 * t) * (1 + .22 * Math.sin(Math.PI * t * 1.2));
+    if (t > .84) r *= Math.sqrt(Math.max(0, 1 - Math.pow((t - .84) / .16, 2)));
+    pts.push(new THREE.Vector2(Math.max(r, .001), H * t + (t > .84 ? R * .25 * (t - .84) / .16 : 0)));
+  }
+  const g = new THREE.LatheGeometry(pts, 26);
+  const p = g.attributes.position as THREE.BufferAttribute, lean = rr(-.25, .25), lean2 = rr(-.25, .25);
+  for (let i = 0; i < p.count; i++) {
+    const x = p.getX(i), y = p.getY(i), z = p.getZ(i), a = Math.atan2(z, x), t = y / H;
+    let f = 1 + .3 * fbm(Math.cos(a) * 1.3 + seed, Math.sin(a) * 1.3 + t * 3.5) + .14 * fbm(a * 4 + seed, t * 14);
+    f *= 1 - .07 * Math.max(0, Math.sin(t * 26 + seed));     // ledges
+    p.setXYZ(i, x * f + lean * t * t * H * .2, y, z * f + lean2 * t * t * H * .2);
+  }
+  g.computeVertexNormals(); return g;
+}
+function boulderGeo(seed: number) {
+  const g = new THREE.IcosahedronGeometry(1, 3), p = g.attributes.position as THREE.BufferAttribute;
+  for (let i = 0; i < p.count; i++) { const v = new THREE.Vector3().fromBufferAttribute(p, i); const f = 1 + .3 * fbm(v.x * 1.4 + seed, v.y * 1.4 + v.z * 1.1); v.multiplyScalar(f); if (v.y < -.2) v.y = -.2 + (v.y + .2) * .3; p.setXYZ(i, v.x, v.y * .75, v.z); }
+  g.computeVertexNormals(); return g;
+}
+function buildPeaks(b: Batch) {
+  const mats = [0, 1, 2].map(i => { const t = tex(rockArt(i * 31 + 5)); return snowy(lam({ map: t })); });
+  srand(77);
+  const list: [number, number, number, number][] = [
+    [POOL.x - 19, -122, 42, 7.5], [POOL.x + 17, -121, 36, 6.5], [POOL.x - 34, -136, 58, 11], [POOL.x + 30, -138, 62, 11], [POOL.x + 4, -152, 74, 15], [POOL.x - 58, -128, 50, 10], [POOL.x + 56, -126, 46, 9],
+    [LAKE.x + 18, LAKE.z + 10, 15, 3.6], [LAKE.x - 16, LAKE.z + 13, 21, 4.2], [LAKE.x - 4, LAKE.z + 20, 11, 3],
+    [-34, 150, 52, 11], [18, 160, 70, 14], [52, 146, 46, 10], [-70, 128, 40, 9], [76, 120, 44, 9],
+  ];
+  for (const z of [-92, -58, -24, 28, 50, 90]) list.push([rx(z) - 58 - rnd() * 14, z + rr(-6, 6), rr(30, 50), rr(6, 10)]);
+  for (const z of [-92, -66, 40, 66, 92]) list.push([rx(z) + 60 + rnd() * 14, z + rr(-6, 6), rr(30, 52), rr(6, 10)]);
+  for (const z of [-40, 10]) list.push([HILL.x + 34 + rnd() * 10, z, rr(40, 56), rr(8, 11)]);
+  list.forEach(([x, z, h, r], i) => {
+    const y = groundY(x, z) - 2, g = peakGeo(r, h, i * 3.1);
+    b.put(g, mats[i % 3], { x, y, z }, new THREE.Euler(0, rnd() * TAU, 0));
+    ledges.push({ x, y: y + h * .97 + r * .2, z, s: clamp(h / 30, .5, 1.6) });
+    for (let k = 0; k < 3; k++) { const a = rnd() * TAU, t = .45 + rnd() * .35; ledges.push({ x: x + Math.cos(a) * r * (1 - .5 * t) * .95, y: y + h * t, z: z + Math.sin(a) * r * (1 - .5 * t) * .95, s: .45 + rnd() * .4 }); }
+    if (Math.hypot(x - rx(z), 0) < 70 || i < 10) blockers.push({ x, z, r: r * 1.05 });
+  });
+  // boulders along the water and at the foot of the cliff
+  const smat = snowy(lam({ map: tex(stoneArt(176)) }));
+  const bg = [0, 1, 2, 3].map(i => boulderGeo(i * 7.7));
+  for (let i = 0; i < 90; i++) {
+    const z = rr(-118, 76), side = rnd() < .5 ? -1 : 1, d = rw(z) * rr(.6, 1.6), x = rx(z) + side * d, s = rr(.5, 1.9);
+    if (Math.abs(z - BRIDGE.z) < 4 || Math.abs(z - FORD.z) < 3) continue;
+    b.put(bg[i % 4], smat, { x, y: groundY(x, z) - s * .2, z }, new THREE.Euler(0, rnd() * TAU, 0), { x: s * rr(.8, 1.4), y: s, z: s * rr(.8, 1.3) });
+    if (s > .9 && groundY(x, z) > WATER_Y) blockers.push({ x, z, r: s * .9 });
+  }
+  for (let i = 0; i < 26; i++) { const a = rr(-.9, .9) + Math.PI * 1.5, r = POOL.r * rr(.8, 1.3), x = POOL.x + Math.cos(a) * r, z = POOL.z + Math.sin(a) * r * .8 - 2, s = rr(1, 2.8); b.put(bg[i % 4], smat, { x, y: groundY(x, z) - .4, z }, new THREE.Euler(0, rnd() * TAU, 0), s); }
+  // the turtle's sunning rock in the lake
+  b.put(bg[1], smat, { x: SPOT.turtle.x, y: WATER_Y - .6, z: SPOT.turtle.z }, null, { x: 2.2, y: 1.1, z: 1.6 });
+  return smat;
+}
+/** 괴석: a tall rock worn through with holes, like a scholar's stone */
+function holeyRock(b: Batch, mat: THREE.Material) {
+  const { x, z } = SPOT.rock, y = groundY(x, z);
+  const parts: THREE.BufferGeometry[] = [];
+  srand(5);
+  for (let i = 0; i < 5; i++) {
+    const g = new THREE.TorusGeometry(rr(.7, 1.1), rr(.35, .55), 10, 18), p = g.attributes.position as THREE.BufferAttribute;
+    for (let k = 0; k < p.count; k++) { const v = new THREE.Vector3().fromBufferAttribute(p, k); v.multiplyScalar(1 + .25 * fbm(v.x * 2 + i, v.y * 2 + v.z)); p.setXYZ(k, v.x, v.y, v.z); }
+    g.computeVertexNormals();
+    g.applyMatrix4(new THREE.Matrix4().compose(new THREE.Vector3(rr(-.5, .5), .9 + i * .85, rr(-.3, .3)), new THREE.Quaternion().setFromEuler(new THREE.Euler(rr(-.6, .6), rr(0, TAU), rr(-.6, .6) + Math.PI / 2 * (i % 2))), new THREE.Vector3(1, 1.3, 1)));
+    parts.push(g.toNonIndexed());
+  }
+  const base = boulderGeo(3).toNonIndexed(); base.scale(1.5, 1.2, 1.3); parts.push(base);
+  for (const p of parts) for (const k of Object.keys(p.attributes)) if (!['position', 'normal', 'uv'].includes(k)) p.deleteAttribute(k);
+  b.put(mergeGeometries(parts), mat, { x, y, z }, new THREE.Euler(0, .6, 0));
+  blockers.push({ x, z, r: 1.6 });
+}
+
+// ------------------------------------------------------------ waterfall
+function buildFall(scene: THREE.Scene) {
+  const t = tex(fallArt(), true); t.colorSpace = THREE.NoColorSpace;
+  const x0 = POOL.x, W = 5.5, rows = 24, geo = new THREE.BufferGeometry(), pos: number[] = [], uv: number[] = [], idx: number[] = [];
+  for (let j = 0; j <= rows; j++) {
+    const s = j / rows, z = -129 + s * 14.5, y = Math.max(WATER_Y, groundY(x0, z) + .8 * (1 - s)) + .5;
+    for (const u of [-1, 1]) { pos.push(x0 + u * W / 2 * (1 + s * .5), y, z + 1); uv.push(u * .5 + .5, s * 3); }
+    if (j) { const a = (j - 1) * 2; idx.push(a, a + 1, a + 2, a + 1, a + 3, a + 2); }
+  }
+  geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); geo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); geo.setIndex(idx);
+  const mat = new THREE.ShaderMaterial({
+    uniforms: THREE.UniformsUtils.merge([THREE.UniformsLib.fog, { uMap: { value: t }, uLight: { value: 1 } }]), fog: true, transparent: true, depthWrite: false, side: THREE.DoubleSide,
+    vertexShader: `#include <fog_pars_vertex>
+      varying vec2 vUv; void main() { vUv = uv; vec4 mvPosition = modelViewMatrix * vec4(position, 1.); gl_Position = projectionMatrix * mvPosition;
+      #include <fog_vertex>
+      }`,
+    fragmentShader: `#include <fog_pars_fragment>
+      uniform sampler2D uMap; uniform float uTime, uLight; varying vec2 vUv;
+      void main() { float a = texture2D(uMap, vec2(vUv.x, vUv.y * .6 - uTime * 1.1)).r * .7 + texture2D(uMap, vec2(vUv.x * 1.7 + .3, vUv.y * .9 - uTime * 1.6)).r * .5;
+        float edge = smoothstep(0., .18, vUv.x) * smoothstep(1., .82, vUv.x);
+        gl_FragColor = vec4(vec3(.95, .96, .96) * uLight, clamp(a, 0., 1.) * edge * .92);
+        #include <fog_fragment>
+      }`,
+  });
+  mat.uniforms.uTime = U.time;
+  const m = new THREE.Mesh(geo, mat); m.renderOrder = 3; scene.add(m);
+  return mat;
+}
+
+// ------------------------------------------------------------ bridge, ford, hut, pavilion
+function buildBridge(b: Batch, wood: THREE.Material, dark: THREE.Material) {
+  const bx = rx(BRIDGE.z), plank = new THREE.BoxGeometry(.36, .1, BRIDGE.w * 2), post = new THREE.CylinderGeometry(.07, .08, 1, 6);
+  for (let u = -BRIDGE.half; u <= BRIDGE.half; u += .4) {
+    const y = bridgeY(u), s = (bridgeY(u + .1) - bridgeY(u - .1)) / .2;
+    b.put(plank, wood, { x: bx + u, y: y - .05, z: BRIDGE.z }, new THREE.Euler(0, 0, Math.atan(s)));
+  }
+  for (const side of [-1, 1]) {
+    const pts: THREE.Vector3[] = [];
+    for (let u = -BRIDGE.half; u <= BRIDGE.half + .01; u += .5) pts.push(new THREE.Vector3(bx + u, bridgeY(u) + .85, BRIDGE.z + side * (BRIDGE.w - .05)));
+    b.put(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 40, .05, 5), dark, { x: 0, y: 0, z: 0 });
+    for (let u = -BRIDGE.half + .3; u <= BRIDGE.half; u += 1.6) b.put(post, dark, { x: bx + u, y: bridgeY(u) + .4, z: BRIDGE.z + side * (BRIDGE.w - .05) }, null, { x: 1, y: .9, z: 1 });
+  }
+  const pier = new THREE.CylinderGeometry(.16, .18, 3, 7);
+  for (const u of [-2.6, 2.6]) for (const side of [-1, 1]) b.put(pier, dark, { x: bx + u, y: bridgeY(u) - 1.5, z: BRIDGE.z + side * .8 });
+}
+function buildFord(b: Batch, mat: THREE.Material) {
+  const fx = rx(FORD.z), w = rw(FORD.z) * 1.3, g = new THREE.CylinderGeometry(.55, .62, .5, 9);
+  srand(3); for (let u = -w; u <= w; u += 1.05) b.put(g, mat, { x: fx + u + rr(-.1, .1), y: WATER_Y - .02, z: FORD.z + rr(-.2, .2) }, new THREE.Euler(0, rnd() * 3, 0), { x: rr(.9, 1.2), y: 1, z: rr(.85, 1.1) });
+}
+/** a hexagonal pavilion roof: six eaves that sweep up at each corner */
+function hexRoofGeo(R: number, H: number, lift: number) {
+  const nr = 14, na = 72, pos: number[] = [], uv: number[] = [], idx: number[] = [];
+  for (let j = 0; j <= nr; j++) for (let i = 0; i <= na; i++) {
+    const t = j / nr, a = i / na * TAU, sect = ((a % (TAU / 6)) + TAU / 6) % (TAU / 6) - TAU / 12, hexR = R * Math.cos(TAU / 12) / Math.cos(sect);
+    const r = hexR * (1 - t), corner = Math.pow(Math.abs(Math.cos(3 * a)), 10);
+    pos.push(Math.cos(a) * r, H * Math.pow(t, 1.8) + lift * corner * Math.pow(1 - t, 2.2), Math.sin(a) * r); uv.push(a * R / 1.4, (1 - t) * R / 1.4);
+    if (i && j) { const p = (j - 1) * (na + 1) + i - 1, c = p + na + 1; idx.push(p, p + 1, c, p + 1, c + 1, c); }
+  }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setIndex(idx); g.computeVertexNormals();
+  return g;
+}
+function bandArt() {
+  const [c, g] = canvas(512, 64);
+  g.fillStyle = '#2e7a63'; g.fillRect(0, 0, 512, 64); g.fillStyle = '#284b78'; g.fillRect(0, 0, 512, 8); g.fillRect(0, 56, 512, 8);
+  for (let x = 32; x < 512; x += 64) { g.fillStyle = '#b23a2e'; g.beginPath(); g.arc(x, 32, 16, 0, TAU); g.fill(); g.fillStyle = '#f2ead6'; g.beginPath(); g.arc(x, 32, 7, 0, TAU); g.fill(); }
+  return c;
+}
+function buildPavilion(b: Batch, wood: THREE.Material, stone: THREE.Material) {
+  const { x, z, y } = PAV, R = 2.9;
+  b.put(new THREE.CylinderGeometry(R + .5, R + .7, 1.3, 6), stone, { x, y: y - .7, z }, new THREE.Euler(0, Math.PI / 6, 0));
+  const floor = lam({ map: tex(woodArt('#8a6446')) });
+  b.put(new THREE.CylinderGeometry(R, R, .18, 6), floor, { x, y: y - .08, z }, new THREE.Euler(0, Math.PI / 6, 0));
+  const pillar = new THREE.CylinderGeometry(.13, .15, 2.7, 8);
+  for (let i = 0; i < 6; i++) { const a = i / 6 * TAU, px = x + Math.cos(a) * (R - .25), pz = z + Math.sin(a) * (R - .25); b.put(pillar, wood, { x: px, y: y + 1.35, z: pz }); blockers.push({ x: px, z: pz, r: .3 }); }
+  const band = lam({ map: tex(bandArt(), true) }); (band.map as THREE.Texture).repeat.set(3, 1);
+  b.put(new THREE.CylinderGeometry(R - .1, R - .1, .35, 6, 1, true), band, { x, y: y + 2.75, z }, new THREE.Euler(0, Math.PI / 6, 0));
+  const tile = tex(tileArt(), true); const roofM = snowy(lam({ map: tile, side: THREE.DoubleSide }), 1.2);
+  b.put(hexRoofGeo(R + 1.4, 1.9, .75), roofM, { x, y: y + 2.85, z }, new THREE.Euler(0, Math.PI / 6, 0));
+  b.put(new THREE.SphereGeometry(.22, 10, 8), wood, { x, y: y + 4.85, z });
+  b.put(new THREE.CylinderGeometry(.04, .12, .7, 6), wood, { x, y: y + 5.2, z });
+  // a low rail between the posts, open on the side toward the valley
+  for (let i = 0; i < 6; i++) { if (i === 2) continue; const a0 = i / 6 * TAU, a1 = (i + 1) / 6 * TAU; const p0 = new THREE.Vector3(x + Math.cos(a0) * (R - .25), y + .55, z + Math.sin(a0) * (R - .25)), p1 = new THREE.Vector3(x + Math.cos(a1) * (R - .25), y + .55, z + Math.sin(a1) * (R - .25)); b.put(new THREE.TubeGeometry(new THREE.LineCurve3(p0, p1), 1, .05, 5), wood, { x: 0, y: 0, z: 0 }); }
+}
+function buildHut(b: Batch, wood: THREE.Material, stone: THREE.Material) {
+  const { x, z, rot } = HUT, y = groundY(x, z), e = new THREE.Euler(0, rot, 0), q = new THREE.Quaternion().setFromEuler(e);
+  const at = (lx: number, ly: number, lz: number) => { const v = new THREE.Vector3(lx, ly, lz).applyQuaternion(q); return { x: x + v.x, y: y + ly, z: z + v.z }; };
+  const mud = lam({ color: 0xd9ccb0 }), paper = lam({ color: 0xf2ecdf }), thatch = snowy(lam({ map: tex(thatchArt(), true) }), 1.3);
+  b.put(new THREE.BoxGeometry(7.2, .5, 4.6), stone, at(0, .1, 0), e);
+  b.put(new THREE.BoxGeometry(6.4, 2.2, 3.6), mud, at(0, 1.45, -.2), e);
+  for (const lx of [-2.2, 0, 2.2]) b.put(new THREE.BoxGeometry(1.1, 1.5, .06), paper, at(lx, 1.45, 1.62), e);
+  for (const lx of [-3.1, -1.1, 1.1, 3.1]) b.put(new THREE.BoxGeometry(.18, 2.4, .18), wood, at(lx, 1.5, 1.6), e);
+  b.put(new THREE.BoxGeometry(6.6, .16, .2), wood, at(0, 2.6, 1.6), e);
+  b.put(new THREE.BoxGeometry(6.2, .14, 1.1), lam({ map: tex(woodArt('#8a6446')) }), at(0, .75, 2.1), e);   // 툇마루
+  const roof = new THREE.SphereGeometry(1, 24, 12, 0, TAU, 0, Math.PI / 2);
+  b.put(roof, thatch, at(0, 2.5, -.15), e, { x: 4.7, y: 1.35, z: 3.35 });
+  b.put(new THREE.TorusGeometry(1, .07, 4, 32), wood, at(0, 2.6, -.15), new THREE.Euler(Math.PI / 2, 0, -rot), { x: 4.65, y: 3.3, z: 1 });
+  // 장독: three onggi jars beside the hut
+  const jar = new THREE.LatheGeometry([[.001, 0], [.32, .02], [.5, .35], [.52, .55], [.4, .85], [.28, .92], [.3, .98], [.001, 1]].map(([a, c]) => new THREE.Vector2(a, c)), 16);
+  const onggi = lam({ color: 0x4a3024 });
+  [[-4.6, .9, 1], [-5.4, .2, .8], [-4.8, -.7, .65]].forEach(([lx, lz, s]) => b.put(jar, onggi, at(lx, .02, lz), null, { x: s * 1.1, y: s * 1.1, z: s * 1.1 }));
+  // a woven twig fence (사립) on the lake side
+  const stick = new THREE.CylinderGeometry(.03, .04, 1.1, 5);
+  for (let u = -6; u <= 6; u += .25) { if (Math.abs(u) < .9) continue; b.put(stick, wood, at(u, .5, 5.4 + Math.sin(u * .4) * .3), new THREE.Euler(rr(-.06, .06), 0, rr(-.06, .06))); }
+  for (const [lx, lz] of [[0, -.2], [-2.4, -.2], [2.4, -.2]]) { const p = at(lx, 0, lz); blockers.push({ x: p.x, z: p.z, r: 2.1 }); }
+  for (const [lx, lz] of [[-4.8, .2]]) { const p = at(lx, 0, lz); blockers.push({ x: p.x, z: p.z, r: 1 }); }
+}
+/** 불로초: a glossy 영지 mushroom glowing faintly among the bamboo */
+function buildHerb(scene: THREE.Scene) {
+  const { x, z } = SPOT.herb, y = groundY(x, z), grp = new THREE.Group(); grp.position.set(x, y, z); scene.add(grp);
+  const cap = new THREE.SphereGeometry(1, 18, 8, 0, TAU, 0, Math.PI / 2); const capM = lam({ color: 0x8a2a1c, emissive: 0x2a0806 });
+  const stem = new THREE.CylinderGeometry(.03, .05, .3, 6), stemM = lam({ color: 0x4a2a1a });
+  [[0, 0, .26, .28], [.22, .1, .18, .2], [-.15, .16, .15, .14]].forEach(([lx, lz, s, h]) => {
+    const c = new THREE.Mesh(cap, capM); c.scale.set(s, s * .32, s * .8); c.position.set(lx, h, lz); c.rotation.z = rr(-.2, .2); grp.add(c);
+    const st = new THREE.Mesh(stem, stemM); st.position.set(lx, h / 2, lz); grp.add(st);
+  });
+  const glow = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex(glowArt(255, 210, 140)), transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, opacity: .5 }));
+  glow.scale.setScalar(1.6); glow.position.y = .3; grp.add(glow);
+  return { grp, glow };
+}
+/** the boat moored at the lake's north shore */
+export function boatMesh() {
+  const g = new THREE.Group();
+  const shape = new THREE.Shape(); shape.moveTo(-2.1, 0); shape.quadraticCurveTo(-1.4, -.62, 0, -.66); shape.quadraticCurveTo(1.4, -.62, 2.2, 0); shape.quadraticCurveTo(1.4, .62, 0, .66); shape.quadraticCurveTo(-1.4, .62, -2.1, 0);
+  const hull = new THREE.ExtrudeGeometry(shape, { depth: .45, bevelEnabled: false }); hull.rotateX(Math.PI / 2); hull.translate(0, .2, 0);
+  const wood = lam({ map: tex(woodArt('#5a3e2a')) });
+  const h = new THREE.Mesh(hull, wood); h.castShadow = true; g.add(h);
+  const inner = new THREE.Mesh(new THREE.BoxGeometry(2.6, .06, .8), lam({ color: 0x7a5a40 })); inner.position.y = -.05; g.add(inner);
+  const oar = new THREE.Mesh(new THREE.CylinderGeometry(.035, .035, 3.2, 5), lam({ color: 0x3a2a20 })); oar.rotation.z = 1.35; oar.rotation.y = .3; oar.position.set(-1.7, .3, .3); g.add(oar);
+  return g;
+}
+
+// ------------------------------------------------------------ mist bands that drift between the peaks (thin near the eye, thick far off)
+function buildMist(scene: THREE.Scene) {
+  const layers: THREE.Mesh[] = [];
+  [[2.4, .6, 2], [7, .5, 3], [14, .42, 4], [24, .36, 5]].forEach(([h, op, sd]) => {
+    const t = tex(mistArt(sd), true); t.repeat.set(3, 9);
+    const mat = new THREE.ShaderMaterial({
+      uniforms: { uMap: { value: t }, uOp: { value: op }, uCol: { value: new THREE.Color(1, 1, 1) }, uOff: { value: new THREE.Vector2() } }, transparent: true, depthWrite: false,
+      vertexShader: 'varying vec2 vUv; varying float vD; void main(){ vUv = uv; vec4 mv = modelViewMatrix * vec4(position, 1.); vD = -mv.z; gl_Position = projectionMatrix * mv; }',
+      fragmentShader: 'uniform sampler2D uMap; uniform float uOp; uniform vec3 uCol; uniform vec2 uOff; varying vec2 vUv; varying float vD; void main(){ vec4 t = texture2D(uMap, vUv * vec2(3., 9.) + uOff); float a = t.a * uOp * smoothstep(18., 70., vD); if (a < .004) discard; gl_FragColor = vec4(uCol, a); }',
+    });
+    const m = new THREE.Mesh(new THREE.PlaneGeometry(WORLD * 2.4, WORLD * 2.4), mat);
+    m.rotation.x = -Math.PI / 2; m.position.y = h; m.renderOrder = 5; m.userData.base = op; scene.add(m); layers.push(m);
+  });
+  return layers;
+}
+
+export function buildWorld(scene: THREE.Scene) {
+  const b = new Batch();
+  const ground = buildGround(scene);
+  const water = buildWater(scene);
+  const smat = buildPeaks(b);
+  holeyRock(b, snowy(lam({ map: tex(stoneArt(160)) })));
+  const fall = buildFall(scene);
+  const wood = lam({ map: tex(woodArt('#5c3b27')) }), dark = lam({ color: 0x3a2a22 });
+  buildBridge(b, lam({ map: tex(woodArt('#7a5638')) }), dark);
+  buildFord(b, smat);
+  buildPavilion(b, wood, smat);
+  buildHut(b, wood, smat);
+  b.build(scene);
+  const herb = buildHerb(scene);
+  const mist = buildMist(scene);
+  return { ground, water, fall, herb, mist };
+}
+export type World = ReturnType<typeof buildWorld>;
