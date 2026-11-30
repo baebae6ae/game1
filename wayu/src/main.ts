@@ -130,7 +130,7 @@ const joy = { id: -1, x: 0, y: 0, dx: 0, dy: 0 }, drag = new Map<number, { x: nu
 let pinch0 = 0;
 function releaseJoy() { joy.id = -1; joy.dx = joy.dy = 0; $('#joy').classList.remove('on'); $('#knob').style.transform = ''; }
 /** forget every finger: used whenever we can tell no finger is really down any more */
-function releaseAll() { releaseJoy(); drag.clear(); pinch0 = 0; }
+function releaseAll() { if (joy.id >= 0 || drag.size) dbgEv('releaseAll'); releaseJoy(); drag.clear(); pinch0 = 0; }
 cv.addEventListener('pointerdown', e => {
   // the first finger of a new touch means nothing else is held: drop anything left over from a lift we never heard
   if (e.pointerType === 'touch' && e.isPrimary) releaseAll();
@@ -151,7 +151,29 @@ for (const t of ['pointerup', 'pointercancel'] as const) addEventListener(t, up,
 cv.addEventListener('lostpointercapture', up);
 // belt and braces for phones: when the last finger leaves the glass, nothing is held, whatever the pointer events said
 for (const t of ['touchend', 'touchcancel'] as const) addEventListener(t, e => { if ((e as TouchEvent).touches.length === 0) releaseAll(); }, { capture: true, passive: true });
-addEventListener('blur', releaseAll); document.addEventListener('visibilitychange', () => { if (document.hidden) releaseAll(); });
+addEventListener('blur', () => { dbgEv('blur'); releaseAll(); }); document.addEventListener('visibilitychange', () => { if (document.hidden) releaseAll(); });
+// ---- diagnostics (open the page with ?debug=1): what the phone actually sends, and what the game makes of it
+const DEBUG = /[?&]debug/.test(location.search);
+const dbgLog: string[] = [];
+function dbgEv(s: string) { if (!DEBUG) return; dbgLog.unshift(`${(performance.now() / 1000).toFixed(1)} ${s}`); dbgLog.length = Math.min(dbgLog.length, 9); }
+if (DEBUG) {
+  const tgt = (e: Event) => { const t = e.target as HTMLElement; return t === cv ? 'canvas' : t?.id ? '#' + t.id : t?.className ? '.' + String(t.className).split(' ')[0] : t?.tagName?.toLowerCase() || '?'; };
+  for (const t of ['pointerdown', 'pointerup', 'pointercancel', 'lostpointercapture', 'touchstart', 'touchend', 'touchcancel'])
+    addEventListener(t, e => { const pe = e as PointerEvent, te = e as TouchEvent; dbgEv(`${t.replace('pointer', 'p.').replace('touch', 't.')} ${tgt(e)}${pe.pointerId !== undefined ? ' id' + pe.pointerId + (pe.isPrimary ? 'P' : '') + ' ' + pe.pointerType : ''}${te.touches ? ' n' + te.touches.length : ''}`); }, true);
+  const box = document.createElement('pre'); box.id = 'dbg';
+  box.style.cssText = 'position:absolute;left:4px;top:56px;z-index:60;margin:0;padding:4px 6px;font:10px/1.3 ui-monospace,Menlo,monospace;color:#1b1820;background:rgba(244,239,227,.88);border:1px solid rgba(27,24,32,.3);pointer-events:none;white-space:pre;max-width:70vw;overflow:hidden';
+  app.appendChild(box);
+  setInterval(() => {
+    const w = walker.s, p = w.pos;
+    box.textContent = [
+      `screen ${screen}  mode ${w.mode}  quality ${quality}  ticks ${tickCount}  faults ${faults}`,
+      `pos ${p.x.toFixed(1)},${p.y.toFixed(1)},${p.z.toFixed(1)}  vel ${w.vel.toFixed(2)}  walkable ${walkable(p.x, p.z)}  free ${walker.free(p.x, p.z)}`,
+      `joy id ${joy.id} d ${joy.dx.toFixed(2)},${joy.dy.toFixed(2)}  drag ${drag.size}  keys ${[...keys].join(',') || '-'}  input ${lastIx.toFixed(2)},${lastIz.toFixed(2)}`,
+      `view ${innerWidth}x${innerHeight}  joyZone<${(innerWidth * .42).toFixed(0)}px  audio ${(window as any).AudioContext ? 'y' : 'n'}  ${navigator.userAgent.match(/(CriOS|Version)\/[\d.]+/)?.[0] || ''}`,
+      ...dbgLog,
+    ].join('\n');
+  }, 250);
+}
 cv.addEventListener('wheel', e => { e.preventDefault(); cam.tDist = clamp(cam.tDist * (1 + Math.sign(e.deltaY) * .1), 2.5, 40); cam.lastTouch = tNow; }, { passive: false });
 
 // ------------------------------------------------------------ UI
@@ -338,7 +360,9 @@ function frame(now: number) {
   guard(() => post.render(scene, camera));
   if (pendingPhoto) { pendingPhoto = false; guard(photo); }
 }
+let tickCount = 0, lastIx = 0, lastIz = 0;
 function tick() {
+  tickCount++;
   const dt = Math.min(clock.getDelta(), 1 / 20); tNow += dt; U.time.value = tNow;
   const walking = screen === 'walk';
   if (lastSeason !== season) { setSeason(season); lastSeason = season; }
@@ -356,6 +380,7 @@ function tick() {
     if (joy.id >= 0) { ix += joy.dx; iz -= joy.dy; }
     if ((ix || iz) && walker.s.mode === 'sit' && sittingFor > .4) standUp();
   }
+  lastIx = ix; lastIz = iz;
   const run = keys.has('ShiftLeft') || keys.has('ShiftRight') || Math.hypot(joy.dx, joy.dy) > 1.05;
   const step = walker.update(dt, walker.s.mode === 'sit' ? 0 : ix, walker.s.mode === 'sit' ? 0 : iz, run, cam.yaw, tNow);
   if (step.stepped) sfx.step(step.surface, season === 'winter');
