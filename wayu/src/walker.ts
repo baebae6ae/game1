@@ -143,6 +143,12 @@ export function buildWalker(scene: THREE.Scene) {
     sit(a: Act = 'look') { if (s.mode === 'walk' || s.mode === 'sit') { s.mode = 'sit'; s.act = a; } },
     eat(col: number) { (f.food.material as THREE.MeshLambertMaterial).color.setHex(col); s.eatT = 2.4; },
     stand() { if (s.mode === 'sit') s.mode = 'walk'; },
+    /** can a walker standing here step away in a few directions? (guards a remembered spot that has become a trap) */
+    free(x: number, z: number) {
+      let n = 0;
+      for (let k = 0; k < 8; k++) { const a = k / 8 * TAU, [nx, nz] = resolve(x + Math.sin(a) * 1.2, z + Math.cos(a) * 1.2); if (walkable(nx, nz) && Math.hypot(nx - x, nz - z) > .6) n++; }
+      return n >= 3;
+    },
     nearBoat() { return s.mode === 'walk' && Math.hypot(s.pos.x - boat.position.x, s.pos.z - boat.position.z) < 3.4; },
     board() { s.mode = 'boat'; s.boatYaw = boat.rotation.y + Math.PI / 2; s.boatV = 0; },
     /** step ashore onto the nearest walkable ground */

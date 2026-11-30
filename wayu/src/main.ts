@@ -3,7 +3,7 @@
 // food by the paths, the time / season / weather controls, picture-taking, and remembers where you left off.
 import './style.css';
 import * as THREE from 'three';
-import { buildWorld } from './world';
+import { buildWorld, blockers } from './world';
 import { buildFlora } from './flora';
 import { buildSky, Weather } from './sky';
 import { buildWalker, Act } from './walker';
@@ -63,7 +63,14 @@ type Screen = 'title' | 'intro' | 'walk';
 let screen: Screen = 'title', season: Season = save.season, weather: Weather = save.weather, hour = save.hour, flow = save.flow;
 let camBlend = 0, tNow = 0, sittingFor = 0, placeName = '', pendingPhoto = false, toastTO = 0, saveT = 0, actT = 0;
 const cam = { yaw: 0, pitch: .3, dist: 9, tYaw: 0, tPitch: .3, tDist: 9, target: new THREE.Vector3(), lastTouch: -99, orbit: 0 };
-function go(s: Screen) { screen = s; app.dataset.screen = s; }
+function go(s: Screen) {
+  screen = s; app.dataset.screen = s;
+  if (s === 'walk') {
+    // start the walk clean: nothing held down, no joystick, and focus off the button that was just pressed
+    keys.clear(); joy.id = -1; joy.dx = joy.dy = 0; drag.clear(); $('#joy').classList.remove('on');
+    (document.activeElement as HTMLElement | null)?.blur?.(); cv.focus({ preventScroll: true });
+  }
+}
 
 // ------------------------------------------------------------ input
 const keys = new Set<string>();
@@ -248,6 +255,9 @@ function frame() {
   if (step.stepped) sfx.step(step.surface, season === 'winter');
   if (walker.s.mode === 'boat' && Math.abs(walker.s.boatV) > .5 && Math.sin(walker.s.phase * 2.2) > .98) sfx.oar();
   const p = walker.s.pos;
+  // never let a bad number freeze the walk: put the walker (or the camera) back somewhere sane
+  if (!Number.isFinite(p.x + p.y + p.z + walker.s.yaw)) { homeSpot(); cam.tYaw = cam.yaw = walker.s.yaw + Math.PI; }
+  if (!Number.isFinite(cam.yaw + cam.tYaw + cam.pitch + cam.tPitch + cam.dist + cam.tDist)) { cam.tYaw = cam.yaw = walker.s.yaw + Math.PI; cam.tPitch = cam.pitch = .3; cam.tDist = cam.dist = 9; }
 
   // ---- camera: follows behind; drifts back behind the walker when left alone; sitting pulls out wide and turns slowly
   const idle = tNow - cam.lastTouch > 2.5;
@@ -340,11 +350,16 @@ function photo() {
   toast('畵', '그림으로 남겼다', 1800);
 }
 
+/** the usual starting place: on the lake path, facing north up the stream */
+function homeSpot() {
+  let sx = 12, sz = 44; for (let r = 0; r < 30 && !walkable(sx, sz); r++) sx += 1;
+  walker.s.mode = 'walk'; walker.s.pos.set(sx, floorY(sx, sz), sz); walker.s.yaw = Math.PI; walker.s.vel = 0;
+}
 // ------------------------------------------------------------ boot: back where you left off, or on the lake path facing north
 {
-  const sp = save.pos;
-  if (sp && walkable(sp.x, sp.z)) { walker.s.pos.set(sp.x, floorY(sp.x, sp.z), sp.z); walker.s.yaw = sp.yaw; }
-  else { let sx = 12, sz = 44; for (let r = 0; r < 30 && !walkable(sx, sz); r++) sx += 1; walker.s.pos.set(sx, floorY(sx, sz), sz); walker.s.yaw = Math.PI; }
+  const sp = save.pos, ok = sp && Number.isFinite(sp.x) && Number.isFinite(sp.z) && walkable(sp.x, sp.z) && walker.free(sp.x, sp.z);
+  if (ok) { walker.s.pos.set(sp.x, floorY(sp.x, sp.z), sp.z); walker.s.yaw = Number.isFinite(sp.yaw) ? sp.yaw : Math.PI; }
+  else homeSpot();
   cam.tYaw = cam.yaw = walker.s.yaw + Math.PI;
 }
 if (save.seen) $('#startBtn').textContent = '다시 거닐기';
@@ -353,4 +368,4 @@ $('#soundBtn').setAttribute('aria-pressed', String(save.sound));
 frame();
 
 // a handle for scripted checks during development only
-if (import.meta.env.DEV) (window as any).__wayu = { renderer, walker, cam, life, food, setSeason, setWeather, setHour: (h: number) => { hour = h; }, setFlow: (f: number) => { flow = f; }, pastime, floorY };
+if (import.meta.env.DEV) (window as any).__wayu = { renderer, walker, cam, life, food, setSeason, setWeather, setHour: (h: number) => { hour = h; }, setFlow: (f: number) => { flow = f; }, pastime, floorY, pavs: PAVS, use, store, blockers };
