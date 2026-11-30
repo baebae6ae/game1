@@ -114,7 +114,7 @@ export function showResult(r: RunResult) {
   const $ = (id: string) => document.getElementById(id)!;
   const rank = r.cleared ? RANK(r.score) : '—', ch = CHAPTERS[r.chapter - 1] || CHAPTERS[0];
   $('resKicker').textContent = `제${ch.n}장 · ${ch.title}`;
-  $('resTitle').textContent = r.cleared ? '대숲을 지나다' : '쓰러졌다';
+  $('resTitle').textContent = r.cleared ? '문을 닫다' : '쓰러졌다';
   $('resRank').textContent = rank;
   $('resScore').textContent = r.score.toLocaleString('ko-KR');
   $('resCombo').textContent = String(r.maxCombo);

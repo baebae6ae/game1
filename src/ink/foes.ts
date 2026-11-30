@@ -3,7 +3,7 @@
 import { V, Chain, TAU, dir, lerp, limbPath, circle, fillShape, ribbon, shoe, smoothPoly } from './draw';
 import { Pose, Sk, P, solve, at, hd, lerpPose, runPose } from './rig';
 
-export type FoeKind = 'grunt' | 'dokkaebi' | 'wraith' | 'archer' | 'shield' | 'bomber';
+export type FoeKind = 'grunt' | 'dokkaebi' | 'wraith' | 'archer' | 'shield' | 'bomber' | 'guard' | 'drowned' | 'jailer';
 export type Tone = { ink: string; near: string; far: string; eye: string };
 export const TONE: Tone = { ink: '#2b2731', near: '#1d1a22', far: '#4a4552', eye: '#ff4a3a' };
 export const HIT_TONE: Tone = { ink: '#7a6460', near: '#6a5450', far: '#9a8480', eye: '#ffd0a0' };
@@ -41,25 +41,40 @@ const SHIELD = {
   hurt: GRUNT.hurt, air: GRUNT.air,
 };
 
+const GUARD = {
+  idle: (t: number) => P({ lean: .2 + Math.sin(t * 1.8) * .02, neck: -.1, tF: .5, kF: .7, tB: -.45, kB: .5, aF: .9, eF: .9, aB: .5, eB: 1.2, gF: -1.1 }),
+  walk: (ph: number) => ({ ...runPose(ph, .3), aF: .9, eF: .9, aB: .4, eB: 1.2, gF: -1.1, tF: .3 + .5 * Math.sin(ph), tB: .3 + .5 * Math.sin(ph + Math.PI) }),
+  wind: P({ lean: -.15, neck: .1, tF: .6, kF: .7, tB: -.6, kB: .5, aF: 2.6, eF: .6, aB: 2.3, eB: .7, gF: .3 }),
+  atk: P({ lean: .6, neck: -.35, tF: 1.15, kF: 1.1, tB: -.8, kB: .3, aF: .6, eF: .2, aB: .5, eB: .4, gF: -.4 }),
+  hurt: GRUNT.hurt, air: GRUNT.air,
+};
+const DROWN = {
+  idle: (t: number) => P({ lean: 1.05 + Math.sin(t * 2.2) * .04, neck: -.6, tF: 1.2, kF: 2.1, tB: .3, kB: 2.2, aF: 1.4, eF: .4, aB: 1.2, eB: .6 }),
+  walk: (ph: number) => P({ lean: 1.15, neck: -.7, tF: 1.1 + Math.sin(ph) * .5, kF: 2, tB: .4 + Math.sin(ph + Math.PI) * .5, kB: 2, aF: 1.6 + Math.sin(ph + Math.PI) * .6, eF: .3, aB: 1.5 + Math.sin(ph) * .6, eB: .4 }),
+  wind: P({ lean: .3, neck: .2, tF: .9, kF: 1.6, tB: -.2, kB: 1.4, aF: 2.6, eF: .8, aB: 2.4, eB: .8 }),
+  atk: P({ lean: 1.0, neck: -.5, tF: 1.2, kF: 1.8, tB: -.1, kB: 1.6, aF: 1.5, eF: 0, aB: 1.3, eB: .1 }),
+  hurt: GRUNT.hurt, air: GRUNT.air,
+};
+
 /** Mutable visual state for one enemy. */
 export class InkFoe {
   pose: Pose; sk: Sk; t = Math.random() * 9; robeF: Chain; robeB: Chain; tail: Chain; hair: Chain;
   constructor(public kind: FoeKind) {
-    this.pose = this.kind === 'dokkaebi' ? DOK.idle(0) : GRUNT.idle(0); this.sk = solve(this.pose);
+    this.pose = this.kind === 'dokkaebi' || this.kind === 'jailer' ? DOK.idle(0) : GRUNT.idle(0); this.sk = solve(this.pose);
     this.robeF = new Chain(4, 7, .2, .14, 520); this.robeB = new Chain(4, 7, -.3, .14, 520);
     this.tail = new Chain(6, 8, 0, .08, -40); this.hair = new Chain(5, 5, .3, .06, 300);
-    this.tail.reset(0, -22);
+    this.tail.reset(0, -22); this.robeF.reset(4, -30); this.robeB.reset(-4, -30); this.hair.reset(-2, -50);
   }
   boost = 1;
-  get scale() { return this.boost * (this.kind === 'dokkaebi' ? 1.32 : this.kind === 'wraith' ? 1.15 : this.kind === 'bomber' ? 1 : .96); }
+  get scale() { return this.boost * (this.kind === 'dokkaebi' ? 1.32 : this.kind === 'jailer' ? 1.38 : this.kind === 'guard' ? 1.04 : this.kind === 'drowned' ? .92 : this.kind === 'wraith' ? 1.15 : this.kind === 'bomber' ? 1 : .96); }
   /** state: idle|walk|wind|atk|rec|hurt|air|down; k = progress within the state. */
   update(st: string, k: number, dt: number, vx: number) {
     this.t += dt;
     if (this.kind === 'wraith') { this.tail.step(0, -22, -vx * 4 + Math.sin(this.t * 3) * 300, dt); return; }
     if (this.kind === 'bomber') { this.st = st; return; }
-    const L = this.kind === 'dokkaebi' ? DOK : this.kind === 'archer' ? ARCHER : this.kind === 'shield' ? SHIELD : GRUNT;
+    const L = this.kind === 'dokkaebi' || this.kind === 'jailer' ? DOK : this.kind === 'archer' ? ARCHER : this.kind === 'shield' ? SHIELD : this.kind === 'guard' ? GUARD : this.kind === 'drowned' ? DROWN : GRUNT;
     let tg: Pose, rate = 14;
-    if (st === 'walk') { tg = L.walk(this.t * (this.kind === 'dokkaebi' ? 6 : 9)); rate = 20; }
+    if (st === 'walk') { tg = L.walk(this.t * (this.kind === 'dokkaebi' || this.kind === 'jailer' ? 6 : 9)); rate = 20; }
     else if (st === 'wind') { tg = L.wind; rate = 10; }
     else if (st === 'atk') { tg = L.atk; rate = 60; }
     else if (st === 'rec') { tg = L.atk; rate = 6; }
@@ -78,7 +93,8 @@ export class InkFoe {
     if (this.kind === 'wraith') return this.drawWraith(g, C, wind);
     if (this.kind === 'bomber') return this.drawBomber(g, C);
     const k = this.sk;
-    if (this.kind === 'archer' || this.kind === 'shield') return this.drawSoldier(g, C);
+    if (this.kind === 'archer' || this.kind === 'shield' || this.kind === 'guard') return this.drawSoldier(g, C);
+    if (this.kind === 'drowned') return this.drawDrowned(g, C);
     if (this.kind === 'grunt') {
       // spear behind the body when wound back, otherwise in front
       g.fillStyle = C.far;
@@ -121,6 +137,7 @@ export class InkFoe {
     fillShape(g, () => smoothPoly(g, sk1));
     g.strokeStyle = 'rgba(214,190,140,.55)'; g.lineWidth = 1.2;
     for (const u of [-6, 0, 6]) { const a = at(k, k.hip, u, 1), b = at(k, k.hip, u + 1.5, -6); g.beginPath(); g.moveTo(a[0], a[1]); g.lineTo(b[0], b[1]); g.stroke(); }
+    if (this.kind === 'jailer') return this.drawOx(g, C);
     // head: mane, horns, fangs
     fillShape(g, () => smoothPoly(g, [[-9, 2], [-11, -4], [-8, -9], [-3, -11], [2, -10], [6.5, -6], [7.8, 0], [6.6, 5], [2, 7.5], [-4, 7]].map(([x, y]) => hd(k, x, y))));
     g.strokeStyle = 'rgba(160,150,170,.35)'; g.lineWidth = .7; g.lineCap = 'round';
@@ -141,10 +158,10 @@ export class InkFoe {
   tipX: V = [0, 0];
   /** 활귀 and 방패귀 share the ghoul body; the archer wears a 삿갓 and draws a bow, the shield-bearer hides behind planks. */
   private drawSoldier(g: CanvasRenderingContext2D, C: Tone) {
-    const k = this.sk, arch = this.kind === 'archer';
+    const k = this.sk, arch = this.kind === 'archer', guard = this.kind === 'guard';
     g.fillStyle = C.far;
     fillShape(g, () => limbPath(g, [k.hip, k.legB.knee, k.legB.ank], [6.5, 6, 4.4, 4.6, 3.2])); fillShape(g, () => shoe(g, k.legB.ank, k.legB.toe, .9));
-    if (!arch) {
+    if (!arch && !guard) {
       // club in the back hand
       const d = dir(k.armB.fa + .3), n: V = [-d[1], d[0]], h = k.armB.hand, pt = (u: number, v = 0): V => [h[0] + d[0] * u + n[0] * v, h[1] + d[1] * u + n[1] * v];
       fillShape(g, () => smoothPoly(g, [pt(-3, -1.5), pt(-3, 1.5), pt(18, 3.2), pt(24, 2.6), pt(24, -2.6), pt(18, -3.2)]));
@@ -172,6 +189,19 @@ export class InkFoe {
       if (this.pose.eB > 2.5) { g.strokeStyle = C.near; g.lineWidth = 1; g.beginPath(); g.moveTo(pull[0], pull[1]); g.lineTo(h[0] + d[0] * 10, h[1] + d[1] * 10); g.stroke(); }
       this.tipX = [h[0] + d[0] * 10, h[1] + d[1] * 10];
       g.fillStyle = C.ink; fillShape(g, () => limbPath(g, [k.armF.sh, k.armF.el, k.armF.hand], [5, 4.4, 3.6, 3.5, 2.8]));
+    } else if (guard) {
+      // 두정갑: a studded armour coat, a 투구 with a red plume, and a 월도 glaive held in both hands
+      g.fillStyle = '#4a2a2a'; fillShape(g, () => smoothPoly(g, [at(k, k.hip, -6.5, 10), at(k, k.chest, -7.5, 0), at(k, k.neck, -1.5), at(k, k.neck, 2), at(k, k.chest, 7, -1), at(k, k.hip, 6, 10)]));
+      g.fillStyle = 'rgba(214,190,120,.85)'; for (let i = 0; i < 4; i++) for (let j = 0; j < 3; j++) { const q = at(k, k.chest, -4 + j * 4, -2 + i * 4); g.beginPath(); g.arc(q[0], q[1], .7, 0, TAU); g.fill(); }
+      g.fillStyle = C.near; fillShape(g, () => { const a = m(-7, -2), b = m(8, -2), t = m(.5, -10); g.moveTo(a[0], a[1]); g.quadraticCurveTo(a[0], t[1], t[0], t[1]); g.quadraticCurveTo(b[0], t[1], b[0], b[1]); g.closePath(); });
+      g.strokeStyle = C.near; g.lineWidth = 1.4; g.beginPath(); const s0 = m(.5, -10), s1 = m(.5, -14); g.moveTo(s0[0], s0[1]); g.lineTo(s1[0], s1[1]); g.stroke();
+      g.fillStyle = '#b3262b'; fillShape(g, () => { const a = m(.5, -14); g.moveTo(a[0], a[1]); g.quadraticCurveTo(a[0] - 8, a[1] - 2, a[0] - 12, a[1] + 6); g.quadraticCurveTo(a[0] - 5, a[1] + 2, a[0], a[1]); });
+      const wa = k.armF.fa + this.pose.gF, d = dir(wa), n: V = [-d[1], d[0]], h = k.armF.hand, pt = (u: number, v = 0): V => [h[0] + d[0] * u + n[0] * v, h[1] + d[1] * u + n[1] * v];
+      g.strokeStyle = C.near; g.lineWidth = 2; g.beginPath(); g.moveTo(...pt(-22)); g.lineTo(...pt(34)); g.stroke();
+      g.fillStyle = '#c9c4b8'; fillShape(g, () => smoothPoly(g, [pt(32, -1.5), pt(38, -5), pt(50, -6), pt(56, -2), pt(48, 1.5), pt(34, 2)]));
+      g.fillStyle = '#b3262b'; fillShape(g, () => circle(g, pt(32), 1.8));
+      g.fillStyle = C.ink; fillShape(g, () => limbPath(g, [k.armF.sh, k.armF.el, k.armF.hand], [5.4, 4.8, 3.8, 3.7, 3]));
+      this.tipX = pt(56);
     } else {
       g.fillStyle = C.ink; fillShape(g, () => limbPath(g, [k.armF.sh, k.armF.el, k.armF.hand], [5, 4.4, 3.6, 3.5, 2.8]));
       // plank shield held up in front
@@ -181,6 +211,41 @@ export class InkFoe {
       for (const u of [-1.5, 1.8]) { g.beginPath(); g.moveTo(c[0] + u, c[1] - 24); g.lineTo(c[0] + u + .5, c[1] + 23); g.stroke(); }
       g.strokeStyle = 'rgba(179,38,43,.8)'; g.lineWidth = 1.4; g.beginPath(); g.arc(c[0] + 1.5, c[1] - 2, 4.5, 0, TAU); g.stroke();
     }
+  }
+  /** 우두 옥졸: the ox-headed jailer of hell, swinging an iron weight on a chain. */
+  private drawOx(g: CanvasRenderingContext2D, C: Tone) {
+    const k = this.sk, t = this.t;
+    g.fillStyle = '#3a2226'; fillShape(g, () => smoothPoly(g, [at(k, k.hip, -10, 4), at(k, k.chest, -11, 0), at(k, k.chest, 11, 0), at(k, k.hip, 10, 4), at(k, k.hip, 0, 14)]));
+    g.fillStyle = C.ink; const H = (x: number, y: number) => hd(k, x, y);
+    fillShape(g, () => smoothPoly(g, [H(-8, -3), H(-6, -9), H(2, -10), H(9, -6), H(13, -1), H(13, 5), H(8, 8), H(0, 7), H(-7, 4)]));
+    g.fillStyle = '#4a4552'; fillShape(g, () => smoothPoly(g, [H(9, -2), H(14, -1), H(14.5, 5), H(10, 7)]));
+    g.fillStyle = '#d8cdb8';
+    for (const s2 of [-1, 1]) fillShape(g, () => { const a = H(-2 + s2 * 2, -9), b = H(2 + s2 * 2, -9.5), c = H(-12 + s2 * 2, -17), m = H(-12 + s2 * 2, -10); g.moveTo(a[0], a[1]); g.quadraticCurveTo(m[0], m[1], c[0], c[1]); g.quadraticCurveTo(m[0] + 4, m[1] + 1, b[0], b[1]); g.closePath(); });
+    g.strokeStyle = '#c9a04a'; g.lineWidth = 1.1; g.beginPath(); const r = H(13.5, 4); g.arc(r[0], r[1] + 1.5, 2, 0, TAU); g.stroke();
+    // chain from the front fist to a spiked iron ball
+    const h = k.armF.hand, d = dir(k.armF.fa + this.pose.gF), sw = Math.sin(t * 4) * .6, L = 26;
+    const end: V = [h[0] + Math.cos(Math.atan2(d[1], d[0]) + sw) * L, h[1] + Math.sin(Math.atan2(d[1], d[0]) + sw) * L + 8];
+    g.strokeStyle = '#4a4552'; g.lineWidth = 1.4; g.setLineDash([2, 1.5]); g.beginPath(); g.moveTo(h[0], h[1]); g.quadraticCurveTo((h[0] + end[0]) / 2, (h[1] + end[1]) / 2 + 8, end[0], end[1]); g.stroke(); g.setLineDash([]);
+    g.fillStyle = C.near; fillShape(g, () => circle(g, end, 6)); for (let i = 0; i < 6; i++) { const a = i / 6 * TAU; fillShape(g, () => { g.moveTo(end[0] + Math.cos(a) * 5, end[1] + Math.sin(a) * 5); g.lineTo(end[0] + Math.cos(a + .2) * 9, end[1] + Math.sin(a + .2) * 9); g.lineTo(end[0] + Math.cos(a + .4) * 5, end[1] + Math.sin(a + .4) * 5); g.closePath(); }); }
+    g.fillStyle = C.ink; fillShape(g, () => limbPath(g, [k.armF.sh, k.armF.el, k.armF.hand], [11, 9.6, 7.4, 7.2, 5.4])); fillShape(g, () => circle(g, k.armF.hand, 4.6));
+    this.tipX = end;
+  }
+  /** 물귀신: crawls low under a mass of wet hair; the hair lashes out as a whip. */
+  private drawDrowned(g: CanvasRenderingContext2D, C: Tone) {
+    const k = this.sk, t = this.t, lash = this.pose.aF < 1.7 && this.pose.lean < 1.05 && this.pose.eF < .2;
+    g.fillStyle = C.far; fillShape(g, () => limbPath(g, [k.hip, k.legB.knee, k.legB.ank], [6, 5.4, 4, 4, 3]));
+    g.fillStyle = '#cfd0c8'; fillShape(g, () => limbPath(g, [k.armB.sh, k.armB.el, k.armB.hand], [3.6, 3.2, 2.6, 2.5, 2]));
+    g.fillStyle = 'rgba(214,214,206,.92)'; fillShape(g, () => smoothPoly(g, [at(k, k.hip, -6, 6), at(k, k.chest, -7, 0), at(k, k.neck, -2), at(k, k.neck, 2), at(k, k.chest, 6.5, 0), at(k, k.hip, 5.5, 6), at(k, k.hip, 0, 9)]));
+    g.strokeStyle = 'rgba(90,100,110,.5)'; g.lineWidth = .8; for (let i = 0; i < 3; i++) { const a = at(k, k.chest, -4 + i * 3.5, -2), b = at(k, k.hip, -4 + i * 3.6, 6); g.beginPath(); g.moveTo(a[0], a[1]); g.lineTo(b[0], b[1]); g.stroke(); }
+    g.fillStyle = '#cfd0c8'; fillShape(g, () => limbPath(g, [k.hip, k.legF.knee, k.legF.ank], [6.4, 5.8, 4.2, 4.2, 3.2]));
+    // the hair: a heavy black curtain from the crown down past the face
+    const hb = hd(k, 0, -6), hf = hd(k, 7, 4);
+    g.fillStyle = C.near; fillShape(g, () => circle(g, k.head, 6));
+    fillShape(g, () => smoothPoly(g, [hd(k, -6, -2), hd(k, -2, -7), hd(k, 5, -6), hd(k, 9, 2), [hf[0] + 2, hf[1] + 16 + Math.sin(t * 3) * 2], [hf[0] - 3, hf[1] + 20], hd(k, 1, 8), [hb[0] - 9, hb[1] + 20 + Math.sin(t * 2.6) * 2], hd(k, -7, 4)]));
+    g.strokeStyle = 'rgba(120,140,150,.45)'; g.lineWidth = .7; for (let i = 0; i < 4; i++) { const a = hd(k, -1 + i * 2.4, -5), b = hd(k, 1 + i * 2.6, 12); g.beginPath(); g.moveTo(a[0], a[1]); g.lineTo(b[0], b[1] + 6); g.stroke(); }
+    if (lash) { g.strokeStyle = C.near; g.lineCap = 'round'; for (let i = 0; i < 3; i++) { g.lineWidth = 3 - i * .8; g.beginPath(); g.moveTo(...hd(k, 8, 0)); g.bezierCurveTo(hf[0] + 30, hf[1] - 14 + i * 4, hf[0] + 60, hf[1] + 4 - i * 6, hf[0] + 92, hf[1] + 2 + i * 5); g.stroke(); } this.tipX = [hf[0] + 92, hf[1]]; }
+    g.fillStyle = '#cfd0c8'; fillShape(g, () => limbPath(g, [k.armF.sh, k.armF.el, k.armF.hand], [3.8, 3.4, 2.8, 2.6, 2.1]));
+    g.fillStyle = 'rgba(150,180,196,.7)'; for (let i = 0; i < 2; i++) { const y = ((t * 30 + i * 13) % 18); g.beginPath(); g.arc(hf[0] - 2 + i * 4, hf[1] + 18 + y, 1, 0, TAU); g.fill(); }
   }
   /** 폭귀: a round little ghost with a spirit-flame fuse; it swells before it bursts. */
   private drawBomber(g: CanvasRenderingContext2D, C: Tone) {
@@ -200,8 +265,9 @@ export class InkFoe {
   /** Glowing eyes, drawn after the silhouette. */
   eyes(g: CanvasRenderingContext2D, C: Tone, ck: number, hot: number) {
     if (this.kind === 'wraith' || this.kind === 'bomber') return;
-    const k = this.sk; g.save(); g.shadowColor = C.eye; g.shadowBlur = (4 + hot * 6) * ck; g.fillStyle = this.kind === 'dokkaebi' ? '#ffd24a' : C.eye;
-    const e = this.kind === 'dokkaebi' ? hd(k, 4.6, -2.4) : hd(k, 4, -2.2); g.beginPath(); g.ellipse(e[0], e[1], this.kind === 'dokkaebi' ? 1.5 : 1, .6, k.ha, 0, TAU); g.fill(); g.restore();
+    const big = this.kind === 'dokkaebi' || this.kind === 'jailer';
+    const k = this.sk; g.save(); g.shadowColor = C.eye; g.shadowBlur = (4 + hot * 6) * ck; g.fillStyle = big ? '#ffd24a' : C.eye;
+    const e = this.kind === 'jailer' ? hd(k, 7, -4) : this.kind === 'drowned' ? hd(k, 6.5, 1) : big ? hd(k, 4.6, -2.4) : hd(k, 4, -2.2); g.beginPath(); g.ellipse(e[0], e[1], big ? 1.5 : 1, .6, k.ha, 0, TAU); g.fill(); g.restore();
   }
   private drawWraith(g: CanvasRenderingContext2D, C: Tone, st: number) {
     // st: 0 idle, 1 winding up, 2 swooping, 3 hurt
@@ -226,7 +292,7 @@ export class InkFoe {
 /** Light dry-brush folds down a ragged robe. */
 function folds(g: CanvasRenderingContext2D, k: Sk, F: Chain, B: Chain) {
   g.strokeStyle = 'rgba(150,140,160,.32)'; g.lineWidth = .8; g.lineCap = 'round';
-  const hf = F.p[F.n - 1], hb = B.p[B.n - 1];
+  const hf = F.p[F.n - 1], hb = B.p[B.n - 1]; if (!hf || !hb) return;
   for (let i = 1; i <= 3; i++) { const u = i / 4, top = at(k, k.chest, lerp(-6, 5, u), -2), bot: V = [lerp(hb[0], hf[0], u), lerp(hb[1], hf[1], u) - 2]; g.beginPath(); g.moveTo(top[0], top[1]); g.quadraticCurveTo((top[0] + bot[0]) / 2 + 2, (top[1] + bot[1]) / 2, bot[0], bot[1]); g.stroke(); }
 }
 function ragged(top: V[], F: Chain, B: Chain): V[] {

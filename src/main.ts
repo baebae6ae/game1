@@ -49,21 +49,21 @@ function pickNode(n: MapNode) {
   sfx.blink(); map.at = n.id;
   if (n.kind === 'inn') {
     game!.rest(.4); n.done = true;
-    const costs = [18, 26, 34], list = game!.upgradeChoices().map((u, i) => ({ ...u, cost: costs[i] }));
+    const costs = [40, 60, 80].map(c => Math.round(c * (1 + map.chapter * .5))), list = game!.upgradeChoices().map((u, i) => ({ ...u, cost: costs[i] }));
     document.getElementById('innNote')!.textContent = `모두 체력을 크게 회복했다. 모은 넋으로 힘을 살 수 있다. (가진 넋 ${game!.soul})`;
     showShop(list, () => game!.soul, u => { if (game!.spend(u.cost)) { game!.applyUpgrade(u.id); sfx.perfect(); document.getElementById('innNote')!.textContent = `${u.name}을(를) 몸에 새겼다. (남은 넋 ${game!.soul})`; } });
     go('inn'); (document.querySelector('#sInn .menu button') as HTMLElement)?.focus({ preventScroll: true }); return;
-  }
-  if (n.kind === 'shrine') {
-    n.done = true;
-    showUpgrades(document.getElementById('ups')!, game!.upgradeChoices(), id => { game!.applyUpgrade(id); sfx.perfect(); openMap(); });
-    go('upgrade'); return;
   }
   game!.startStage(n.kind, n.seed); go('play');
 }
 function stageClear(kind: NodeKind, last: boolean) {
   const n = map.at !== null ? map.nodes[map.at] : null; if (n) n.done = true;
-  if (kind === 'boss') chapterClear(map.chapter + 1, last); else openMap();
+  if (kind === 'boss') chapterClear(map.chapter + 1, last);
+  else if (kind === 'elite' || kind === 'shrine') {
+    document.querySelector('#sUpgrade small')!.textContent = kind === 'elite' ? '정예를 꺾었다' : '서낭당의 시련을 넘었다';
+    showUpgrades(document.getElementById('ups')!, game!.upgradeChoices(), id => { game!.applyUpgrade(id); sfx.perfect(); openMap(); });
+    go('upgrade');
+  } else openMap();
 }
 /** After a boss: the chapter's closing lines, then 수련, then the next chapter (or the final result). */
 function chapterClear(n: number, last: boolean) {
@@ -71,7 +71,13 @@ function chapterClear(n: number, last: boolean) {
   afterStory = () => {
     lines = PROLOGUE; afterStory = () => toSelect();
     if (last) { showResult(game!.result(true)); go('result'); return; }
-    showUpgrades(document.getElementById('ups')!, game!.upgradeChoices(), id => { game!.applyUpgrade(id); sfx.perfect(); game!.startChapter(nextChapter); newMap(nextChapter); chapterCard(nextChapter); });
+    document.querySelector('#sUpgrade small')!.textContent = '수련';
+    showUpgrades(document.getElementById('ups')!, game!.upgradeChoices(), id => {
+      game!.applyUpgrade(id); sfx.perfect(); game!.startChapter(nextChapter); newMap(nextChapter);
+      const intro = CHAPTERS[nextChapter].intro;
+      if (intro) { lines = intro; afterStory = () => { lines = PROLOGUE; afterStory = () => toSelect(); chapterCard(nextChapter); }; go('story'); story(0); }
+      else chapterCard(nextChapter);
+    });
     go('upgrade');
   };
   go('story'); story(0);
@@ -143,6 +149,7 @@ document.addEventListener('dblclick', e => e.preventDefault(), { passive: false 
 document.addEventListener('contextmenu', e => e.preventDefault());
 
 go('title');
+(window as any).__main = { jump(ch: number) { game!.startChapter(ch); newMap(ch); chapterCard(ch); } };
 import('./game/game').then(({ startGame }) => {
   try {
     game = startGame(stage, {

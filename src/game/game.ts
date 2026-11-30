@@ -16,7 +16,7 @@ import { SpriteHero, useSprite, onSpritesReady, drawSprite, cutinPortrait } from
 import { PLAYERS, ORDER, ATK, ETYPE, EType, PlayerCfg, CHAPTERS, UPGRADES, Upgrade, RANKS, WaveDef, Objective, LETTER, OBJ_NAME } from './data';
 import { Hud } from './hud';
 import { buildStage, Stage, Zone, Plat, NodeKind } from './levels';
-import { drawPlat, drawJar, drawCake, drawBarrier, drawExit } from '../ink/props';
+import { drawPlat, drawJar, drawCake, drawBarrier, drawExit, drawPit, drawFire, drawTile, drawSecret, drawChest } from '../ink/props';
 
 const BOUND = 34, PIV = 1.3, TIME = 1.12;
 let LO = -BOUND, HI = BOUND;   // walkable span: the title yard, the whole road, or a sealed 결계 arena   // TIME > 1: everything runs a little quicker than real time
@@ -56,7 +56,11 @@ export function startGame(stage: HTMLElement, hooks: GameHooks) {
     hazards: [] as { x: number; r: number; t: number; life: number; tick: number }[], arrows: [] as { x: number; y: number; vx: number; vy: number; life: number }[],
     says: [] as { e: Enemy; text: string }[], obj: null as Obj | null, captives: [] as Captive[],
     killcam: 0, killSide: 1, swoop: 0, yawKick: 0, stage: null as Stage | null, zone: null as Zone | null, soul: 0, barrierA: 0,
-    pickups: [] as { x: number; y: number; vx: number; vy: number; kind: string; t: number }[], jarFlash: new Map<number, number>(), splats: [] as { x: number; y: number; t: number; r: number; blobs: number[][] }[] };
+    pickups: [] as { x: number; y: number; vx: number; vy: number; kind: string; t: number }[], jarFlash: new Map<number, number>(),
+    falling: [] as { x: number; y: number; t: number; warn: number; vy: number; rot: number }[], tileT: 0, wallTip: false, secretFlash: 0, gone: '' as string,
+    eproj: [] as { x: number; y: number; vx: number; vy: number; t: number; life: number; kind: string; grav: number; homing: number; dmg: number }[],
+    gwaves: [] as { x: number; dir: number; spd: number; life: number; h: number; kind: string; hit: boolean }[],
+    lanes: [] as { y0: number; y1: number; t: number; warn: number; dir: number; hit: boolean }[], splats: [] as { x: number; y: number; t: number; r: number; blobs: number[][] }[] };
   type Obj = { kind: Objective; n: number; t: number; el: number; tt: number; trickle: string[]; every: number; cap: number; done: boolean; sealed: number; elite: Enemy | null;
     bonus: { k: string; n: number; prog: number; fail: boolean } | null };
   type Captive = { x: number; prog: number; freed: boolean; fade: number; dir: number; seed: number; guarded: boolean };
@@ -76,12 +80,12 @@ export function startGame(stage: HTMLElement, hooks: GameHooks) {
     hitSet: new Set<number>(), hitN: 0, fxDone: false, iframe: 0, flick: 0, blinkCd: 0, specCd: 0, hp: 90, rot: 0, rotV: 0, runP: 0, flash: 0,
     lastAtkEnd: -9, sq: 0, lastNext: null as string | null, launched: false, arcPending: null as any, hero: heroOf('gangrim') as Hero, down: 0,
     sealT: 0, recent: [] as string[], hurtV: 0, maxHp: 90,
-    holdT: 0, chLv: 0, dropY: -1, dropT: 0, blinkAt: -9, blinkFromAtk: false, foxN: 0, foxHits: 0, pulseT: 0,
+    holdT: 0, chLv: 0, dropY: -1, dropT: 0, wallT: 0, wallDir: 0, wallLock: 0, kickT: 0, safeX: 4, fireT: 0, blinkAt: -9, blinkFromAtk: false, foxN: 0, foxHits: 0, pulseT: 0,
   };
   const pal = (): Pal => PAL[pl.cfg.id];
   const ghostOf = (a = .45, life = .3) => { const h = pl.hero; fx.ghost(h.cv, X(pl.x) - BOX.x, Y(pl.y) - BOX.top, BOX.x * 2, BOX.top + BOX.bot, a, life, pal()); };
 
-  type Enemy = { wd?: number; id: number; type: string; T: EType; x: number; y: number; vx: number; vy: number; face: number; hp: number; st: string; t: number; stun: number; foe: InkFoe; boss?: InkBoss; move?: string; shell?: number; phase?: number; fake?: boolean; tx?: number; flash: number; shk: number; cd: number; rot: number; bounced: boolean; dead: boolean; fade: number; poise: number; spawnT: number; killed: boolean; hitDone?: boolean; seed: number; mark?: number; markP?: number; markT?: number; z: number; vz: number; ent?: { z0: number; x0: number; x1: number; t: number; dur: number } };
+  type Enemy = { wd?: number; id: number; type: string; T: EType; x: number; y: number; vx: number; vy: number; face: number; hp: number; st: string; t: number; stun: number; foe: InkFoe; boss?: InkBoss; move?: string; shell?: number; phase?: number; fake?: boolean; tx?: number; flash: number; shk: number; cd: number; rot: number; bounced: boolean; dead: boolean; fade: number; poise: number; spawnT: number; killed: boolean; hitDone?: boolean; hitDone2?: boolean; acc?: number; seed: number; mark?: number; markP?: number; markT?: number; z: number; vz: number; ent?: { z0: number; x0: number; x1: number; t: number; dur: number } };
   const enemies: Enemy[] = []; let eid = 0;
   const alive = () => enemies.filter(e => !e.dead && e.hp > 0);
   function spawnEnemy(type: string, x: number, T: EType = ETYPE[type]) {
@@ -100,16 +104,35 @@ export function startGame(stage: HTMLElement, hooks: GameHooks) {
     G.wave++; G.swoop = .7;
     world.setWeather(Wv.weather || G.stage?.weather || 'clear');
     let k = 0; const add = (type: string, n = 0, at = .3, gap = .2) => { for (let i = 0; i < n; i++) G.queue.push({ type, at: G.t + at + i * gap, side: (k++ % 2) ? 1 : -1 }); };
-    add('grunt', Wv.g); add('shield', Wv.s, .6, .35); add('dokkaebi', Wv.d, .8, .4); add('archer', Wv.a, 1.1, .4); add('wraith', Wv.w, 1.4, .5); add('bomber', Wv.b, 2.2, .7);
+    add('grunt', Wv.g); add('shield', Wv.s, .6, .35); add('dokkaebi', Wv.d, .8, .4); add('archer', Wv.a, 1.1, .4); add('wraith', Wv.w, 1.4, .5); add('bomber', Wv.b, 2.2, .7); add('guard', Wv.k, .7, .45); add('drowned', Wv.m, .5, .3); add('jailer', Wv.j, .9, .5);
     startObjective(Wv);
     hud.banner(`${Wv.name} · ${OBJ_NAME[G.obj!.kind]}`);
   }
   // ------------------------------------------------------------ the road
   /** Highest platform top under x that is not above `y` (one-way: only landed on from above). */
+  const pitAt = (x: number) => !!G.stage && G.stage.pits.some(p => x > p.x0 + .25 && x < p.x1 - .25);
   function floorAt(x: number, y: number, skip = -1) {
-    let f = 0; const P = G.stage?.plats; if (!P) return 0;
-    for (const p of P) if (x >= p.x0 - .2 && x <= p.x1 + .2 && p.y <= y + .06 && p.y > f && p.y !== skip) f = p.y;
+    let f = pitAt(x) ? -99 : 0; const P = G.stage?.plats; if (!P) return f;
+    for (const p of P) if (x >= p.x0 - .2 && x <= p.x1 + .2 && p.y <= y + .14 && p.y > f && p !== (skip as any) && p.y !== skip) f = p.y;
     return f;
+  }
+  /** Solid walls push bodies back out to the side they came from. Returns the wall's direction if touched. */
+  function wallPush(o: { x: number; y: number; vx: number }, px: number, r: number) {
+    const P = G.stage?.plats; if (!P) return 0;
+    for (const p of P) {
+      if (!p.solid || o.y >= p.y - .05 || o.x <= p.x0 - r || o.x >= p.x1 + r) continue;
+      const left = px < (p.x0 + p.x1) / 2; o.x = left ? p.x0 - r : p.x1 + r; if ((left && o.vx > 0) || (!left && o.vx < 0)) o.vx = 0;
+      return left ? 1 : -1;
+    }
+    return 0;
+  }
+  function fallRespawn() {
+    const d = Math.round(pl.maxHp * .12); sfx.hurt(); addShake(.4); hud.flash = Math.max(hud.flash, .1);
+    fx.soul(X(pl.x), Y(.2), 14, 1.4, G.stage?.pits.find(p => pl.x > p.x0 && pl.x < p.x1)?.water ? 'spirit' : 'blood');
+    pl.hp = Math.max(1, pl.hp - d); hud.number(pl.safeX, 2.8, d, false, '#b3262b');
+    pl.x = pl.safeX; pl.y = floorAt(pl.x, 50); pl.vx = 0; pl.vy = 0; pl.ground = true; pl.st = 'move'; pl.atk = null; pl.iframe = 1.2; pl.flick = 1.2;
+    if (G.obj?.bonus?.k === 'nohit' && !G.obj.done) G.obj.bonus.fail = true;
+    hud.banner('떨어졌다');
   }
   const zoneLocked = () => !!G.zone && !G.zone.done;
   function enterZone(z: Zone) {
@@ -126,6 +149,27 @@ export function startGame(stage: HTMLElement, hooks: GameHooks) {
   /** Ghost packs along the road wake up as the hero nears them. */
   function updRoad(dt: number) {
     const S = G.stage; if (!S || !G.started || G.over) return;
+    for (const p of S.plats) if (p.bob) p.y = p.base! + Math.sin(G.t * 1.3 + p.seed) * p.bob;
+    // burning ground
+    pl.fireT -= dt;
+    for (const f of S.fires) {
+      const c = (G.t + f.ph) % 3.6; if (c < .9 || c > 2.5) continue;
+      if (pl.fireT <= 0 && pl.x > f.x0 && pl.x < f.x1 && pl.y < .4 && pl.iframe <= 0) { pl.fireT = .5; hurtPlayer(7, pl.vx >= 0 ? -1 : 1); fx.soul(X(pl.x), Y(.5), 6, .8, 'fire'); }
+      for (const e of alive()) if (!e.T.fly && !e.T.boss && !e.T.gate && e.x > f.x0 && e.x < f.x1 && e.y < .4 && Math.random() < dt * 2) { e.hp -= 6; e.flash = .09; fx.soul(X(e.x), Y(.6), 4, .8, 'fire'); if (e.hp <= 0 && !e.killed) { e.killed = true; e.st = 'air'; e.vy = 6; } }
+    }
+    // loose roofs drop tiles where the hero is heading
+    const tz = S.tiles.find(z => pl.x > z.x0 - 1 && pl.x < z.x1 + 1 && pl.y < 3.5);
+    if (tz) { G.tileT -= dt; if (G.tileT <= 0) { G.tileT = rnd(.7, 1.3); const x = clamp(pl.x + pl.vx * .55 + rnd(-1.4, 1.6), tz.x0 + .4, tz.x1 - .4); G.falling.push({ x, y: 4.4, t: 0, warn: .65, vy: 0, rot: rnd(-1, 1) }); fx.dust(X(x), 3, .6); } }
+    for (let i = G.falling.length - 1; i >= 0; i--) {
+      const q = G.falling[i]; q.t += dt; if (q.t < q.warn) continue;
+      q.vy -= 34 * dt; q.y += q.vy * dt; q.rot += dt * 9;
+      if (q.y <= 0) {
+        G.falling.splice(i, 1); sfx.clank(); fx.dust(X(q.x), 8, 1); fx.streaks(X(q.x), Y(.2), 6, .8, 'blood');
+        if (Math.abs(pl.x - q.x) < .8 && pl.y < 2 && pl.iframe <= 0 && pl.st !== 'chain' && pl.st !== 'ult') hurtPlayer(10, Math.sign(pl.x - q.x) || 1);
+        for (const e of alive()) if (!e.T.fly && !e.T.gate && Math.abs(e.x - q.x) < .9 && e.y < 2) hitEnemy(e, { dmg: 16, kb: [3, 8], stop: .05, heavy: true, dir: Math.sign(e.x - q.x) || 1, src: 'tile' });
+      }
+    }
+    if (!G.wallTip && S.plats.some(p => p.solid && p.x0 - pl.x < 9 && p.x0 > pl.x)) { G.wallTip = true; hud.banner('벽에 붙어 점프 · 벽 차기로 오른다'); }
     for (const gp of S.groups) {
       if (gp.done || gp.x - pl.x > 17 || zoneLocked()) continue; gp.done = true;
       gp.types.forEach((t, i) => {
@@ -156,10 +200,21 @@ export function startGame(stage: HTMLElement, hooks: GameHooks) {
   function breakJar(j: { x: number; y: number; broken?: boolean; loot: string }) {
     j.broken = true; sfx.clank(); sfx.hit(false); addShake(.15); hitstop(.03);
     fx.smoke(X(j.x), Y(j.y + .5), 8, 1, .25); fx.streaks(X(j.x), Y(j.y + .4), 8, 1, 'blood');
+    if (j.loot === 'chest') { G.soul += 12; G.gauge = Math.min(100, G.gauge + 25); for (let i = 0; i < 6; i++) G.pickups.push({ x: j.x, y: j.y + .6, vx: rnd(-3, 3), vy: rnd(5, 9), kind: 'soul', t: 0 }); G.pickups.push({ x: j.x, y: j.y + .6, vx: 0, vy: 7, kind: 'cake', t: 0 }); sfx.gong(); hud.banner('함 · 넋 +12'); return; }
     const n = j.loot === 'soul' ? 3 : 1;
     for (let i = 0; i < n; i++) G.pickups.push({ x: j.x, y: j.y + .6, vx: rnd(-2.5, 2.5), vy: rnd(5, 8), kind: j.loot, t: 0 });
     if (j.loot !== 'soul') G.pickups.push({ x: j.x, y: j.y + .6, vx: rnd(-2, 2), vy: rnd(5, 8), kind: 'soul', t: 0 });
     G.score += 30;
+  }
+  function hitSecrets(x0: number, x1: number, y0: number, y1: number, dmg: number) {
+    for (const q of G.stage?.secrets || []) {
+      if (q.open || q.x + 1 < x0 || q.x - 1 > x1 || q.y + 2.5 < y0 || q.y > y1) continue;
+      q.hp -= dmg; G.secretFlash = .08; sfx.clank(); fx.dust(X(q.x), 4, .7);
+      if (q.hp <= 0) {
+        q.open = true; sfx.perfect(); sfx.boom(); addShake(.3); fx.smoke(X(q.x), Y(q.y + 1), 14, 1.4, .3); hud.banner('숨겨진 광을 찾았다');
+        for (let i = 0; i < 4; i++) G.stage!.jars.push({ x: q.x - 1.4 + i * .95, y: q.y, seed: q.seed + i, loot: i === 1 ? 'chest' : i === 3 ? 'cake' : 'soul' });
+      }
+    }
   }
   function hitJars(x0: number, x1: number, y0: number, y1: number) {
     for (const j of G.stage?.jars || []) if (!j.broken && j.x + .4 > x0 && j.x - .4 < x1 && j.y + 1 > y0 && j.y < y1) breakJar(j);
@@ -167,7 +222,7 @@ export function startGame(stage: HTMLElement, hooks: GameHooks) {
   function stageClear() {
     clearing = true; G.active = false; releaseAll(); slowmo(.25, .9); music.play('calm'); syncTeam();
     const S = G.stage!; hud.banner(S.kind === 'boss' ? CHAPTERS[G.chapter].title + ' 돌파' : S.name + ' 돌파'); hud.objective(null);
-    G.score += Math.round(teamRatio() * 600);
+    G.score += Math.round(teamRatio() * 600); if (S.kind === 'battle') { G.soul += 15; setTimeout(() => hud.banner('넋 +15'), 700); }
     setTimeout(() => { G.over = true; hooks.onStageClear(S.kind, G.chapter >= CHAPTERS.length - 1); }, S.kind === 'boss' ? 2600 : 1700);
   }
 
@@ -253,12 +308,14 @@ export function startGame(stage: HTMLElement, hooks: GameHooks) {
   /** 2.5D entrance: the ghost leaps in from a back alley (or from right in front of the camera) onto the fighting line. */
   function depthEnter(e: Enemy, side: number) {
     const front = Math.random() < .22, z0 = front ? rnd(3.2, 4.4) : -rnd(6, 10), x1 = clamp(pl.x + side * rnd(3.5, 7), LO, HI);
-    e.ent = { z0, x0: x1 + side * rnd(0, 2.5), x1, t: 0, dur: front ? .6 : .85 }; e.z = z0; e.x = e.ent.x0; e.st = 'enter'; e.spawnT = 0; e.face = pl.x > x1 ? 1 : -1;
+    let xx = x1; for (let k = 0; k < 30 && pitAt(xx); k++) xx -= side * .8;
+    e.ent = { z0, x0: xx + side * rnd(0, 2.5), x1: xx, t: 0, dur: front ? .6 : .85 }; e.z = z0; e.x = e.ent.x0; e.st = 'enter'; e.spawnT = 0; e.face = pl.x > x1 ? 1 : -1;
   }
   function processQueue() {
     for (let i = G.queue.length - 1; i >= 0; i--) {
       const q = G.queue[i]; if (G.t < q.at) continue; G.queue.splice(i, 1);
-      const e = spawnEnemy(q.type, pl.x + q.side * rnd(8, 12));
+      let sx = clamp(pl.x + q.side * rnd(8, 12), LO, HI); for (let k = 0; k < 30 && pitAt(sx); k++) sx -= q.side * .8;
+      const e = spawnEnemy(q.type, sx);
       if (G.started && !e.T.fly && !e.T.boss && !e.T.elite && Math.random() < .65) depthEnter(e, q.side);
     }
   }
@@ -334,7 +391,7 @@ export function startGame(stage: HTMLElement, hooks: GameHooks) {
     hud.number(pl.x, pl.y + 2.8, d, false, '#b3262b');
     if (pl.hp <= 0 && !G.over) {
       const me = pl.cfg.id; team[me].hp = 0; team[me].ko = true;
-      const next = ORDER.map((_, i) => ORDER[(ORDER.indexOf(me) + i + 1) % 3]).find(id => !team[id].ko);
+      const next = ORDER.map((_, i) => ORDER[(ORDER.indexOf(me) + i + 1) % 3]).find(id => !team[id].ko && id !== G.gone);
       if (next) { slowmo(.3, .5); const name = pl.cfg.name; G.swapCd = 0; setChar(next, true); hud.banner(`${name} 쓰러짐 · ${pl.cfg.name} 교대`); pl.iframe = 1.4; pl.flick = 1; return; }
       G.over = true; G.active = false; releaseAll(); slowmo(.25, 1.2); hud.banner('모두 쓰러졌다'); setTimeout(() => hooks.onEnd(result(false)), 1800);
     }
@@ -370,10 +427,11 @@ export function startGame(stage: HTMLElement, hooks: GameHooks) {
 
   // ------------------------------------------------------------ player actions
   function swapStep(d: number) {
-    for (let i = 1; i < 3; i++) { const id = ORDER[(ORDER.indexOf(pl.cfg.id) + d * i + 3) % 3]; if (!team[id]?.ko) { setChar(id); return; } }
+    for (let i = 1; i < 3; i++) { const id = ORDER[(ORDER.indexOf(pl.cfg.id) + d * i + 3) % 3]; if (!team[id]?.ko && id !== G.gone) { setChar(id); return; } }
   }
   function setChar(id: string, forced = false) {
     if (id === pl.cfg.id || (!forced && (G.ult || G.chain || pl.st === 'leap' || (G.started && G.swapCd > 0)))) return;
+    if (id === G.gone && !forced) { hud.banner(PLAYERS[id].name + '은(는) 떠났다'); return; }
     if (G.started && team[id]?.ko) { hud.banner(PLAYERS[id].name + ' 회복 중'); return; }
     syncTeam(); pl.cfg = PLAYERS[id]; pl.maxHp = team[id].max; pl.hp = Math.max(1, team[id].hp);
     if (forced) { pl.st = 'move'; G.ult = null; G.chain = null; hud.cutEnd(); }
@@ -414,13 +472,17 @@ export function startGame(stage: HTMLElement, hooks: GameHooks) {
     const B = pl.cfg.blink; if (pl.blinkCd > 0) return false; if (!pl.ground && pl.airBlinks >= B.air) return false;
     let dx = (keys.right ? 1 : 0) - (keys.left ? 1 : 0), dy = (keys.up ? 1 : 0) - (keys.down && !pl.ground ? 1 : 0); if (!dx && !dy) dx = pl.face;
     const len = Math.hypot(dx, dy); dx /= len; dy /= len;
-    const x0 = pl.x, y0 = pl.y, x1 = clamp(x0 + dx * B.dist, LO, HI), y1 = Math.max(0, y0 + dy * B.dist);
+    const x0 = pl.x, y0 = pl.y; let x1 = clamp(x0 + dx * B.dist, LO, HI); const y1 = Math.max(floorAt(x1, y0 + dy * B.dist) < -50 ? y0 + dy * B.dist : 0, y0 + dy * B.dist);
+    for (const p of G.stage?.plats || []) if (p.solid && Math.max(y0, y1) < p.y && Math.min(x0, x1) < p.x1 + .4 && Math.max(x0, x1) > p.x0 - .4) x1 = x0 < p.x0 ? p.x0 - .4 : p.x1 + .4;
     pl.blinkFromAtk = pl.st === 'atk' && !!pl.atk && pl.cfg.combo.includes(pl.atk);
     if (pl.blinkFromAtk && pl.cfg.id === 'gangrim') { const L = pl.cfg.combo, ci = L.indexOf(pl.atk!); pl.lastNext = L[Math.min(L.length - 1, ci + 1)]; pl.lastAtkEnd = G.t + .3; }
     pl.blinkAt = G.t;
     let perfect = false;
     for (const e of alive()) if (Math.abs(e.x - x0) < e.T.range + 1.2 && y0 < 2.5 && ((e.st === 'wind' && e.t > (e.wd || e.T.wind) - (G.mod.counter > 1 ? .4 : .28)) || (e.st === 'atk' && e.t < e.T.atk))) perfect = true;
     for (const a of G.arrows) if (Math.abs(a.x - x0) < 2.5 && Math.abs(a.y - (y0 + 1.2)) < 1.4) perfect = true;
+    for (const a of G.eproj) if (Math.abs(a.x - x0) < 2.2 && Math.abs(a.y - (y0 + 1.2)) < 1.6) perfect = true;
+    for (const L of G.lanes) if (L.t > L.warn - .25 && L.t < L.warn + .1 && y0 >= L.y0 - .5 && y0 < L.y1) perfect = true;
+    for (const w of G.gwaves) if (Math.abs(w.x - x0) < 2.2 && y0 < w.h) perfect = true;
     ghostOf(.55, .45); fx.smoke(X(x0), Y(y0 + 1.2), 5, 1, .14); fx.soul(X(x0), Y(y0 + 1.2), 9, 1.2, pal()); fx.streaks(X(x0), Y(y0), 10, 1, pal());
     let pierced = 0;
     if (!B.smash) for (const e of alive()) {
@@ -496,7 +558,11 @@ export function startGame(stage: HTMLElement, hooks: GameHooks) {
     if (canCancel && take('special')) { doSpecial(); if (pl.st === 'chain' || pl.st === 'leap') return; }
     if (canCancel && take('ult')) { doUlt(); if (pl.st === 'ult') return; }
     if ((pl.st === 'move' || pl.st === 'blink' || pl.st === 'atk') && (pl.st !== 'atk' || pl.t > A!.hit[0] + .04)) {
-      if (pl.ground && pl.y > .05 && keys.down && take('jump', 160)) { pl.dropY = pl.y; pl.dropT = .3; pl.ground = false; pl.vy = -2; pl.jumps = 1; }
+      if (!pl.ground && pl.wallT > 0 && take('jump', 160)) {
+        pl.vy = cfg.jumpV * .98; pl.vx = -pl.wallDir * 5; pl.face = -pl.wallDir; pl.jumps = 1; pl.wallLock = .1; pl.kickT = .5; pl.wallT = 0; pl.airBlinks = 0;
+        fx.dust(X(pl.x + pl.wallDir * .4), 6, .8); fx.ring(X(pl.x + pl.wallDir * .4), Y(pl.y + 1), 4, 30, .22, pal(), .4); sfx.swing(.8); addShake(.05);
+      }
+      else if (pl.ground && pl.y > .05 && keys.down && take('jump', 160)) { pl.dropY = pl.y; pl.dropT = .3; pl.ground = false; pl.vy = -2; pl.jumps = 1; }
       else if (take('jump', 160) && (pl.ground || pl.jumps < cfg.jumps)) {
         if (pl.st === 'atk') { pl.st = 'move'; pl.atk = null; }
         pl.vy = pl.ground ? cfg.jumpV : cfg.jumpV - 1.5;
@@ -527,8 +593,8 @@ export function startGame(stage: HTMLElement, hooks: GameHooks) {
     }
     const st = pl.st; A = pl.atk ? ATK[pl.atk] : null;
     if (st === 'move' || st === 'blink') {
-      const max = cfg.spd * 1.08, acc = (pl.ground ? cfg.acc : cfg.acc * .55) * 1.15;
-      if (ax) { pl.vx += ax * acc * dt; pl.face = ax; } else if (pl.ground) pl.vx *= Math.exp(-14 * dt); else pl.vx *= Math.exp(-2 * dt);
+      pl.kickT -= dt; const max = cfg.spd * 1.08, acc = (pl.ground ? cfg.acc : cfg.acc * (pl.kickT > 0 ? 2.2 : .55)) * 1.15;
+      if (ax && pl.wallLock <= 0) { pl.vx += ax * acc * dt; pl.face = ax; } else if (pl.ground) pl.vx *= Math.exp(-14 * dt); else pl.vx *= Math.exp(-2 * dt);
       pl.vx = clamp(pl.vx, -max - (st === 'blink' ? 4 : 0), max + (st === 'blink' ? 4 : 0));
       if (st === 'blink') { pl.t += dt; if (pl.t > .11) pl.st = 'move'; }
     } else if (st === 'atk' && A) {
@@ -565,7 +631,7 @@ export function startGame(stage: HTMLElement, hooks: GameHooks) {
           const key = e.id * 10 + h; if (pl.hitSet.has(key)) continue;
           if (boxHit(e, x0, x1, pl.y + b[2], pl.y + b[3])) { pl.hitSet.add(key); hitEnemy(e, { dmg: A.dmg, kb: A.kb, stop: A.stop, heavy: A.heavy, launch: A.launch, shake: A.shake, pal: A.heavy && cfg.id === 'taeho' ? 'fire' : pal(), air: A.air, src: pl.atk! }); }
         }
-        hitJars(x0, x1, pl.y + b[2], pl.y + b[3]);
+        hitJars(x0, x1, pl.y + b[2], pl.y + b[3]); if (h === 0 && pl.hitN === 0 && !pl.hitSet.has(-1)) { pl.hitSet.add(-1); hitSecrets(x0, x1, pl.y + b[2], pl.y + b[3], A.dmg); }
         if (pl.t >= t0 + A.act) pl.hitN = h + 1;
       }
       if (A.launch && pl.t >= A.hit[0] + .02 && pl.ground && !pl.launched) { pl.vy = 19; pl.ground = false; pl.launched = true; pl.jumps = 1; pl.airAtk = 0; }
@@ -591,8 +657,14 @@ export function startGame(stage: HTMLElement, hooks: GameHooks) {
     if (!pl.ground) { pl.vy -= grav * dt; pl.vy = Math.max(pl.vy, -42); }
     const py0 = pl.y; pl.dropT -= dt;
     pl.x += pl.vx * dt; pl.y += pl.vy * dt;
-    const fl = pl.vy <= 0 ? floorAt(pl.x, py0, pl.dropT > 0 ? pl.dropY : -1) : 0;
+    const px0 = pl.x - pl.vx * dt, wd = wallPush(pl, px0, .4); pl.wallT -= dt; pl.wallLock -= dt;
+    if (wd && !pl.ground) { pl.wallT = .14; pl.wallDir = wd; if (ax === wd && pl.vy < -2.6) { pl.vy = -2.6; if (Math.random() < .3) fx.dust(X(pl.x + wd * .3), 1, .5); } }
+    let fl = pl.vy <= 0 ? floorAt(pl.x, py0, pl.dropT > 0 ? pl.dropY : -1) : -99;
+    if (pl.ground && pl.vy <= 0 && fl < pl.y && pl.y - fl < .4) pl.y = fl;   // stay on a bobbing boat or a small step down
+    if (fl < -50 && pl.vy > 0) fl = -99;
     if (pl.x < LO) { pl.x = LO; pl.vx = 0; } if (pl.x > HI) { pl.x = HI; pl.vx = 0; }
+    if (pl.y < -2.4) { fallRespawn(); return; }
+    if (pl.ground && !pitAt(pl.x - 1.1) && !pitAt(pl.x + 1.1) && !pitAt(pl.x) && Math.abs(pl.y - floorAt(pl.x, pl.y)) < .05 && !(G.stage?.plats.some(p => p.bob && pl.x >= p.x0 - .3 && pl.x <= p.x1 + .3))) pl.safeX = pl.x;
     if (pl.y <= fl) {
       if (!pl.ground) {
         pl.sq = Math.min(1, .4 + Math.abs(pl.vy) / 40);
@@ -784,10 +856,17 @@ export function startGame(stage: HTMLElement, hooks: GameHooks) {
           e.face = dx > 0 ? 1 : -1; let sep = 0;
           for (const o of enemies) if (o !== e && !o.dead && Math.abs(o.x - e.x) < 1.5) sep += Math.sign(e.x - o.x || rnd(-1, 1)) * 2;
           // the hero went up on a roof: climb after them
-          if (pl.ground && pl.y - e.y > 1.1 && ad < 4.5 && Math.abs(e.vy) < .01 && e.cd < .6 && !T.armor) { e.vy = 15; e.vx = Math.sign(dx) * 3.2; e.cd = 1; fx.dust(X(e.x), 4, .7); }
+          if (e.type === 'jailer' && ad > 4 && ad < 9 && Math.abs(pl.y - e.y) < 2 && e.cd <= 0 && attackers < 2 && pl.hp > 0) { e.st = 'wind'; e.t = 0; e.move = 'hook'; attackers++; e.vx = 0; }
+          else if (pl.ground && pl.y - e.y > 1.1 && ad < 4.5 && Math.abs(e.vy) < .01 && e.cd < .6 && !T.armor) { e.vy = 15; e.vx = Math.sign(dx) * 3.2; e.cd = 1; fx.dust(X(e.x), 4, .7); }
           if (ad > T.range * .85) { e.vx = lerp(e.vx, Math.sign(dx) * T.spd + sep, 1 - Math.exp(-6 * edt)); e.st = 'walk'; }
           else { e.vx = lerp(e.vx, sep * .5, 1 - Math.exp(-8 * edt)); e.st = 'idle'; if (e.cd <= 0 && attackers < 2 && pl.hp > 0) { e.st = 'wind'; e.t = 0; attackers++; } }
         } else e.vx *= Math.exp(-6 * edt);
+      } else if (e.st === 'wind' && e.move === 'hook') {
+        e.t += edt; e.vx = 0;
+        if (e.t >= 1) {
+          e.move = undefined; e.st = 'rec'; e.t = 0; e.cd = 2; sfx.clank(); fx.line(X(e.x + e.face * .8), Y(e.y + 1.6), X(e.x + e.face * 9), Y(e.y + 1.4), 4, .3, 0, 'blood');
+          if ((pl.x - e.x) * e.face > 0 && Math.abs(pl.x - e.x) < 9.5 && Math.abs(pl.y - e.y) < 2 && pl.iframe <= 0 && pl.st !== 'chain' && pl.st !== 'ult') { pl.x = e.x + e.face * 1.8; pl.y = e.y; hurtPlayer(6, e.face); hud.banner('쇠사슬에 끌려왔다'); }
+        }
       } else if (e.st === 'wind') { e.t += edt; e.vx *= Math.exp(-10 * edt); if (e.t >= T.wind) { e.st = 'atk'; e.t = 0; e.hitDone = false; e.vx = e.face * T.lunge; fx.slash(e.type === 'dokkaebi' ? 'slam' : 'thrust', X(e.x), Y(e.y), e.face, 'blood', e.type === 'dokkaebi' ? 1.2 : .8, { life: .22 }); } }
       else if (e.st === 'atk') {
         e.t += edt; e.vx *= Math.exp(-7 * edt);
@@ -803,8 +882,10 @@ export function startGame(stage: HTMLElement, hooks: GameHooks) {
       if (G.stop <= 0 || e.shk <= 0) {
         if (e.st === 'air') { e.vy -= (G.ult && !G.ult.release ? 6 : e.vz > 0 ? 3 : 30) * edt; e.rot += (-e.face) * edt * (Math.abs(e.vx) * .8 + 2); e.z += e.vz * edt; }
         if (e.vz > 0 && e.z > cam.d * .5) { lensHit(e); continue; }
-        const ey0 = e.y; e.x += e.vx * edt; e.y += e.vy * edt; const efl = Math.abs(e.z) < .5 && e.vy <= 0 ? floorAt(e.x, ey0) : 0; if (e.st !== 'air' && e.y > efl) e.vy -= 30 * edt;
+        if (!T.fly && e.st !== 'air' && e.st !== 'hurt' && e.st !== 'down' && Math.abs(e.y - floorAt(e.x, e.y)) < .05 && floorAt(e.x + Math.sign(e.vx) * .9, e.y) < e.y - 1.5) e.vx = 0;   // don't walk off ledges
+        const ey0 = e.y, ex0 = e.x; e.x += e.vx * edt; e.y += e.vy * edt; if (Math.abs(e.z) < .5) wallPush(e, ex0, T.w * .6); const efl = Math.abs(e.z) < .5 && e.vy <= 0 ? floorAt(e.x, ey0) : 0; if (e.st !== 'air' && e.y > efl) e.vy -= 30 * edt;
         if (e.x < LO - 1) { e.x = LO - 1; e.vx = Math.abs(e.vx) * .4; } if (e.x > HI + 1) { e.x = HI + 1; e.vx = -Math.abs(e.vx) * .4; }
+        if (e.y < -3 && !e.dead) { e.hp = 0; e.killed = true; e.dead = true; e.fade = 0; fx.soul(X(e.x), Y(0), 14, 1.4, 'spirit'); sfx.hit(false); inkDeath(e); continue; }
         if (e.y <= efl) {
           e.y = efl;
           if (e.st === 'air') {
@@ -892,14 +973,21 @@ export function startGame(stage: HTMLElement, hooks: GameHooks) {
   }
 
   // ------------------------------------------------------------ bosses
-  const WIND: Record<string, number> = { charge: .95, slam: .85, inhale: .35, bite: .45, pounce: .65, swipe: .4, voices: .5, mist: .3 };
+  const WIND: Record<string, number> = { charge: .95, slam: .85, inhale: .35, bite: .45, pounce: .65, swipe: .4, voices: .5, mist: .3, fist: .95, loom: .4, shades: .6, spout: .7, tail: .85, dive: .35, blink: .3, fox: .55, lanes: .35, tails: .85 };
   function pickMove(e: Enemy) {
     const ad = Math.abs(pl.x - e.x), r = Math.random(); let m: string;
     if (e.fake) m = 'pounce';
     else if (e.type === 'cheolsik') m = ad < 3.8 ? 'bite' : r < .4 ? 'charge' : r < .72 ? 'slam' : 'inhale';
+    else if (e.type === 'eoduk') m = ad < 4.2 && r < .6 ? 'swipe' : r < .45 ? 'fist' : r < .68 ? 'loom' : alive().filter(o => o.T.fly).length < 3 && r < .84 ? 'shades' : 'fist';
+    else if (e.type === 'imugi') m = ad < 4 && r < .55 ? 'bite' : r < .38 ? 'spout' : r < .66 ? 'tail' : 'dive';
+    else if (e.type === 'kumiho') m = ad < 3.2 && r < .5 ? 'swipe' : r < .28 ? 'blink' : r < .52 ? 'fox' : r < .76 ? 'lanes' : 'tails';
     else m = ad < 3.4 ? 'swipe' : r < .45 ? 'pounce' : r < .7 && !enemies.some(o => o.fake && !o.dead) ? 'voices' : 'mist';
     e.move = m; e.st = 'wind'; e.t = 0; e.wd = WIND[m] / (e.phase === 2 ? 1.25 : 1); e.face = pl.x > e.x ? 1 : -1;
     if (m === 'inhale') hud.banner('철식이 숨을 들이켠다');
+    if (m === 'fist') e.tx = clamp(pl.x + pl.vx * .3, LO + 1, HI - 1);
+    if (m === 'loom') hud.banner('어둑시니가 커진다 · 계속 베어라');
+    if (m === 'tails') hud.banner('아홉 꼬리 · 피하라');
+    e.hitDone2 = false; e.acc = 0;
   }
   function startMove(e: Enemy) {
     const m = e.move!, f = e.face; e.st = 'atk'; e.t = 0; e.hitDone = false;
@@ -920,6 +1008,18 @@ export function startGame(stage: HTMLElement, hooks: GameHooks) {
       sfx.pounce(); hud.banner('목소리가 들리는 쪽이 가짜다');
     }
     else if (m === 'mist') { fx.smoke(X(e.x), Y(e.y + 1), 20, 2.4, .2); }
+    else if (m === 'fist') bossFist(e, e.tx!);
+    else if (m === 'shades') { for (let i = 0; i < 2; i++) { const w = spawnEnemy('wraith', e.x + (i ? 2 : -2)); w.spawnT = .5; } fx.smoke(X(e.x), Y(2), 16, 2, .3); sfx.pounce(); }
+    else if (m === 'spout') {
+      const n = e.phase === 2 ? 5 : 3, sx = e.x + f * 1.6, sy = 4.4; sfx.fox();
+      for (let i = 0; i < n; i++) { const tx = clamp(pl.x + (i - (n - 1) / 2) * 2.3, LO, HI), T0 = .95; G.eproj.push({ x: sx, y: sy, vx: (tx - sx) / T0, vy: (0 - sy + .5 * 20 * T0 * T0) / T0, t: 0, life: 3, kind: 'water', grav: 20, homing: 0, dmg: 10 }); }
+    }
+    else if (m === 'tail') { G.gwaves.push({ x: e.x, dir: f, spd: 15, life: 3, h: 1.4, kind: 'water', hit: false }); sfx.pounce(); addShake(.3); }
+    else if (m === 'dive') { sfx.wipe(); fx.smoke(X(e.x), Y(.5), 14, 2, .25); }
+    else if (m === 'blink') { const ox = e.x; e.x = clamp(pl.x - pl.face * 1.7, LO, HI); e.face = pl.x > e.x ? 1 : -1; fx.line(X(ox), Y(1.4), X(e.x), Y(1.4), 8, .3, 0, 'fox'); fx.smoke(X(e.x), Y(1.2), 8, 1, .2); sfx.blink(); }
+    else if (m === 'fox') { const n = e.phase === 2 ? 8 : 5; sfx.fox(); for (let i = 0; i < n; i++) { const a = -Math.PI / 2 + (i - (n - 1) / 2) * .45; G.eproj.push({ x: e.x, y: 2.6, vx: Math.cos(a) * 7 - f * 2, vy: Math.sin(a) * -7, t: -i * .08, life: 3.2, kind: 'fox', grav: 0, homing: 1.3, dmg: 9 }); } }
+    else if (m === 'lanes') { const low = Math.random() < .5; const L = [[0, 1.5], [1.6, 3.8]]; for (let i = 0; i < (e.phase === 2 ? 3 : 2); i++) { const [y0, y1] = L[(i + (low ? 0 : 1)) % 2]; G.lanes.push({ y0, y1, t: 0, warn: .75 + i * .55, dir: i % 2 ? -1 : 1, hit: false }); } sfx.charge(); }
+    else if (m === 'tails') { fx.ring(X(e.x), Y(1.4), 10, 200, .5, 'fox'); sfx.roar(); addShake(.5); if (Math.abs(pl.x - e.x) < 5.6 && pl.y < 2.3 && pl.iframe <= 0 && pl.st !== 'chain' && pl.st !== 'ult') hurtPlayer(16, Math.sign(pl.x - e.x) || 1); for (const s2 of [-1, 1]) fx.slash('slam', X(e.x), Y(0), s2, 'fox', 2.4, { life: .4 }); }
   }
   function updateBoss(e: Enemy, edt: number) {
     const B = e.boss!, T = e.T, dx = pl.x - e.x, ad = Math.abs(dx), fast = e.phase === 2 ? 1.3 : 1;
@@ -927,7 +1027,7 @@ export function startGame(stage: HTMLElement, hooks: GameHooks) {
     if (e.spawnT > 0 || (G.ult && !G.ult.release) || !G.started) { B.update(e.st === 'stun' ? 'hurt' : 'idle', edt * (G.ult ? .1 : 1), 0); return; }
     if (e.st === 'idle' || e.st === 'walk') {
       e.face = dx > 0 ? 1 : -1; e.cd -= edt * fast;
-      const want = e.fake ? 99 : e.type === 'cheolsik' ? 5 : 7;
+      const want = e.fake ? 99 : e.type === 'cheolsik' ? 5 : e.type === 'kumiho' ? 4 : e.type === 'eoduk' ? 6 : 7;
       if (e.fake) e.vx *= Math.exp(-6 * edt);
       else if (ad > want + 1) { e.vx = lerp(e.vx, Math.sign(dx) * T.spd * fast, 1 - Math.exp(-4 * edt)); act = 'walk'; }
       else if (ad < want - 2.5 && e.type !== 'cheolsik') { e.vx = lerp(e.vx, -Math.sign(dx) * T.spd * .7, 1 - Math.exp(-4 * edt)); act = 'walk'; }
@@ -963,6 +1063,19 @@ export function startGame(stage: HTMLElement, hooks: GameHooks) {
           e.st = 'rec'; e.t = 0;
         }
       } else if (m === 'bite' || m === 'swipe') { act = 'wind'; if (e.t > .28) { e.st = 'rec'; e.t = 0; } }
+      else if (m === 'fist') { act = e.t < .25 ? 'slam' : 'idle'; if (e.phase === 2 && !e.hitDone2 && e.t > .5) { e.hitDone2 = true; bossFist(e, clamp(pl.x, LO + 1, HI - 1)); } if (e.t > (e.phase === 2 ? 1 : .6)) { e.st = 'rec'; e.t = 0; } }
+      else if (m === 'loom') {
+        act = 'inhale'; B.grow = Math.min(1, B.grow + edt * .4); e.vx = 0;
+        if (Math.random() < .3) fx.smoke(X(e.x + rnd(-2, 2)), Y(rnd(1, 5)), 1, 1.4, .3);
+        if ((e.acc || 0) > 110) { e.st = 'stun'; e.t = 0; e.stun = 1.6; hud.banner('어둑시니가 움츠러든다'); sfx.gong(); }
+        else if (e.t > 2.8) { for (const d2 of [-1, 1]) G.gwaves.push({ x: e.x, dir: d2, spd: 12, life: 3, h: 1.3, kind: 'dark', hit: false }); addShake(.8); sfx.boom(); hud.banner('어둠이 덮친다 · 뛰어넘어라'); e.st = 'rec'; e.t = 0; }
+      }
+      else if (m === 'shades' || m === 'spout' || m === 'tail' || m === 'fox' || m === 'lanes' || m === 'tails') { act = m === 'tails' ? 'howl' : 'idle'; if (e.t > .7) { e.st = 'rec'; e.t = 0; } }
+      else if (m === 'dive') {
+        act = 'idle'; B.sink = Math.min(1, B.sink + edt * 2.4); e.vx = 0;
+        if (e.t > 1.3) { e.x = clamp(pl.x + (pl.x > (LO + HI) / 2 ? -6 : 6), LO + 2, HI - 2); e.face = pl.x > e.x ? 1 : -1; e.move = 'bite'; e.st = 'wind'; e.t = 0; e.wd = .5; fx.smoke(X(e.x), Y(.4), 18, 2.2, .3); sfx.pounce(); }
+      }
+      else if (m === 'blink') { act = 'wind'; if (!e.hitDone && e.t > .2) { e.hitDone = true; fx.slash('cut1', X(e.x), Y(e.y), e.face, 'fox', 1.5, { life: .3 }); if (Math.abs(pl.x - e.x) < 2.8 && Math.abs(pl.y - e.y) < 2 && pl.iframe <= 0 && pl.st !== 'chain' && pl.st !== 'ult') hurtPlayer(14, e.face); } if (e.t > .45) { e.st = 'rec'; e.t = 0; } }
       else if (m === 'voices') { B.alpha = lerp(B.alpha, .3, .1); e.vx *= Math.exp(-3 * edt); if (e.t > 3.2) { e.st = 'rec'; e.t = 0; } }
       else if (m === 'mist') {
         B.alpha = lerp(B.alpha, .08, .15); e.vx = 0;
@@ -971,11 +1084,46 @@ export function startGame(stage: HTMLElement, hooks: GameHooks) {
     } else if (e.st === 'rec') { e.t += edt; e.vx *= Math.exp(-5 * edt); B.alpha = lerp(B.alpha, e.fake ? .55 : 1, .1); if (e.t >= .85 / fast) { e.st = 'idle'; e.cd = rnd(.7, 1.5) / fast; } }
     else if (e.st === 'stun') { act = 'hurt'; e.t += edt; e.vx *= Math.exp(-5 * edt); if (e.t >= e.stun) { e.st = 'idle'; e.cd = .5; } }
     if (G.stop <= 0 || e.shk <= 0) { e.x = clamp(e.x + e.vx * edt, LO, HI); if (e.move !== 'pounce' || e.st !== 'atk') e.y = Math.max(0, e.y - 9 * edt); }
+    if (e.move !== 'dive' || e.st !== 'atk') B.sink = Math.max(0, B.sink - edt * 2.4);
+    if (e.move !== 'loom' || e.st !== 'atk') B.grow = Math.max(0, B.grow - edt * .8);
     if (e.flash > 0 && act === 'idle') act = 'hurt';
     B.update(act, edt, e.vx / BU * e.face);
   }
+  /** 어둑시니's fist falls out of the dark where its shadow was. */
+  function bossFist(e: Enemy, tx: number) {
+    fx.quake(X(tx), 'blood', 1.4); fx.dust(X(tx), 18, 2); fx.smoke(X(tx), Y(1), 10, 1.6, .3); sfx.boom(); addShake(.7);
+    if (Math.abs(pl.x - tx) < 2.1 && pl.y < 2.4 && pl.iframe <= 0 && pl.st !== 'chain' && pl.st !== 'ult') hurtPlayer(17, Math.sign(pl.x - tx) || 1);
+  }
+  function updBossShots(dt: number) {
+    const can = () => pl.iframe <= 0 && pl.st !== 'chain' && pl.st !== 'ult' && pl.hp > 0;
+    for (let i = G.eproj.length - 1; i >= 0; i--) {
+      const q = G.eproj[i]; q.t += dt; if (q.t < 0) continue;
+      if (q.homing > 0 && q.t < q.homing) { const dx = pl.x - q.x, dy = pl.y + 1.2 - q.y, d = Math.hypot(dx, dy) || 1, sp = 9 + q.t * 3; q.vx = lerp(q.vx, dx / d * sp, 1 - Math.exp(-3 * dt)); q.vy = lerp(q.vy, dy / d * sp, 1 - Math.exp(-3 * dt)); }
+      q.vy -= q.grav * dt; q.x += q.vx * dt; q.y += q.vy * dt; q.life -= dt;
+      if (Math.random() < .5) fx.soul(X(q.x), Y(q.y), 1, .6, q.kind === 'fox' ? 'fox' : 'spirit');
+      if (Math.abs(q.x - pl.x) < .7 && q.y > pl.y && q.y < pl.y + 2.4 && can()) { hurtPlayer(q.dmg, Math.sign(q.vx) || 1); q.life = 0; }
+      if (q.life <= 0 || q.y < 0) { fx.ring(X(q.x), Y(Math.max(.1, q.y)), 4, 40, .25, q.kind === 'fox' ? 'fox' : 'spirit', .4); if (q.kind === 'water') fx.dust(X(q.x), 5, .7); G.eproj.splice(i, 1); }
+    }
+    for (let i = G.gwaves.length - 1; i >= 0; i--) {
+      const w = G.gwaves[i], px = w.x; w.x += w.dir * w.spd * dt; w.life -= dt;
+      if (!w.hit && (pl.x - px) * (pl.x - w.x) <= 0 && pl.y < w.h && can()) { w.hit = true; hurtPlayer(w.kind === 'dark' ? 14 : 12, w.dir); }
+      if (Math.random() < .7) fx.dust(X(w.x), 2, .8);
+      if (w.life <= 0 || w.x < LO - 2 || w.x > HI + 2) G.gwaves.splice(i, 1);
+    }
+    for (let i = G.lanes.length - 1; i >= 0; i--) {
+      const L = G.lanes[i]; L.t += dt;
+      if (!L.hit && L.t >= L.warn) { L.hit = true; sfx.blink(); addShake(.3); fx.line(X(L.dir > 0 ? LO : HI), Y((L.y0 + L.y1) / 2 + .3), X(L.dir > 0 ? HI : LO), Y((L.y0 + L.y1) / 2 + .3), 14, .35, 0, 'fox'); if (pl.y >= L.y0 - .3 && pl.y < L.y1 - .4 && can()) hurtPlayer(13, L.dir); }
+      if (L.t > L.warn + .4) G.lanes.splice(i, 1);
+    }
+  }
   function bossDamage(e: Enemy, dmg: number, o: HitOpt) {
     if (e.move === 'mist' && e.st === 'atk') return 0;
+    if (e.move === 'dive' && e.st === 'atk' && e.boss!.sink > .5) return 0;
+    if (e.move === 'loom' && e.st === 'atk') e.acc = (e.acc || 0) + dmg;
+    if ((e.type === 'eoduk' || e.type === 'imugi' || e.type === 'kumiho') && e.phase === 1 && e.hp - dmg < e.T.hp * .5) {
+      e.phase = 2; sfx.roar(); addShake(.6); hud.banner(e.type === 'eoduk' ? '어둠이 짙어진다' : e.type === 'imugi' ? '이무기가 승천하려 한다' : '구미호 본색');
+      if (e.type === 'kumiho') { fx.ring(X(e.x), Y(1.4), 10, 260, .6, 'fox'); fx.flash(X(e.x), Y(1.4), 40, 'fox'); }
+    }
     if (e.st === 'stun') dmg *= 1.4;
     if (e.type === 'cheolsik' && e.shell! > 0) {
       const heavy = o.heavy || o.launch;
@@ -996,7 +1144,8 @@ export function startGame(stage: HTMLElement, hooks: GameHooks) {
     G.says.length = 0; G.hazards.length = 0; G.arrows.length = 0;
     slowmo(.15, 1.4); sfx.gong(); sfx.boom(); addShake(1.2); hitstop(.25); hud.flash = .25;
     fx.quake(X(e.x), 'fire', 3); fx.soul(X(e.x), Y(2), 40, 2.4, 'spirit'); fx.ring(X(e.x), Y(1.5), 10, 300, .7, 'gold');
-    hud.banner(e.T.name.split(' · ')[1] + ' 격파');
+    hud.banner((e.type === 'kumiho' ? '구미호' : e.T.name.split(' · ')[1]) + ' 격파');
+    G.eproj.length = 0; G.gwaves.length = 0; G.lanes.length = 0;
     setTimeout(checkClear, 1600);
   }
 
@@ -1192,7 +1341,55 @@ export function startGame(stage: HTMLElement, hooks: GameHooks) {
     }
   }
   function drawFoe(e: Enemy) { if (!e.z) { drawFoe0(e); return; } tfAt(e.z, TZ); g.setTransform(TZ[0], TZ[1], TZ[2], TZ[3], TZ[4], TZ[5]); drawFoe0(e); worldTf(); }
+  let kumi: Hero | null = null;
+  /** 구미호 설화: Seolhwa herself, larger, with nine fox-fire tails fanned out behind her. */
+  function drawKumiho(e: Enemy) {
+    const k = kz(), sc = 1.28, f = e.face, t = G.t, P2 = e.phase === 2;
+    const h = kumi ||= useSprite('seolhwa') ? new SpriteHero('seolhwa') : new InkHero('seolhwa');
+    const a = e.dead ? Math.max(0, e.fade / 1.6) : e.spawnT > 0 ? 1 - e.spawnT : e.move === 'blink' && e.st === 'wind' ? .35 + .3 * Math.sin(t * 40) : 1;
+    // aura
+    const cx = X(e.x), cy = Y(e.y + 1.4), gr = g.createRadialGradient(cx, cy, 4, cx, cy, X(P2 ? 3.4 : 2.6));
+    gr.addColorStop(0, `rgba(138,90,224,${.3 * a})`); gr.addColorStop(1, 'rgba(138,90,224,0)'); g.fillStyle = gr; g.beginPath(); g.arc(cx, cy, X(P2 ? 3.4 : 2.6), 0, TAU); g.fill();
+    // nine tails
+    const bx = X(e.x - f * .35), by = Y(e.y + 1.05), L = X(P2 ? 3.2 : 2.5) * (e.move === 'tails' && e.st !== 'idle' ? 1.25 : 1);
+    for (let i = 0; i < 9; i++) {
+      const th = .25 + i * .19 + Math.sin(t * 2 + i * .7) * .08, ex = bx - f * Math.sin(th) * L, ey = by - Math.cos(th) * L;
+      const mx = bx - f * Math.sin(th - .25) * L * .55 + Math.sin(t * 2.4 + i) * 6, my = by - Math.cos(th - .25) * L * .55;
+      const nx = -(ey - by), ny = ex - bx, nl = Math.hypot(nx, ny) || 1, w = 9;
+      g.fillStyle = `rgba(40,22,58,${.85 * a})`; g.beginPath(); g.moveTo(bx + nx / nl * w, by + ny / nl * w); g.quadraticCurveTo(mx + nx / nl * w * .8, my + ny / nl * w * .8, ex, ey); g.quadraticCurveTo(mx - nx / nl * w * .8, my - ny / nl * w * .8, bx - nx / nl * w, by - ny / nl * w); g.closePath(); g.fill();
+      g.strokeStyle = `rgba(200,170,255,${.35 * a})`; g.lineWidth = 1.2; g.beginPath(); g.moveTo(bx, by); g.quadraticCurveTo(mx, my, ex, ey); g.stroke();
+      g.globalAlpha = a; fx.orb(g, ex, ey, 3.2, 'fox', t + i); g.globalAlpha = 1;
+    }
+    // the body
+    const D = h.def, st = e.st, m = e.move;
+    const tp = st === 'wind' ? D.atk.g1.w : st === 'atk' ? (m === 'blink' || m === 'swipe' ? D.atk.g2.s : D.poses.charge) : st === 'stun' ? D.poses.hurt : Math.abs(e.vx) > 1 ? D.run(t * 10) : D.idle(t);
+    if (h instanceof SpriteHero) { h.frame = st === 'wind' ? (m === 'fox' || m === 'tails' || m === 'lanes' ? 'special' : 'atk1') : st === 'atk' ? (m === 'blink' || m === 'swipe' ? 'atk2' : m === 'tails' ? 'atk4' : 'special') : st === 'stun' ? 'hurt' : Math.abs(e.vx) > 1 ? (Math.floor(t * 8) % 2 ? 'run1' : 'run2') : 'idle'; h.lean = 0; h.push = 0; }
+    h.setScale(k * sc); h.face = f; h.update(tp as Pose, 30, 1 / 60, e.vx / BU, 0);
+    g.save(); g.translate(X(e.x), Y(e.y)); g.scale(sc, sc); g.translate(-X(e.x), -Y(e.y));
+    blitHero(h, e.x, e.y, 0, 0, a, e.flash > 0 ? 'rgba(255,220,200,.5)' : 'rgba(60,24,90,.28)');
+    g.restore();
+  }
+  /** Warnings and shots from the later bosses. */
+  function drawBossShots() {
+    for (const e of enemies) if (!e.dead && e.boss && e.st === 'wind' && e.move === 'fist') { const k2 = Math.min(1, e.t / (e.wd || 1)); g.fillStyle = `rgba(22,18,28,${.15 + .45 * k2})`; g.beginPath(); g.ellipse(X(e.tx!), 0, X(2.1) * (.4 + .6 * k2), 8 + 6 * k2, 0, 0, TAU); g.fill(); }
+    for (const q of G.eproj) {
+      if (q.t < 0) continue;
+      if (q.kind === 'fox') fx.orb(g, X(q.x), Y(q.y), 4, 'fox', G.t + q.x);
+      else { g.fillStyle = 'rgba(150,180,196,.9)'; g.strokeStyle = '#1b1820'; g.lineWidth = 1; g.beginPath(); g.arc(X(q.x), Y(q.y), 7, 0, TAU); g.fill(); g.stroke(); g.fillStyle = 'rgba(240,248,250,.8)'; g.beginPath(); g.arc(X(q.x) - 2, Y(q.y) - 2, 2.4, 0, TAU); g.fill(); }
+    }
+    for (const w of G.gwaves) {
+      const x = X(w.x), hh = X(w.h), d = w.dir;
+      g.fillStyle = w.kind === 'dark' ? 'rgba(22,18,28,.85)' : 'rgba(84,110,124,.85)';
+      g.beginPath(); g.moveTo(x - d * 34, 0); g.quadraticCurveTo(x - d * 10, -hh * 1.1, x + d * 12, -hh * .7); g.quadraticCurveTo(x + d * 2, -hh * .4, x + d * 14, 0); g.closePath(); g.fill();
+      g.strokeStyle = w.kind === 'dark' ? 'rgba(232,238,248,.4)' : 'rgba(240,244,240,.8)'; g.lineWidth = 1.4; g.beginPath(); g.moveTo(x - d * 20, -hh * .7); g.quadraticCurveTo(x, -hh * 1.05, x + d * 12, -hh * .7); g.stroke();
+    }
+    for (const L of G.lanes) {
+      const k2 = Math.min(1, L.t / L.warn), y0 = Y(L.y1), y1 = Y(L.y0);
+      if (L.t < L.warn) { g.fillStyle = `rgba(179,38,43,${.08 + .22 * k2 * (.6 + .4 * Math.sin(G.t * 30))})`; g.fillRect(X(LO), y0, X(HI) - X(LO), y1 - y0); g.fillStyle = `rgba(179,38,43,${.5 * k2})`; for (let x = LO + 2; x < HI; x += 5) { const xx = X(x); g.beginPath(); g.moveTo(xx + L.dir * 8, (y0 + y1) / 2); g.lineTo(xx - L.dir * 4, y0 + 6); g.lineTo(xx - L.dir * 4, y1 - 6); g.fill(); } }
+    }
+  }
   function drawFoe0(e: Enemy) {
+    if (e.type === 'kumiho') { drawKumiho(e); return; }
     if (e.T.gate) { drawGate(e); return; }
     if (e.T.elite && !e.dead) {
       const cx = X(e.x), cy = Y(e.y), r = X(e.T.w * 2.2), p = .5 + .2 * Math.sin(G.t * 6);
@@ -1277,9 +1474,15 @@ export function startGame(stage: HTMLElement, hooks: GameHooks) {
     }
     if (G.stage) {
       const S = G.stage, vx0 = cam.x - 26, vx1 = cam.x + 26;
+      const hell = S.theme === 'underworld';
+      for (const q of S.pits) if (q.x1 > vx0 && q.x0 < vx1) drawPit(g, q.x0, q.x1, q.water, hell, G.t);
+      for (const f of S.fires) if (f.x1 > vx0 && f.x0 < vx1) { const c = (G.t + f.ph) % 3.6; drawFire(g, f.x0, f.x1, c < .9 ? c / .9 : c < 2.5 ? 1 + Math.min(1, (c - .9) / .15, (2.5 - c) / .2) : 0, G.t, hell); }
+      for (const q of S.secrets) if (q.x > vx0 && q.x < vx1) drawSecret(g, q.x, q.y, !!q.open, q.hp / 45, G.secretFlash, G.t);
+      G.secretFlash -= rdt;
       drawExit(g, S.len - 5, G.t, S.zones.every(z => z.done));
-      for (const p of S.plats) if (p.x1 > vx0 && p.x0 < vx1) drawPlat(g, p);
-      for (const j of S.jars) if (!j.broken && j.x > vx0 && j.x < vx1) drawJar(g, j.x, j.y, j.seed, 0);
+      for (const p of S.plats) if (p.x1 > vx0 - 6 && p.x0 < vx1 + 6) drawPlat(g, p);
+      for (const j of S.jars) if (!j.broken && j.x > vx0 && j.x < vx1) { if (j.loot === 'chest') drawChest(g, j.x, j.y, G.t); else drawJar(g, j.x, j.y, j.seed, 0); }
+      for (const q of G.falling) drawTile(g, q.x, q.y, Math.min(1, q.t / q.warn), q.rot);
       G.barrierA = lerp(G.barrierA, zoneLocked() ? 1 : 0, .1);
       if (G.barrierA > .02) { const z = G.zone || S.zones.find(q => q.done && Math.abs(q.x0 - pl.x) < 40); if (z) { drawBarrier(g, z.x0, G.t, G.barrierA); drawBarrier(g, z.x1, G.t + 3, G.barrierA); } }
       for (const q of G.pickups) {
@@ -1290,6 +1493,7 @@ export function startGame(stage: HTMLElement, hooks: GameHooks) {
     }
     for (const c of G.captives) drawCaptive(c);
     for (const e of enemies) if (e.z <= 0) drawFoe(e);
+    drawBossShots();
     // 혼표 marks over marked foes
     for (const e of enemies) {
       const m = e.mark || 0; if (!m || e.dead) continue; const cx = X(e.x), cy = Y(e.y + e.T.h + .45);
@@ -1359,7 +1563,7 @@ export function startGame(stage: HTMLElement, hooks: GameHooks) {
     if (!G.started) for (const id of ORDER) if (id !== pl.cfg.id) feet.push([id === 'taeho' ? -9.6 : id === 'seolhwa' ? -2.6 : -6.2, 0, 1]);
     for (const e of enemies) if (!e.dead || e.vz) feet.push([e.x, e.y, e.T.boss ? 2.6 : e.fake ? 1.8 : e.type === 'dokkaebi' ? 1.5 : 1, e.z]);
     while (shadows.length < feet.length) shadows.push(world.shadow());
-    shadows.forEach((m, i) => { const f = feet[i]; m.visible = !!f; if (!f) return; const s = Math.max(.3, 1 - f[1] / 7) * f[2]; m.position.set(f[0], .02, .05 + (f[3] || 0)); m.scale.set(s, s, 1); (m.material as THREE.MeshBasicMaterial).opacity = s; });
+    shadows.forEach((m, i) => { const f = feet[i]; m.visible = !!f && !pitAt(f[0]); if (!m.visible) return; const s = Math.max(.3, 1 - f[1] / 7) * f[2]; m.position.set(f[0], .02, .05 + (f[3] || 0)); m.scale.set(s, s, 1); (m.material as THREE.MeshBasicMaterial).opacity = s; });
     world.update(cam.x, rdt);
     renderer.render(scene, camera);
   }
@@ -1386,7 +1590,7 @@ export function startGame(stage: HTMLElement, hooks: GameHooks) {
       processQueue(); updObjective(dt); updRoad(dt);
     }
     pl.runP += Math.abs(pl.vx) * dt;
-    updateEnemies(dt); updProjs(dt); updHazards(dt); fx.update(dt || rdt * .05);
+    updateEnemies(dt); updProjs(dt); updHazards(dt); updBossShots(dt); fx.update(dt || rdt * .05);
     G.swapCd -= dt; G.style = Math.max(0, G.style - (G.combo > 0 ? 3 : 12) * rdt); hud.style(G.style);
     if (G.boss) hud.bossHp(G.boss.hp / G.boss.T.hp, G.boss.shell ? G.boss.shell / 340 : 0);
     updateCamera(rdt);
@@ -1397,11 +1601,11 @@ export function startGame(stage: HTMLElement, hooks: GameHooks) {
       says: G.says.filter(q => !q.e.dead).map(q => ({ x: q.e.x, y: q.e.y + q.e.T.h + .5, text: q.text })),
     });
     if (G.started && !G.over && !G.paused) for (const id of ORDER) {
-      if (id === pl.cfg.id) continue; const t = team[id];
+      if (id === pl.cfg.id || id === G.gone) continue; const t = team[id];
       t.hp = Math.min(t.max, t.hp + t.max * (t.ko ? KO_REGEN : BENCH_REGEN) * rdt);
       if (t.ko && t.hp >= t.max * REVIVE) { t.ko = false; hud.banner(PLAYERS[id].name + ' 일어섰다'); }
     }
-    syncTeam(); hud.team(ORDER.map(id => ({ name: PLAYERS[id].name, hp: team[id].hp, max: team[id].max, active: id === pl.cfg.id, ko: team[id].ko, regen: id !== pl.cfg.id && team[id].hp < team[id].max, accent: PLAYERS[id].accent })));
+    syncTeam(); hud.team(ORDER.filter(id => id !== G.gone).map(id => ({ name: PLAYERS[id].name, hp: team[id].hp, max: team[id].max, active: id === pl.cfg.id, ko: team[id].ko, regen: id !== pl.cfg.id && team[id].hp < team[id].max, accent: PLAYERS[id].accent })));
     hud.bars(pl.hp, pl.maxHp, G.gauge); hud.rain(rdt, world.rain && G.started);
     if (G.comboT > 0) { G.comboT -= rdt; if (G.comboT <= 0) { G.combo = 0; hud.combo(0); } }
     if (G.perfectT > 0) { G.perfectT -= rdt; if (G.perfectT <= 0) hud.vignette(false); }
@@ -1469,7 +1673,7 @@ export function startGame(stage: HTMLElement, hooks: GameHooks) {
       if (a.life <= 0 || a.y < 0) { if (a.y < 0) fx.dust(X(a.x), 2, .4); G.arrows.splice(i, 1); }
     }
   }
-  function clearField() { foeCv.clear(); enemies.length = 0; projs.length = 0; G.queue.length = 0; G.nextAt = 0; fx.clear(); G.hazards.length = 0; G.arrows.length = 0; G.says.length = 0; G.boss = null; hud.boss(null, 0, 0); clearing = false; G.obj = null; G.captives.length = 0; hud.objective(null); G.splats.length = 0; G.killcam = 0; G.swoop = 0; G.pickups.length = 0; G.zone = null; }
+  function clearField() { foeCv.clear(); enemies.length = 0; projs.length = 0; G.queue.length = 0; G.nextAt = 0; fx.clear(); G.hazards.length = 0; G.arrows.length = 0; G.says.length = 0; G.boss = null; hud.boss(null, 0, 0); clearing = false; G.obj = null; G.captives.length = 0; hud.objective(null); G.splats.length = 0; G.killcam = 0; G.swoop = 0; G.pickups.length = 0; G.zone = null; G.falling.length = 0; G.eproj.length = 0; G.gwaves.length = 0; G.lanes.length = 0; }
   function attract() {
     clearField();
     spawnEnemy('grunt', 2.5); spawnEnemy('grunt', 6); spawnEnemy('wraith', 4.5); spawnEnemy('dokkaebi', 10);
@@ -1479,7 +1683,7 @@ export function startGame(stage: HTMLElement, hooks: GameHooks) {
   /** A fresh run: chapter 1, no upgrades. */
   function newRun(id: string) {
     initAudio();
-    Object.assign(G, { kills: 0, score: 0, maxCombo: 0, runTime: 0, gauge: 0, mod: { ...MOD0 }, picked: [], soul: 0 });
+    Object.assign(G, { kills: 0, score: 0, maxCombo: 0, runTime: 0, gauge: 0, mod: { ...MOD0 }, picked: [], soul: 0, gone: '' });
     if (id !== pl.cfg.id) { pl.cfg = PLAYERS[id]; pl.hero = heroOf(id); hud.setAccent(pl.cfg.accent, pl.cfg.name); onCharChange(id); }
     fillTeam(); pl.maxHp = team[id].max; pl.hp = pl.maxHp;
     startChapter(0);
@@ -1487,7 +1691,8 @@ export function startGame(stage: HTMLElement, hooks: GameHooks) {
   /** Begin chapter i (0-based) with the current hero, keeping score and upgrades. */
   /** Begin chapter i (0-based): the team rests a little; the map screen picks the first road. */
   function startChapter(i: number) {
-    G.chapter = i; syncTeam();
+    G.chapter = i; syncTeam(); G.gone = CHAPTERS[i].leave || '';
+    if (G.gone && pl.cfg.id === G.gone) { const alt = ORDER.find(id => id !== G.gone)!; setChar(alt, true); }
     if (i > 0) for (const id of ORDER) { const t = team[id]; t.hp = Math.min(t.max, t.hp + t.max * .5); t.ko = false; }
   }
   /** Walk one road of the chapter map. */
@@ -1497,15 +1702,15 @@ export function startGame(stage: HTMLElement, hooks: GameHooks) {
     Object.assign(G, { started: true, active: true, paused: false, over: false, wave: 0, combo: 0, comboT: 0, ult: null, chain: null, intro: 1, ts: 1, tsHold: 0, perfectT: 0, style: 0, counterReady: false, swapCd: 0 });
     hud.combo(0); hud.vignette(false); hud.cutEnd(); hud.banner(S.name);
     syncTeam(); for (const id of ORDER) if (team[id].ko && team[id].hp >= team[id].max * REVIVE) team[id].ko = false;
-    if (team[pl.cfg.id].ko || team[pl.cfg.id].hp <= 0) { const alt = ORDER.find(id => !team[id].ko && team[id].hp > 0); if (alt) setChar(alt, true); else team[pl.cfg.id].hp = team[pl.cfg.id].max * .3; }
+    if (team[pl.cfg.id].ko || team[pl.cfg.id].hp <= 0 || pl.cfg.id === G.gone) { const alt = ORDER.find(id => !team[id].ko && team[id].hp > 0 && id !== G.gone); if (alt) setChar(alt, true); else team[pl.cfg.id].hp = team[pl.cfg.id].max * .3; }
     pl.maxHp = team[pl.cfg.id].max; pl.hp = Math.max(1, team[pl.cfg.id].hp);
     Object.assign(pl, { x: 4, y: 0, vx: 0, vy: 0, face: 1, ground: true, st: 'move', atk: null, iframe: 1, flick: 0, blinkCd: 0, specCd: 0, rot: 0, down: 0, sealT: 0 });
-    cam.x = 4;
+    cam.x = 4; pl.safeX = 4; G.wallTip = false;
     releaseAll(); music.play(kind === 'boss' ? 'calm' : 'battle'); stage.focus({ preventScroll: true });
   }
   /** 주막: every hero recovers. */
   function rest(frac: number) { syncTeam(); for (const id of ORDER) { const t = team[id]; t.hp = Math.min(t.max, t.hp + t.max * frac); if (t.hp >= t.max * REVIVE) t.ko = false; } pl.hp = team[pl.cfg.id].hp; }
-  function teamState() { syncTeam(); return ORDER.map(id => ({ id, name: PLAYERS[id].name, accent: PLAYERS[id].accent, hp: team[id].hp, max: team[id].max, ko: team[id].ko })); }
+  function teamState() { syncTeam(); return ORDER.filter(id => id !== G.gone).map(id => ({ id, name: PLAYERS[id].name, accent: PLAYERS[id].accent, hp: team[id].hp, max: team[id].max, ko: team[id].ko })); }
   function upgradeChoices(): Upgrade[] { const pool = UPGRADES.slice().sort(() => Math.random() - .5); return pool.slice(0, 3); }
   function applyUpgrade(id: string) {
     const M = G.mod; G.picked.push(id);

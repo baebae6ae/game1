@@ -4,12 +4,13 @@
 import { V, Chain, TAU, lerp, limbPath, fillShape, ribbon, smoothPoly } from './draw';
 import type { Tone } from './foes';
 
-export type BossKind = 'cheolsik' | 'baekmyeon';
+export type BossKind = 'cheolsik' | 'baekmyeon' | 'eoduk' | 'imugi' | 'kumiho';
 export class InkBoss {
   t = 0; ph = 0; act = 'idle'; k = 0; rear = 0; crouch = 0; stretch = 0; mouth = 0; broken = false; hot = 0; alpha = 1;
   tail = new Chain(7, 9, -1.2, .06, 200); mane = new Chain(6, 8, -1.3, .05, 150); mane2 = new Chain(6, 7, -1.1, .05, 160);
   constructor(public kind: BossKind) { this.tail.reset(-80, -60); this.mane.reset(60, -90); this.mane2.reset(50, -80); }
-  get scale() { return this.kind === 'cheolsik' ? 1.05 : 1.2; }
+  get scale() { return this.kind === 'cheolsik' ? 1.05 : this.kind === 'eoduk' ? 1 + this.grow * .4 : this.kind === 'imugi' ? 1 : 1.2; }
+  grow = 0; sink = 0; arm = 0;
   /** act: idle|walk|wind|charge|rear|slam|inhale|pounce|hurt|mist|howl */
   update(act: string, dt: number, speed: number) {
     this.t += dt; this.act = act;
@@ -20,12 +21,14 @@ export class InkBoss {
     this.stretch = ease(this.stretch, act === 'pounce' ? 1 : act === 'charge' ? .5 : 0, 14);
     this.mouth = ease(this.mouth, act === 'inhale' || act === 'howl' ? 1 : act === 'wind' ? .4 : 0, 10);
     const wind = -speed * 6;
+    this.arm = ease(this.arm, act === 'rear' ? 1 : act === 'slam' ? -1 : 0, act === 'slam' ? 26 : 8);
+    if (this.kind === 'eoduk' || this.kind === 'imugi') { this.tail.step(-60, -20, wind - 60 + Math.sin(this.t * 1.6) * 160, dt); return; }
     if (this.kind === 'cheolsik') this.tail.step(-80, -62 + this.rear * 10, wind - 80, dt);
     else { this.tail.step(-76, -58, wind - 120 + Math.sin(this.t * 2) * 200, dt); this.mane.step(56, -92, wind - 160, dt); this.mane2.step(44, -84, wind - 140, dt); }
   }
   draw(g: CanvasRenderingContext2D, C: Tone) {
     g.save(); g.globalAlpha *= this.alpha;
-    if (this.kind === 'cheolsik') this.drawCheolsik(g, C); else this.drawBaek(g, C);
+    if (this.kind === 'cheolsik') this.drawCheolsik(g, C); else if (this.kind === 'eoduk') this.drawEoduk(g, C); else if (this.kind === 'imugi') this.drawImugi(g, C); else this.drawBaek(g, C);
     g.restore();
   }
   private legs(g: CanvasRenderingContext2D, col: string, hips: [number, number, number][], w: number[], reach: number) {
@@ -74,6 +77,80 @@ export class InkBoss {
     g.save(); g.shadowColor = '#ff8a3a'; g.shadowBlur = 8; g.fillStyle = this.act === 'wind' ? '#fff0c0' : '#ff9a4a'; g.beginPath(); g.ellipse(98, -84, 2.4, 1.3, -.2, 0, TAU); g.fill(); g.restore();
     g.restore();
     this.legs(g, C.near, [[-58, 0, -42], [40, Math.PI, -42]], [22, 19, 14, 14, 13], 12);
+  }
+  /** 어둑시니: a hunched giant of darkness that grows the longer you look up at it. */
+  private drawEoduk(g: CanvasRenderingContext2D, C: Tone) {
+    const t = this.t, hit = C.ink !== '#2b2731';
+    const ink = (a: number) => hit ? `rgba(122,100,96,${a})` : `rgba(22,18,28,${a})`;
+    // a pool of darkness at the feet
+    const gr = g.createRadialGradient(0, 0, 10, 0, 0, 120); gr.addColorStop(0, ink(.7)); gr.addColorStop(1, ink(0)); g.fillStyle = gr; g.beginPath(); g.ellipse(0, 0, 120, 18, 0, 0, TAU); g.fill();
+    // body: one hunched mass of smoke, edges fraying into wisps
+    const br = Math.sin(t * 1.6) * 4;
+    const sil: V[] = [[-78, 0], [-70, -40], [-62, -84 - br], [-40, -122 - br], [-6, -138 - br], [30, -130 - br], [52, -104], [60, -62], [70, -20], [80, 0]];
+    g.fillStyle = ink(.9); g.beginPath(); g.moveTo(sil[0][0], sil[0][1]);
+    for (let i = 1; i < sil.length; i++) { const [x0, y0] = sil[i - 1], [x1, y1] = sil[i]; g.quadraticCurveTo(x0 + Math.sin(t * 2.2 + i) * 6, y0 + Math.cos(t * 1.7 + i) * 5, (x0 + x1) / 2, (y0 + y1) / 2); }
+    g.lineTo(80, 0); g.closePath(); g.fill();
+    for (let i = 0; i < 22; i++) { const u = i / 21, [x0, y0] = sil[Math.floor(u * (sil.length - 1))], r = 10 + (i % 4) * 5, wob = Math.sin(t * 2.3 + i * 1.9) * 7;
+      g.fillStyle = ink(.28 + (i % 3) * .08); g.beginPath(); g.ellipse(x0 + wob * .8, y0 + Math.cos(t * 1.9 + i) * 5, r, r * .8, 0, 0, TAU); g.fill(); }
+    g.strokeStyle = 'rgba(120,110,150,.18)'; g.lineWidth = 2; for (let i = 0; i < 5; i++) { const y = -24 - i * 22; g.beginPath(); g.moveTo(-50 + i * 4, y); g.quadraticCurveTo(0, y - 10 + Math.sin(t * 2 + i) * 6, 46 - i * 3, y + 4); g.stroke(); }
+    // wisps trailing up off the shoulders
+    g.strokeStyle = ink(.35); g.lineWidth = 6; g.lineCap = 'round';
+    for (let i = 0; i < 5; i++) { const x0 = -40 + i * 18, ph = t * 1.4 + i; g.beginPath(); g.moveTo(x0, -120); g.bezierCurveTo(x0 + Math.sin(ph) * 14, -150, x0 - 10 + Math.sin(ph * 1.3) * 20, -170, x0 + Math.sin(ph) * 8, -196 - i * 4); g.stroke(); }
+    // long arms reaching to the ground; the front one rises for a blow
+    const armArc = (sx: number, sy: number, reach: number, lift: number, w: number, a: number) => {
+      const hx = sx + reach, hy = -10 - lift;
+      g.strokeStyle = ink(a); g.lineWidth = w; g.beginPath(); g.moveTo(sx, sy); g.quadraticCurveTo(sx + reach * .6, sy - 10 - lift * .4, hx, hy); g.stroke();
+      g.fillStyle = ink(a); for (let k = 0; k < 4; k++) { const fa = -.6 + k * .4 - lift * .006; g.beginPath(); g.moveTo(hx, hy); g.quadraticCurveTo(hx + Math.cos(fa) * 16, hy + Math.sin(fa) * 10 + 6, hx + Math.cos(fa) * 24, hy + Math.sin(fa) * 14 + 12); g.lineTo(hx + Math.cos(fa) * 20, hy + Math.sin(fa) * 10 + 8); g.fill(); }
+    };
+    armArc(-30, -110, -40 + Math.sin(t * 1.3) * 6, 0, 18, .75);
+    armArc(24, -112, 70 - this.arm * 20, Math.max(0, this.arm) * 120 + Math.min(0, this.arm) * -10, 22, .9);
+    // hooded head, two pale eyes and a thin grin
+    const hx = 18 + Math.sin(t) * 3, hy = -150 - this.grow * 8;
+    g.fillStyle = ink(.95); g.beginPath(); g.ellipse(hx, hy, 30, 34, -.15, 0, TAU); g.fill();
+    g.save(); g.shadowColor = hit ? '#ffd0a0' : '#e8f0ff'; g.shadowBlur = 10; g.fillStyle = this.act === 'wind' || this.act === 'rear' ? '#fff6c0' : '#e8eef8';
+    for (const ex of [-8, 10]) { g.beginPath(); g.ellipse(hx + ex, hy - 4, 4.2, 2.2 + Math.max(0, Math.sin(t * .7)) * .6, 0, 0, TAU); g.fill(); }
+    g.restore();
+    g.strokeStyle = 'rgba(232,238,248,.55)'; g.lineWidth = 1.4; g.beginPath(); g.moveTo(hx - 10, hy + 12); g.quadraticCurveTo(hx + 2, hy + 18 + this.mouth * 8, hx + 14, hy + 10); g.stroke();
+  }
+  /** 이무기: a black serpent not yet a dragon, rising out of the sea. `sink` hides it under the water. */
+  private drawImugi(g: CanvasRenderingContext2D, C: Tone) {
+    const t = this.t, hit = C.ink !== '#2b2731', sink = this.sink, lift = 1 - sink;
+    // far coils humping out of the water behind it: it is much bigger than what you see
+    for (const [hx2, hw, hh] of [[-190, 60, 46], [-280, 46, 30]]) { g.strokeStyle = hit ? '#6a5450' : '#16141c'; g.lineWidth = 26; g.lineCap = 'round'; g.beginPath(); g.moveTo(hx2 - hw, 4); g.quadraticCurveTo(hx2, -hh * (1 - sink) * 2 + Math.sin(t * 1.4 + hx2) * 6, hx2 + hw, 4); g.stroke(); g.fillStyle = hit ? '#6a5450' : '#1d1a22'; for (let k = -2; k <= 2; k++) { const fx2 = hx2 + k * hw * .35, fy = -hh * (1 - sink) * (1 - (k * .35) ** 2) * 1.0 - 12; g.beginPath(); g.moveTo(fx2 - 6, fy + 6); g.lineTo(fx2 - 2, fy - 12); g.lineTo(fx2 + 6, fy + 6); g.fill(); } }
+    g.save(); g.translate(0, sink * 180);
+    const body: V[] = []; const N = 16;
+    for (let i = 0; i <= N; i++) { const u = i / N; body.push([-110 + u * 150 + Math.sin(u * 5 + t * 1.6) * 18 * (1 - u), -u * (150 + this.rear * 30) * lift + Math.sin(u * 7 + t * 2) * 8 + (1 - u) * 8]); }
+    // the coils: thick at the water, thin toward the neck
+    for (let pass = 0; pass < 2; pass++) {
+      for (let i = 0; i < N; i++) {
+        const [x0, y0] = body[i], [x1, y1] = body[i + 1], w = 46 - i * 2;
+        g.strokeStyle = pass ? (hit ? '#8a7470' : '#2a2a36') : (hit ? '#6a5450' : '#16141c'); g.lineWidth = pass ? w * .62 : w; g.lineCap = 'round';
+        g.beginPath(); g.moveTo(x0, y0); g.lineTo(x1, y1); g.stroke();
+      }
+    }
+    // pale belly scales
+    g.strokeStyle = 'rgba(214,206,186,.5)'; g.lineWidth = 2;
+    for (let i = 1; i < N - 2; i += 1) { const [x0, y0] = body[i], [x1, y1] = body[i + 1], w = (34 - i * 1.4) * .4; const nx = -(y1 - y0), ny = x1 - x0, L = Math.hypot(nx, ny) || 1; g.beginPath(); g.moveTo(x0 + nx / L * w, y0 + ny / L * w); g.lineTo(x0 + nx / L * w * .2, y0 + ny / L * w * .2); g.stroke(); }
+    // fin crest along the back
+    g.fillStyle = hit ? '#6a5450' : '#1d1a22';
+    for (let i = 2; i < N - 1; i += 2) { const [x0, y0] = body[i], [x1, y1] = body[i + 1], nx = (y1 - y0), ny = -(x1 - x0), L = Math.hypot(nx, ny) || 1, w = 17 - i * .7; g.beginPath(); g.moveTo(x0, y0); g.lineTo(x0 - nx / L * w * 1.6 - 4, y0 - ny / L * w * 1.6); g.lineTo(x1, y1); g.fill(); }
+    // head
+    const [hx, hy] = body[N], jaw = this.mouth * 14;
+    g.save(); g.translate(hx, hy); g.rotate(-.15 + this.stretch * .3);
+    g.fillStyle = hit ? '#7a6460' : '#1b1820';
+    g.beginPath(); g.moveTo(-18, -10); g.quadraticCurveTo(10, -26, 46, -12); g.quadraticCurveTo(58, -6, 56, 0); g.lineTo(14, 4); g.quadraticCurveTo(-6, 10, -18, 8); g.closePath(); g.fill();
+    g.beginPath(); g.moveTo(-10, 6); g.quadraticCurveTo(18, 6 + jaw, 50, 6 + jaw * .8); g.lineTo(48, 12 + jaw); g.quadraticCurveTo(14, 18 + jaw, -10, 14); g.closePath(); g.fill();
+    if (jaw > 2) { g.fillStyle = 'rgba(180,40,40,.8)'; g.beginPath(); g.moveTo(10, 4); g.lineTo(50, 2); g.lineTo(46, 8 + jaw * .7); g.lineTo(10, 10); g.fill(); g.fillStyle = '#e8e0cf'; for (let x = 16; x < 48; x += 7) { g.beginPath(); g.moveTo(x, 2); g.lineTo(x + 2, 7); g.lineTo(x + 4, 2); g.fill(); } }
+    // stubby horns: not a dragon yet
+    g.fillStyle = '#8f8a80'; for (const hx2 of [-4, 6]) { g.beginPath(); g.moveTo(hx2, -14); g.quadraticCurveTo(hx2 - 12, -26, hx2 - 16, -24); g.quadraticCurveTo(hx2 - 6, -20, hx2 + 4, -12); g.fill(); }
+    // long whiskers
+    g.strokeStyle = hit ? '#8a7470' : '#2b2731'; g.lineWidth = 1.6;
+    for (const s2 of [-1, 1]) { g.beginPath(); g.moveTo(44, -2); g.bezierCurveTo(64, -10 * s2 + Math.sin(t * 2) * 6, 80, 6 * s2, 96 + Math.sin(t * 1.5 + s2) * 8, -4 + s2 * 14); g.stroke(); }
+    g.save(); g.shadowColor = '#ffd24a'; g.shadowBlur = 8; g.fillStyle = this.act === 'wind' ? '#fff6c0' : '#ffd24a'; g.beginPath(); g.ellipse(22, -10, 4, 2.2, -.2, 0, TAU); g.fill(); g.restore();
+    g.restore();
+    // churned water where it breaks the surface
+    g.restore();
+    g.fillStyle = 'rgba(235,240,236,.7)'; for (let i = 0; i < 8; i++) { const x = -150 + i * 22 + Math.sin(t * 3 + i) * 6, h = 6 + Math.abs(Math.sin(t * 4 + i * 1.7)) * 10 * (1 - sink * .5); g.beginPath(); g.ellipse(x, 0, 12, h * .4, 0, Math.PI, 0); g.fill(); }
   }
   private drawBaek(g: CanvasRenderingContext2D, C: Tone) {
     const t = this.t, hit = C.ink !== '#2b2731', ink = '#1b1820';

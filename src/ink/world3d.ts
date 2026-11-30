@@ -153,6 +153,7 @@ const LOOKS: Record<string, Look> = {
   rain: { fog: 0xd6d3cc, near: 5, far: 52, tint: 0x8a8f99, tintA: .22, sun: 'none', rain: true },
   moon: { fog: 0xc9c4b8, near: 7, far: 68, tint: 0x262b42, tintA: .34, sun: 'moon', rain: false },
   mist: { fog: 0xebe3d1, near: 2.5, far: 36, tint: 0xebe3d1, tintA: 0, sun: 'sun', rain: false },
+  hell: { fog: 0x5a3434, near: 6, far: 58, tint: 0x3a1015, tintA: .5, sun: 'moon', rain: false },
 };
 function moonArt() {
   const [c, g] = canvas(256, 256); const gr = g.createRadialGradient(128, 128, 60, 128, 128, 126); gr.addColorStop(0, 'rgba(250,246,234,1)'); gr.addColorStop(.62, 'rgba(240,234,220,.95)'); gr.addColorStop(1, 'rgba(240,234,220,0)');
@@ -251,6 +252,80 @@ function gateKArt() {
   pav(base - 300, 600, 110); pav(base - 300 - 110 - 12 - 99 + 30, 440, 80);
   return c;
 }
+/** 근정전: a two-tier hall on a double stone terrace. */
+function palaceHallArt() {
+  const [c, g] = canvas(1024, 768); const cx = 512, base = 768;
+  g.fillStyle = '#c9c3b6'; g.fillRect(cx - 470, base - 60, 940, 60); g.fillRect(cx - 400, base - 110, 800, 50);
+  g.strokeStyle = 'rgba(50,46,44,.5)'; g.lineWidth = 2; g.strokeRect(cx - 470, base - 60, 940, 60); g.strokeRect(cx - 400, base - 110, 800, 50);
+  for (let x = cx - 460; x < cx + 470; x += 18) { g.beginPath(); g.moveTo(x, base - 66); g.lineTo(x, base - 60); g.stroke(); }
+  g.fillStyle = '#b8b2a5'; g.beginPath(); g.moveTo(cx - 60, base); g.lineTo(cx - 40, base - 110); g.lineTo(cx + 40, base - 110); g.lineTo(cx + 60, base); g.fill();
+  const tier = (y: number, w: number, h: number, rw: number, rh: number) => {
+    g.fillStyle = '#a8322b'; for (let i = -4; i <= 4; i++) g.fillRect(cx + i * w / 9 - 8, y - h, 16, h);
+    g.fillStyle = '#e8ddc6'; for (let i = -4; i < 4; i++) g.fillRect(cx + i * w / 9 + 8, y - h + 14, w / 9 - 16, h - 14);
+    g.strokeStyle = 'rgba(80,40,30,.6)'; for (let i = -4; i < 4; i++) for (let k = 0; k < 4; k++) { g.beginPath(); g.moveTo(cx + i * w / 9 + 8 + k * (w / 9 - 16) / 4, y - h + 14); g.lineTo(cx + i * w / 9 + 8 + k * (w / 9 - 16) / 4, y); g.stroke(); }
+    g.fillStyle = '#2e7a63'; g.fillRect(cx - w / 2, y - h - 16, w, 16); g.fillStyle = '#c94a3c'; for (let k = cx - w / 2 + 6; k < cx + w / 2; k += 14) { g.beginPath(); g.arc(k, y - h - 8, 3.5, 0, TAU); g.fill(); }
+    const ry = y - h - 16; g.fillStyle = '#34363e'; g.beginPath();
+    g.moveTo(cx - rw / 2, ry - rh * .3); g.quadraticCurveTo(cx - rw * .38, ry + 8, cx - rw * .2, ry); g.lineTo(cx + rw * .2, ry); g.quadraticCurveTo(cx + rw * .38, ry + 8, cx + rw / 2, ry - rh * .3);
+    g.quadraticCurveTo(cx + rw * .36, ry - rh * .36, cx + rw * .28, ry - rh); g.lineTo(cx - rw * .28, ry - rh); g.quadraticCurveTo(cx - rw * .36, ry - rh * .36, cx - rw / 2, ry - rh * .3); g.fill();
+    g.strokeStyle = 'rgba(235,227,209,.18)'; g.lineWidth = 2; for (let x = -rw * .45; x < rw * .45; x += 12) { g.beginPath(); g.moveTo(cx + x * .62, ry - rh * .95); g.lineTo(cx + x, ry - 4); g.stroke(); }
+    g.fillStyle = '#e4ded0'; g.fillRect(cx - rw * .29, ry - rh * 1.05, rw * .58, rh * .07);
+  };
+  tier(base - 110, 640, 150, 900, 120); tier(base - 110 - 150 - 16 - 120 + 40, 480, 90, 700, 110);
+  return c;
+}
+/** 행각: a long red-pillared corridor that walls the court. */
+function corridorArt() {
+  const [c, g] = canvas(1024, 192);
+  g.fillStyle = '#e8ddc6'; g.fillRect(0, 70, 1024, 122); g.fillStyle = '#a8322b'; for (let x = 0; x <= 1024; x += 64) g.fillRect(x - 6, 70, 12, 122);
+  g.fillStyle = '#2e7a63'; g.fillRect(0, 60, 1024, 12);
+  g.fillStyle = '#34363e'; g.beginPath(); g.moveTo(0, 62); for (let x = 0; x <= 1024; x += 64) g.quadraticCurveTo(x + 32, 50, x + 64, 62); g.lineTo(1024, 14); g.lineTo(0, 14); g.fill();
+  g.fillStyle = '#e4ded0'; g.fillRect(0, 8, 1024, 8);
+  return c;
+}
+/** 품계석: rank stones in two rows across the court. */
+function rankStoneArt() { const [c, g] = canvas(128, 192); g.fillStyle = '#b5ae9f'; g.beginPath(); g.moveTo(34, 192); g.lineTo(38, 40); g.quadraticCurveTo(64, 10, 90, 40); g.lineTo(94, 192); g.fill(); g.fillStyle = 'rgba(50,46,44,.6)'; g.fillRect(56, 60, 16, 90); return c; }
+/** sea band with wave strokes */
+function seaArt(seed: number) {
+  const [c, g] = canvas(2048, 256); srand(seed);
+  const gr = g.createLinearGradient(0, 0, 0, 256); gr.addColorStop(0, 'rgba(120,140,148,.95)'); gr.addColorStop(1, 'rgba(84,104,116,1)'); g.fillStyle = gr; g.fillRect(0, 0, 2048, 256);
+  g.strokeStyle = 'rgba(240,236,224,.45)'; g.lineWidth = 2; for (let i = 0; i < 70; i++) { const x = rnd() * 2048, y = 20 + rnd() * 220, l = 30 + rnd() * 90; g.beginPath(); g.moveTo(x, y); g.quadraticCurveTo(x + l / 2, y - 5, x + l, y); g.stroke(); }
+  return c;
+}
+/** 황포돛배 on the water */
+function sailArt(seed: number) {
+  const [c, g] = canvas(384, 384); srand(seed);
+  g.fillStyle = '#3e2c20'; g.beginPath(); g.moveTo(30, 300); g.lineTo(354, 290); g.quadraticCurveTo(320, 350, 190, 352); g.quadraticCurveTo(70, 350, 30, 300); g.fill();
+  g.strokeStyle = '#2a2420'; g.lineWidth = 5; g.beginPath(); g.moveTo(190, 300); g.lineTo(190, 40); g.stroke();
+  g.fillStyle = 'rgba(196,160,104,.95)'; g.beginPath(); g.moveTo(196, 48); g.quadraticCurveTo(310 + rnd() * 30, 140, 290, 280); g.lineTo(196, 284); g.closePath(); g.fill();
+  g.strokeStyle = 'rgba(60,46,36,.5)'; g.lineWidth = 2; for (let y = 70; y < 280; y += 26) { g.beginPath(); g.moveTo(196, y); g.lineTo(296, y + 8); g.stroke(); }
+  return c;
+}
+/** mooring piles */
+function pilesArt() { const [c, g] = canvas(256, 256); g.fillStyle = '#4a3528'; for (const x of [40, 110, 190]) g.fillRect(x, 40 + (x % 3) * 12, 22, 216); g.strokeStyle = '#2a2420'; g.lineWidth = 3; g.beginPath(); g.moveTo(40, 90); g.quadraticCurveTo(120, 130, 212, 96); g.stroke(); return c; }
+/** 명부 pillar: black-lacquered with a red talisman and a burning lantern */
+function hellPillarArt(seed: number) {
+  const [c, g] = canvas(192, 768); srand(seed);
+  g.fillStyle = '#231a20'; g.fillRect(66, 60, 60, 708); g.fillStyle = '#3a2a30'; g.fillRect(66, 60, 14, 708);
+  g.fillStyle = '#7d2420'; g.fillRect(60, 40, 72, 30);
+  g.fillStyle = '#e6d9a8'; g.fillRect(80, 220, 32, 120); g.strokeStyle = '#a3261f'; g.lineWidth = 3; g.beginPath(); for (let y = 232; y < 330; y += 16) { g.moveTo(86, y); g.lineTo(106, y + 8); } g.stroke();
+  const gr = g.createRadialGradient(96, 470, 4, 96, 470, 70); gr.addColorStop(0, 'rgba(255,140,70,.9)'); gr.addColorStop(1, 'rgba(255,90,40,0)'); g.fillStyle = gr; g.fillRect(20, 400, 152, 140);
+  g.fillStyle = '#b3262b'; g.beginPath(); g.ellipse(96, 470, 26, 34, 0, 0, TAU); g.fill();
+  return c;
+}
+/** 삼도천: a glowing river band */
+function riverArt() {
+  const [c, g] = canvas(2048, 192);
+  const gr = g.createLinearGradient(0, 0, 0, 192); gr.addColorStop(0, 'rgba(60,20,26,.9)'); gr.addColorStop(.5, 'rgba(190,70,40,.75)'); gr.addColorStop(1, 'rgba(60,20,26,.9)'); g.fillStyle = gr; g.fillRect(0, 0, 2048, 192);
+  g.strokeStyle = 'rgba(255,190,120,.35)'; g.lineWidth = 2; for (let i = 0; i < 60; i++) { const x = (i * 97) % 2048, y = 30 + (i * 53) % 130; g.beginPath(); g.moveTo(x, y); g.quadraticCurveTo(x + 40, y - 6, x + 90, y); g.stroke(); }
+  return c;
+}
+/** 시왕전: the dark hall of the ten kings */
+function judgeHallArt() {
+  const c = palaceHallArt(), g = c.getContext('2d')!;
+  g.globalCompositeOperation = 'source-atop'; g.fillStyle = 'rgba(40,10,16,.62)'; g.fillRect(0, 0, 1024, 768);
+  g.globalCompositeOperation = 'source-over'; g.fillStyle = 'rgba(255,120,60,.8)'; for (const x of [300, 420, 604, 724]) { g.beginPath(); g.ellipse(x, 560, 12, 16, 0, 0, TAU); g.fill(); }
+  return c;
+}
 /** 장승: a pair of carved guardian posts. */
 function jangseungArt() {
   const [c, g] = canvas(256, 512);
@@ -313,17 +388,20 @@ export function buildWorld(scene: THREE.Scene) {
   const fg: { img: HTMLCanvasElement; w: number; h: number; x: number; z: number }[] = [];
   const fgCard = (img: HTMLCanvasElement, w: number, h: number, x: number, z: number) => { fg.push({ img, w, h, x, z }); };
   /** Build the set along [a, b] (the title yard by default, or a whole road). */
-  function setTheme(theme: 'hanyang' | 'bamboo', len = 0) {
+  function setTheme(theme: string, len = 0) {
     const a = len ? -30 : -70, b = len ? len + 30 : 70, mid = (a + b) / 2, span = b - a;
     if (set) { scene.remove(set); set.traverse(o => { const m = o as THREE.Mesh; if (m.material) { const mm = m.material as THREE.MeshBasicMaterial; mm.map?.dispose(); mm.dispose(); m.geometry.dispose(); } }); }
     set = new THREE.Group(); scene.add(set); fg.length = 0;
     for (let i = follow.length - 1; i >= 0; i--) if (follow[i].mesh.userData.set) follow.splice(i, 1);
     const S = set as unknown as THREE.Scene, F = (m: THREE.Mesh, f: number) => { m.userData.set = true; follow.push({ mesh: m, follow: f }); };
-    srand(theme === 'bamboo' ? 31 : 17);
-    if (theme === 'hanyang') {
+    srand(theme === 'bamboo' ? 31 : theme === 'palace' ? 23 : theme === 'harbor' ? 47 : theme === 'underworld' ? 61 : 17);
+    if (theme === 'hanyang' || theme === 'palace') {
       F(card(S, peaksArt(5, 5, '#4f7e76', '#bccfc2', .32, true), 420, 100, 0, -34, -125, { fog: false, order: -190 }), .7);
       F(card(S, peaksArt(9, 8, '#5f8476', '#c2d1c4', .3, true), 300, 44, 0, -14, -70, { fog: false, order: -180 }), .45);
       F(card(S, hillsArt(2.2, .55), 220 + span * .85, 26, 0, -8.3, -48), .2);
+    } else if (theme === 'underworld') {
+      F(card(S, peaksArt(13, 7, '#2a1418', '#5a2a2c', .55, false), 420, 100, 0, -34, -125, { fog: false, order: -190 }), .7);
+      F(card(S, hillsArt(9, .5), 300 + span * .55, 44, 0, -14, -80), .45);
     } else for (const [z, w, h, sd, a, f] of [[-120, 420, 70, 1.3, .55, .7], [-80, 300, 44, 4.2, .6, .45], [-48, 220, 26, 2.2, .7, .2]] as number[][]) F(card(S, hillsArt(sd + 5, a), w + span * (1 - f), h, 0, -h * .32, z), f);
     if (theme === 'hanyang') {
       for (let x = a + 16; x < b; x += 84) card(S, gateKArt(), 17, 12.75, x, 0, -36);
@@ -335,6 +413,28 @@ export function buildWorld(scene: THREE.Scene) {
       const js = jangseungArt(); for (let x = a + 3; x < b; x += 80) fgCard(js, 1.4, 2.8, x, 3.6);
       const jd = [jangdokArt(-36), jangdokArt(54)]; for (let x = a + 18; x < b; x += 30 + rnd() * 20) fgCard(jd[Math.floor(rnd() * 2)], 2.6, 1.3, x, 4.2);
       groundMat.color.set(0xffffff);
+    } else if (theme === 'palace') {
+      const ph = palaceHallArt(); for (let x = a + 30; x < b; x += 70) card(S, ph, 30, 22.5, x, 0, -40);
+      const cor = corridorArt(); for (let x = a; x < b; x += 30) card(S, cor, 30.4, 5.6, x + 15, 0, -20);
+      const rs = rankStoneArt(); for (let x = a + 4; x < b; x += 6) { card(S, rs, .55, .82, x, 0, -10); card(S, rs, .55, .82, x + 3, 0, -13.5); }
+      const pines = [0, 1].map(i => pineArt(i * 31 - 40)); for (let x = a + 20; x < b; x += 46) card(S, pines[Math.floor(rnd() * 2)], 7, 7, x, 0, -6 - rnd());
+      const rd = [0, 1, 2].map(i => reedsArt(i * 53 + 7)); for (let x = a + 10; x < b - 10; x += 14 + rnd() * 10) fgCard(rd[Math.floor(rnd() * 3)], 2.2, 1.1, x, 4 + rnd() * 2);
+      const js = jangseungArt(); for (let x = a + 40; x < b; x += 110) fgCard(js, 1.4, 2.8, x, 3.6);
+      groundMat.color.set(0xd9d4c8);
+    } else if (theme === 'harbor') {
+      for (let x = a - 20; x < b + 20; x += 200) { card(S, seaArt(Math.floor(x)), 202, 13, x + 100, -.5, -32); card(S, seaArt(Math.floor(x) + 9), 202, 7, x + 100, -.3, -18); }
+      const sails = [0, 1, 2].map(i => sailArt(i * 17 + 5)); for (let x = a; x < b; x += 16 + rnd() * 22) card(S, sails[Math.floor(rnd() * 3)], 7 + rnd() * 3, 7 + rnd() * 3, x, 0, -24 - rnd() * 10);
+      const pl2 = pilesArt(); for (let x = a + 5; x < b; x += 12 + rnd() * 10) card(S, pl2, 3, 3, x, 0, -8 - rnd() * 3);
+      const hk = Array.from({ length: 5 }, (_, i) => hanokKArt(i * 71 + 3, false)); for (let x = a; x < b; x += 24 + rnd() * 18) card(S, hk[Math.floor(rnd() * 5)], 9, 6.75, x, 0, -13 - rnd() * 3);
+      const jd = [jangdokArt(-36), jangdokArt(54)]; for (let x = a + 18; x < b; x += 26 + rnd() * 20) fgCard(jd[Math.floor(rnd() * 2)], 2.6, 1.3, x, 4.2);
+      const rd = [0, 1, 2].map(i => reedsArt(i * 37 + 1)); for (let x = a + 10; x < b - 10; x += 9 + rnd() * 9) fgCard(rd[Math.floor(rnd() * 3)], 2.6, 1.3, x, 4 + rnd() * 2.5);
+      groundMat.color.set(0xd8cfb8);
+    } else if (theme === 'underworld') {
+      const rv = riverArt(); for (let x = a - 20; x < b + 20; x += 200) card(S, rv, 202, 9, x + 100, -.4, -26);
+      const jh = judgeHallArt(); for (let x = a + 30; x < b; x += 80) card(S, jh, 30, 22.5, x, 0, -42);
+      const hp = [0, 1, 2].map(i => hellPillarArt(i * 13 + 1)); for (let x = a; x < b; x += 9 + rnd() * 8) card(S, hp[Math.floor(rnd() * 3)], 2.2, 8.8, x, 0, -10 - rnd() * 6);
+      const hp2 = hellPillarArt(77); for (let x = a + 6; x < b; x += 28 + rnd() * 16) fgCard(hp2, 1.2, 4.8, x, 4 + rnd() * 1.5);
+      groundMat.color.set(0x6a5052);
     } else {
       // a bamboo grove in layers, thickest in the middle distance, with a few stalks right in front of the lens
       const bb = Array.from({ length: 12 }, (_, i) => bambooArt(i * 811 + 3, 2 + (i % 3)));

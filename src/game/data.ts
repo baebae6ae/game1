@@ -96,7 +96,7 @@ export const ATK: Record<string, Atk> = {
   sa3: A({ pose: 'a3', dur: .36, hit: [.08, .16], act: .08, box: [-1.9, 2.6, -1.6, 3.4], dmg: 8, kb: [8, -2], stop: .09, arc: ['spin', 1.1, 1.25], sfx: .8, shake: .35, air: true, spin: true }),
 };
 
-export type FoeKindT = 'grunt' | 'dokkaebi' | 'wraith' | 'archer' | 'shield' | 'bomber' | 'cheolsik' | 'baekmyeon' | 'gate';
+export type FoeKindT = 'grunt' | 'dokkaebi' | 'wraith' | 'archer' | 'shield' | 'bomber' | 'guard' | 'drowned' | 'jailer' | 'cheolsik' | 'baekmyeon' | 'eoduk' | 'imugi' | 'kumiho' | 'gate';
 export type EType = { kind: FoeKindT; name: string; fly?: boolean; ranged?: boolean; shield?: boolean; bomb?: boolean; boss?: boolean; gate?: boolean; elite?: boolean; hover?: number; hp: number; spd: number; range: number; wind: number; atk: number; rec: number; dmg: number; w: number; h: number; armor: boolean; lunge: number };
 export const ETYPE: Record<string, EType> = {
   grunt: { kind: 'grunt', name: '탈귀', hp: 55, spd: 3.3, range: 3.4, wind: .55, atk: .22, rec: .7, dmg: 8, w: .55, h: 2.4, armor: false, lunge: 8 },
@@ -106,23 +106,30 @@ export const ETYPE: Record<string, EType> = {
   bomber: { kind: 'bomber', name: '폭귀', bomb: true, hp: 22, spd: 6.4, range: 1.7, wind: 1.0, atk: .1, rec: 0, dmg: 14, w: .5, h: 1.5, armor: false, lunge: 0 },
   cheolsik: { kind: 'cheolsik', name: '불가사리 · 철식', boss: true, hp: 1150, spd: 3.4, range: 4.6, wind: .8, atk: .4, rec: 1.0, dmg: 14, w: 2.1, h: 3.3, armor: true, lunge: 0 },
   baekmyeon: { kind: 'baekmyeon', name: '장산범 · 백면', boss: true, hp: 1250, spd: 5.2, range: 5, wind: .65, atk: .45, rec: .9, dmg: 15, w: 1.6, h: 2.9, armor: true, lunge: 0 },
+  guard: { kind: 'guard', name: '갑사귀', hp: 120, spd: 2.6, range: 4.4, wind: .85, atk: .3, rec: 1.0, dmg: 14, w: .7, h: 2.6, armor: true, lunge: 4 },
+  drowned: { kind: 'drowned', name: '물귀신', hp: 62, spd: 3.6, range: 5.4, wind: .7, atk: .28, rec: .9, dmg: 9, w: .6, h: 1.9, armor: false, lunge: 2 },
+  jailer: { kind: 'jailer', name: '우두 옥졸', hp: 190, spd: 2.4, range: 3.9, wind: .9, atk: .3, rec: 1.1, dmg: 16, w: 1, h: 3.1, armor: true, lunge: 4 },
+  eoduk: { kind: 'eoduk', name: '어둑시니 · 그림자 거인', boss: true, hp: 1500, spd: 3, range: 5, wind: .9, atk: .4, rec: 1.0, dmg: 15, w: 2.2, h: 5.2, armor: true, lunge: 0 },
+  imugi: { kind: 'imugi', name: '이무기 · 검은 바다', boss: true, hp: 1650, spd: 4, range: 5, wind: .8, atk: .4, rec: .9, dmg: 16, w: 1.8, h: 4.4, armor: true, lunge: 0 },
+  kumiho: { kind: 'kumiho', name: '구미호 · 설화', boss: true, hp: 1900, spd: 7.5, range: 3.6, wind: .55, atk: .3, rec: .7, dmg: 15, w: .8, h: 2.8, armor: true, lunge: 0 },
   gate: { kind: 'gate', name: '귀문', gate: true, hp: 230, spd: 0, range: 0, wind: 1, atk: 1, rec: 1, dmg: 0, w: 1.1, h: 3.6, armor: true, lunge: 0 },
   dokkaebi: { kind: 'dokkaebi', name: '도깨비', hp: 160, spd: 2.2, range: 3.8, wind: .8, atk: .28, rec: 1.0, dmg: 14, w: .9, h: 3.0, armor: true, lunge: 5 },
 };
 /** Style ranks by style meter (0–100). */
 export const RANKS: [number, string][] = [[97, 'SSS 잔영무쌍'], [88, 'SS 월하'], [76, 'S 섬광'], [58, 'A 질풍'], [38, 'B 연격'], [18, 'C 일섬'], [1, 'D 기세']];
 
-export type Weather = 'clear' | 'dusk' | 'rain' | 'moon' | 'mist';
+export type Weather = 'clear' | 'dusk' | 'rain' | 'moon' | 'mist' | 'hell';
+export type Theme = 'hanyang' | 'bamboo' | 'palace' | 'harbor' | 'underworld';
 /** g 탈귀, d 도깨비, w 원귀, a 활귀, s 방패귀, b 폭귀 */
 export type Objective = 'kill' | 'seal' | 'rescue' | 'survive' | 'elite' | 'boss';
 export type Bonus = ['nohit'] | ['air', number] | ['fast', number];
 /** A wave is a small mission: wipe them out, seal 귀문 gates, free bound villagers, hold out, or hunt an elite.
  *  `trickle` letters keep arriving (gates spawn them) until the objective is met; `bonus` is an optional challenge. */
-export type WaveDef = { name: string; g?: number; d?: number; w?: number; a?: number; s?: number; b?: number; weather?: Weather; boss?: string;
+export type WaveDef = { name: string; g?: number; d?: number; w?: number; a?: number; s?: number; b?: number; k?: number; m?: number; j?: number; weather?: Weather; boss?: string;
   obj?: Objective; n?: number; trickle?: string; every?: number; cap?: number; bonus?: Bonus; elite?: [string, string] };
-export const LETTER: Record<string, string> = { g: 'grunt', d: 'dokkaebi', w: 'wraith', a: 'archer', s: 'shield', b: 'bomber' };
+export const LETTER: Record<string, string> = { g: 'grunt', d: 'dokkaebi', w: 'wraith', a: 'archer', s: 'shield', b: 'bomber', k: 'guard', m: 'drowned', j: 'jailer' };
 export const OBJ_NAME: Record<Objective, string> = { kill: '섬멸', seal: '귀문 봉인', rescue: '백성 구출', survive: '버티기', elite: '정예 사냥', boss: '토벌' };
-export type Chapter = { n: number; title: string; sub: string; theme: 'hanyang' | 'bamboo'; waves: WaveDef[]; outro: string[] };
+export type Chapter = { n: number; title: string; sub: string; theme: Theme; waves: WaveDef[]; outro: string[]; intro?: string[]; leave?: string };
 export const CHAPTERS: Chapter[] = [
   {
     n: 1, title: '한양 거리', sub: '저승문이 열린 첫날 밤', theme: 'hanyang',
@@ -156,6 +163,62 @@ export const CHAPTERS: Chapter[] = [
       '동생의 목소리. 선배의 목소리.\n그리고—',
       '"설화야, 이제 그만해."',
       '설화는 대답하지 않았다.\n누구의 목소리였는지, 아무도 묻지 않았다.',
+      '대숲 끝에서 바라본 궁궐은\n불 하나 켜지지 않은 채 가라앉아 있었다.',
+    ],
+  },
+  {
+    n: 3, title: '궁궐', sub: '임금 없는 밤의 근정전', theme: 'palace',
+    waves: [
+      { name: '근정전 뜰', g: 2, k: 2, s: 1, obj: 'kill', bonus: ['nohit'], weather: 'dusk' },
+      { name: '경회루', g: 2, w: 1, obj: 'rescue', n: 2, trickle: 'gkw', every: 2.6, cap: 6, bonus: ['fast', 45], weather: 'moon' },
+      { name: '사정전', g: 2, k: 1, obj: 'elite', elite: ['guard', '흑갑 대장'], trickle: 'gkg', every: 3.2, cap: 5, bonus: ['air', 4], weather: 'dusk' },
+      { name: '향원정', g: 2, a: 1, obj: 'survive', n: 32, trickle: 'gkabw', every: 1.7, cap: 8, bonus: ['nohit'], weather: 'mist' },
+      { name: '광화문 아래', g: 2, k: 1, obj: 'seal', n: 2, trickle: 'gkwb', every: 4, cap: 7, bonus: ['fast', 50], weather: 'moon' },
+      { name: '어둠의 근정전', boss: 'eoduk', weather: 'moon' },
+    ],
+    outro: [
+      '어둑시니는 흩어지며\n한 가지만 되뇌었다.',
+      '"문은 밖에서 부순 것이 아니다.\n안에서… 누군가 열어 주었다."',
+      '태호는 설화를 보았다.\n설화는 바다 쪽을 보고 있었다.',
+      '"포구로 가요. 문의 끝이 거기서 시작돼요."',
+    ],
+  },
+  {
+    n: 4, title: '포구', sub: '검은 바다가 우는 제물포', theme: 'harbor',
+    waves: [
+      { name: '갯벌', g: 2, m: 2, b: 1, obj: 'kill', bonus: ['air', 4], weather: 'rain' },
+      { name: '나루터', g: 2, m: 1, obj: 'rescue', n: 3, trickle: 'gmb', every: 2.3, cap: 6, bonus: ['fast', 55], weather: 'rain' },
+      { name: '포구 창고', m: 2, obj: 'elite', elite: ['drowned', '물귀신 어미'], trickle: 'mmg', every: 3, cap: 6, bonus: ['nohit'], weather: 'mist' },
+      { name: '방파제', g: 2, a: 1, obj: 'survive', n: 34, trickle: 'gmabs', every: 1.6, cap: 8, bonus: ['nohit'], weather: 'rain' },
+      { name: '등대 아래', m: 2, obj: 'seal', n: 3, trickle: 'gmwb', every: 4.2, cap: 8, bonus: ['fast', 55], weather: 'moon' },
+      { name: '검은 바다', boss: 'imugi', weather: 'rain' },
+    ],
+    outro: [
+      '이무기는 물속으로 가라앉으며\n설화의 이름을 불렀다.',
+      '"구미호의 딸아.\n언니를 되살리겠다고 문을 연 것이 너였지."',
+      '설화는 웃지도, 울지도 않았다.\n"조금만 더 가면 돼요. 정말 조금만."',
+      '그리고 여우불 하나를 남기고\n저승문 너머로 사라졌다.',
+    ],
+  },
+  {
+    n: 5, title: '명부전', sub: '저승의 끝, 열린 문 앞에서', theme: 'underworld', leave: 'seolhwa',
+    intro: [
+      '설화가 떠났다.\n남은 두 사람은 그녀가 남긴 여우불을 따라 문을 넘는다.',
+      '태호는 동생을.\n강림은 선배를.\n그리고 이제, 동료를 찾으러.',
+    ],
+    waves: [
+      { name: '삼도천', g: 2, j: 1, w: 2, obj: 'kill', bonus: ['air', 4], weather: 'hell' },
+      { name: '업경대', j: 1, w: 1, obj: 'seal', n: 3, trickle: 'jgw', every: 4.2, cap: 8, bonus: ['nohit'], weather: 'hell' },
+      { name: '명부 서고', g: 2, j: 1, obj: 'rescue', n: 3, trickle: 'gjbk', every: 2.3, cap: 7, bonus: ['fast', 55], weather: 'hell' },
+      { name: '시왕전', j: 1, k: 1, obj: 'elite', elite: ['jailer', '우두 옥졸장'], trickle: 'jgk', every: 3, cap: 6, bonus: ['air', 4], weather: 'hell' },
+      { name: '지옥불 회랑', g: 2, j: 1, obj: 'survive', n: 36, trickle: 'jgdwmb', every: 1.5, cap: 9, bonus: ['nohit'], weather: 'hell' },
+      { name: '명부전', boss: 'kumiho', weather: 'hell' },
+    ],
+    outro: [
+      '아홉 꼬리가 하나씩 꺼졌다.',
+      '"언니는… 처음부터 돌아올 수 없었던 거죠."\n설화는 마지막 여우불로 문을 안에서 닫았다.',
+      '월식이 끝나고, 한양에 새벽이 왔다.\n태윤과 덕춘은 집으로 돌아왔다.',
+      '설화는 돌아오지 않았다.\n다만 그해 겨울, 대숲에 여우불 하나가 오래 머물렀다고 한다.',
     ],
   },
 ];
