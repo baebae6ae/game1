@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <title>와유</title>
-<meta name="description" content="수묵 산수화 속을 천천히 거니는 3D 풍경 산책. 십장생을 찾아 화첩을 채워 보세요.">
+<meta name="description" content="수묵 산수화 속, 구름 위 고원을 천천히 거니는 3D 산책. 꽃 구경하고, 정자에 앉아 차 마시고, 길에서 군밤 주워 먹기.">
 <meta name="theme-color" content="#ebe3d1">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -17,7 +17,6 @@
   <div class="hud" id="hud">
     <div class="when" id="when"><b id="whenS">봄</b><span id="whenT">아침</span><em id="place"></em></div>
     <nav class="tools" aria-label="도구">
-      <button type="button" data-act="album" title="화첩 (B)"><i>帖</i><span>화첩 <b id="foundN">0</b>/10</span></button>
       <button type="button" data-act="time" title="때와 날씨 (T)"><i>時</i><span>때·날씨</span></button>
       <button type="button" data-act="photo" title="그림으로 남기기 (P)"><i>畵</i><span>그림</span></button>
       <button type="button" data-act="sound" id="soundBtn" title="소리 (M)"><i>音</i><span>소리</span></button>
@@ -31,26 +30,29 @@
       <div class="row"><span class="lbl">먹선</span><div class="seg" id="lineSeg"><button data-line="0">옅게</button><button data-line="1">보통</button><button data-line="2">진하게</button></div></div>
     </div>
     <button type="button" class="prompt" id="prompt" data-act="use"><kbd>E</kbd><span id="promptT">앉기</span></button>
-    <p class="keys" id="keys">WASD·방향키 걷기 · Shift 뛰기 · 끌어서 둘러보기 · 휠 멀리/가까이 · E 앉기·살피기 · P 그림 · H 화면 숨기기</p>
+    <div class="acts" id="acts" role="group" aria-label="앉아서 할 일">
+      <button type="button" data-act="pastime" data-a="look"><kbd>1</kbd>바라보기</button>
+      <button type="button" data-act="pastime" data-a="tea"><kbd>2</kbd>차 한 잔</button>
+      <button type="button" data-act="pastime" data-a="zither"><kbd>3</kbd>거문고</button>
+      <button type="button" data-act="pastime" data-a="poem"><kbd>4</kbd>시 한 수</button>
+      <button type="button" data-act="pastime" data-a="book"><kbd>5</kbd>책 읽기</button>
+      <button type="button" data-act="pastime" data-a="nap"><kbd>6</kbd>낮잠</button>
+    </div>
+    <div class="poem" id="poem"><small>시 한 수</small><p id="poemT"></p><span class="seal"><i>臥</i><i>遊</i></span></div>
+    <p class="keys" id="keys">WASD·방향키 걷기 · Shift 뛰기 · 끌어서 둘러보기 · 휠 멀리/가까이 · E 앉기·먹기·배 타기 · 앉아서 1~6 · P 그림 · H 화면 숨기기</p>
     <div class="joy" id="joy" aria-hidden="true"><i id="knob"></i></div>
   </div>
 
   <div class="toast" id="toast"><small id="toastK"></small><b id="toastT"></b></div>
-  <div class="found" id="found" aria-live="polite"><div class="han" id="foundH">鶴</div><div class="txt"><b id="foundName">학</b><p id="foundLine"></p></div></div>
 
   <div class="screen s-title" id="sTitle">
     <div class="logo"><h1>와유</h1><span class="seal"><i>臥</i><i>遊</i></span></div>
     <p class="sub">누워서 노니는 산수</p>
-    <button type="button" class="go" data-act="start">그림 속으로</button>
+    <button type="button" class="go" data-act="start" id="startBtn">그림 속으로</button>
     <p class="hint">소리를 켜고, 천천히 걸어 보세요.</p>
   </div>
   <div class="screen s-intro" id="sIntro"><p id="introLine"></p><span class="hint">클릭 · Enter</span></div>
 
-  <div class="screen s-album" id="sAlbum">
-    <header><small>화첩</small><h2>오래 사는 열 가지, 십장생</h2></header>
-    <div class="pages" id="pages"></div>
-    <nav class="menu"><button type="button" data-act="close">닫기</button><button type="button" data-act="reset" class="ghost">화첩 비우기</button></nav>
-  </div>
 </div>
 <script type="module" src="./src/main.ts"></script>
 </body>

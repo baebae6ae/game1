@@ -14,9 +14,16 @@ function figure() {
   const prof = [[.001, 0], [.36, 0], [.33, .3], [.27, .7], [.22, 1.05], [.24, 1.18], [.2, 1.3], [.08, 1.36], [.001, 1.37]].map(([r, y]) => new THREE.Vector2(r, y));
   mesh(new THREE.LatheGeometry(prof, 14), robe, body);
   mesh(new THREE.CylinderGeometry(.235, .235, .07, 14), sash, body, 0, 1.02, 0);
-  // sleeves hang wide, as 도포 sleeves do
-  const sleeve = new THREE.CylinderGeometry(.08, .17, .6, 8);
-  const armL = mesh(sleeve, robe, body, -.27, .93, 0), armR = mesh(sleeve, robe, body, .27, .93, .02); armL.rotation.z = -.18; armR.rotation.z = .25;
+  // sleeves hang wide, as 도포 sleeves do; each arm pivots at the shoulder
+  const sleeve = new THREE.CylinderGeometry(.08, .17, .6, 8); sleeve.translate(0, -.3, 0);
+  const armL = new THREE.Group(), armR = new THREE.Group(); armL.position.set(-.25, 1.22, 0); armR.position.set(.25, 1.22, .02); body.add(armL, armR);
+  mesh(sleeve, robe, armL).rotation.z = -.18; mesh(sleeve, robe, armR).rotation.z = .2;
+  mesh(new THREE.SphereGeometry(.045, 8, 6), skin, armR, .06, -.6, .02); mesh(new THREE.SphereGeometry(.045, 8, 6), skin, armL, -.06, -.6, .02);
+  // things held in the right hand: a teacup, a brush, a bite of food
+  const hand = new THREE.Group(); hand.position.set(.07, -.64, .06); armR.add(hand);
+  const cup = mesh(new THREE.CylinderGeometry(.045, .03, .05, 10), lam(0xe8e4da), hand); cup.visible = false;
+  const brush = mesh(new THREE.CylinderGeometry(.008, .012, .22, 5), lam(0x4a2a1a), hand, 0, .05, 0); brush.visible = false;
+  const food = mesh(new THREE.SphereGeometry(.055, 8, 6), lam(0x9a6a3a), hand); food.visible = false;
   head.position.y = 1.36;
   mesh(new THREE.CylinderGeometry(.06, .07, .08, 8), skin, head, 0, .03, 0);
   mesh(new THREE.SphereGeometry(.13, 14, 10), skin, head, 0, .17, 0).scale.set(1, 1.08, 1);
@@ -26,8 +33,24 @@ function figure() {
   const staff = new THREE.Group(); staff.position.set(.38, .72, .12); body.add(staff);
   mesh(new THREE.CylinderGeometry(.018, .024, 1.55, 6), wood, staff, 0, 0, 0);
   mesh(new THREE.SphereGeometry(.04, 6, 5), wood, staff, 0, .78, 0);
-  return { root, body, head, armL, armR, staff };
+  // things set down in front of the sitter: a 거문고 across the lap, an open book, paper and ink, a tea tray
+  const props = new THREE.Group(); root.add(props);
+  const zither = new THREE.Group(); props.add(zither); zither.position.set(0, .32, .34); zither.rotation.set(0, .35, -.08);
+  mesh(new THREE.BoxGeometry(1.5, .07, .22), lam(0x5a3a26), zither);
+  for (let i = 0; i < 6; i++) mesh(new THREE.BoxGeometry(1.4, .006, .006), lam(0xe8dcc0), zither, 0, .04, -.08 + i * .032);
+  const book = new THREE.Group(); props.add(book); book.position.set(0, .52, .3); book.rotation.x = -.7;
+  for (const sx of [-1, 1]) mesh(new THREE.BoxGeometry(.16, .01, .22), lam(0xf2ecdf), book, sx * .08, 0, 0).rotation.z = sx * .18;
+  mesh(new THREE.BoxGeometry(.33, .006, .23), lam(0x2f4f6a), book, 0, -.01, 0);
+  const paper = new THREE.Group(); props.add(paper); paper.position.set(0, .03, .62);
+  mesh(new THREE.BoxGeometry(.55, .005, .75), lam(0xf4efe3), paper); mesh(new THREE.CylinderGeometry(.05, .05, .03, 10), lam(0x1b1820), paper, .38, .01, .2);
+  for (let i = 0; i < 4; i++) mesh(new THREE.BoxGeometry(.018, .006, .5), lam(0x1b1820), paper, .16 - i * .1, .004, -.05);
+  const tray = new THREE.Group(); props.add(tray); tray.position.set(.42, .05, .42);
+  mesh(new THREE.CylinderGeometry(.22, .22, .04, 16), lam(0x6a3a26), tray); mesh(new THREE.SphereGeometry(.09, 10, 8), lam(0xd9d2c4), tray, 0, .1, 0).scale.set(1, .9, 1);
+  mesh(new THREE.CylinderGeometry(.015, .02, .1, 6), lam(0xd9d2c4), tray, .09, .13, 0).rotation.z = -1;
+  for (const p of [zither, book, paper, tray]) p.visible = false;
+  return { root, body, head, armL, armR, staff, cup, brush, food, zither, book, paper, tray };
 }
+export type Act = 'look' | 'tea' | 'zither' | 'poem' | 'book' | 'nap';
 
 export type Mode = 'walk' | 'sit' | 'boat';
 
@@ -40,7 +63,7 @@ export function buildWalker(scene: THREE.Scene) {
   for (let i = 0; i < 40 && !floatable(home.x, home.z); i++) home.z += .5;
   boat.position.set(home.x, WATER_Y, home.z); boat.rotation.y = -Math.PI / 2;
   const s = {
-    pos: new THREE.Vector3(2, 0, 40), yaw: Math.PI, vel: 0, mode: 'walk' as Mode, running: false, slowFor: 0, phase: 0, sitK: 0, step: 0,
+    pos: new THREE.Vector3(2, 0, 40), yaw: Math.PI, vel: 0, mode: 'walk' as Mode, act: 'look' as Act, eatT: 0, napK: 0, running: false, slowFor: 0, phase: 0, sitK: 0, step: 0,
     boatYaw: Math.PI / 2, boatV: 0, boatTurn: 0,
   };
   const out = { stepped: false, surface: 'earth' as 'earth' | 'wood' | 'water' | 'stone' };
@@ -94,14 +117,31 @@ export function buildWalker(scene: THREE.Scene) {
       f.body.scale.set(1 + s.sitK * .32, 1 - s.sitK * .44, 1 + s.sitK * .32);
       f.head.scale.set(1 / (1 + s.sitK * .32), 1 / (1 - s.sitK * .44), 1 / (1 + s.sitK * .32));
       f.body.rotation.z = sw * .03 * walkK; f.body.rotation.x = .04 * walkK + (s.mode === 'boat' ? Math.sin(s.phase * 3) * .08 : 0);
-      f.armL.rotation.x = -sw * .35 * walkK; f.armR.rotation.x = sw * .15 * walkK;
+      // what the hands are doing
+      const act = s.mode === 'sit' ? s.act : null; s.eatT = Math.max(0, s.eatT - dt);
+      let aL = -sw * .35 * walkK, aR = sw * .15 * walkK, headX = 0, headY = s.mode === 'sit' && act === 'look' ? Math.sin(t * .25) * .35 : 0;
+      const sip = (t % 7) < 1.8;
+      if (act === 'tea') { aR = sip ? -1.75 : -.5; aL = -.45; headX = sip ? -.15 : .1; }
+      else if (act === 'zither') { aR = -.75 + Math.sin(t * 5.3) * .12; aL = -.6 + Math.sin(t * 2.1) * .05; headX = .25; }
+      else if (act === 'book') { aR = -1; aL = -1; headX = .38; }
+      else if (act === 'poem') { aR = -.85 + Math.sin(t * 2.6) * .1; aL = -.3; headX = .45; }
+      else if (act === 'nap') { aR = 0; aL = 0; }
+      if (s.eatT > 0) { aR = -1.9 + Math.sin(t * 14) * .08; headX = -.1 + Math.sin(t * 14) * .05; }
+      f.armL.rotation.x = damp(f.armL.rotation.x, aL, 8, dt); f.armR.rotation.x = damp(f.armR.rotation.x, aR, 8, dt);
+      f.head.rotation.x = damp(f.head.rotation.x, headX, 5, dt); f.head.rotation.y = headY;
+      f.cup.visible = act === 'tea'; f.brush.visible = act === 'poem'; f.food.visible = s.eatT > 0;
+      f.zither.visible = act === 'zither'; f.book.visible = act === 'book'; f.paper.visible = act === 'poem'; f.tray.visible = act === 'tea';
+      // lying back for a nap
+      s.napK = damp(s.napK, act === 'nap' ? 1 : 0, 3, dt);
+      if (s.napK > .01) { const k = s.napK; f.body.rotation.x = -k * 1.5; f.body.position.y += k * .22; f.body.position.z = k * .5; f.body.scale.set(1 + s.sitK * .32 * (1 - k), 1 - s.sitK * .44 * (1 - k), 1 + s.sitK * .32 * (1 - k)); f.head.scale.setScalar(1); f.head.scale.set(1 / f.body.scale.x, 1 / f.body.scale.y, 1 / f.body.scale.z); }
+      else f.body.position.z = 0;
       f.staff.visible = s.mode !== 'boat'; f.staff.rotation.x = -sw * .25 * walkK - .1; f.staff.position.y = .72 - s.sitK * .5; f.staff.rotation.z = s.sitK * 1.2;
-      f.head.rotation.y = s.mode === 'sit' ? Math.sin(t * .25) * .35 : 0;
       blob.position.set(s.pos.x, (s.mode === 'boat' ? WATER_Y : floorY(s.pos.x, s.pos.z)) + .03, s.pos.z); blob.visible = s.mode !== 'boat';
       if (s.mode !== 'boat') { boat.position.y = WATER_Y + Math.sin(t * 1.3) * .03; boat.rotation.x = Math.sin(t * 1.1) * .03; }
       return out;
     },
-    sit() { if (s.mode === 'walk') s.mode = 'sit'; },
+    sit(a: Act = 'look') { if (s.mode === 'walk' || s.mode === 'sit') { s.mode = 'sit'; s.act = a; } },
+    eat(col: number) { (f.food.material as THREE.MeshLambertMaterial).color.setHex(col); s.eatT = 2.4; },
     stand() { if (s.mode === 'sit') s.mode = 'walk'; },
     nearBoat() { return s.mode === 'walk' && Math.hypot(s.pos.x - boat.position.x, s.pos.z - boat.position.z) < 3.4; },
     board() { s.mode = 'boat'; s.boatYaw = boat.rotation.y + Math.PI / 2; s.boatV = 0; },

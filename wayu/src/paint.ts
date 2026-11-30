@@ -131,7 +131,7 @@ export function pineArt(seed: number, season: Season) {
   return c;
 }
 /** 단풍나무 (and other broadleaf trees): round crowns whose colour follows the season; bare branches in winter */
-export function mapleArt(seed: number, season: Season, kind: 'maple' | 'ginkgo' | 'cherry' = 'maple') {
+export function mapleArt(seed: number, season: Season, kind: 'maple' | 'ginkgo' | 'cherry' | 'plum' = 'maple') {
   const [c, g] = canvas(512, 640); srand(seed);
   const x = 256; trunk(g, x, 640, 260, 16, rr(-20, 20), '#3e2c24');
   const br: [number, number][] = [];
@@ -141,6 +141,11 @@ export function mapleArt(seed: number, season: Season, kind: 'maple' | 'ginkgo' 
   let cols = SEASON_LEAF[season];
   if (kind === 'ginkgo') cols = season === 'autumn' ? ['rgba(226,176,40,', 'rgba(240,200,70,'] : season === 'winter' ? [] : ['rgba(96,140,70,', 'rgba(126,160,80,'];
   if (kind === 'cherry') cols = season === 'spring' ? ['rgba(240,190,200,', 'rgba(250,215,220,', 'rgba(228,160,176,'] : season === 'autumn' ? ['rgba(170,90,50,', 'rgba(196,130,60,'] : season === 'winter' ? [] : ['rgba(60,96,60,', 'rgba(84,120,70,'];
+  if (kind === 'plum') {
+    // 매화 blooms on bare wood in late winter and early spring
+    if (season === 'winter' || season === 'spring') { const bl = season === 'winter' ? ['#c8323c', '#f4ece6', '#d9566a'] : ['#f6f0ea', '#f2d6dc']; for (const [bx, by] of br) for (let k = 0; k < 26; k++) { g.fillStyle = bl[Math.floor(rnd() * bl.length)]; const px = bx + rr(-50, 50), py = by + rr(-40, 30); for (let q = 0; q < 5; q++) { const a = q / 5 * TAU; g.beginPath(); g.arc(px + Math.cos(a) * 3, py + Math.sin(a) * 3, 2.6, 0, TAU); g.fill(); } } cols = []; }
+    else cols = season === 'summer' ? ['rgba(70,104,64,', 'rgba(90,120,70,'] : ['rgba(170,140,70,', 'rgba(140,110,60,'];
+  }
   if (cols.length) for (const [bx, by] of br) clump(g, bx, by, 80, cols, 120, .7);
   if (cols.length) clump(g, x, 230, 120, cols, 200, .6);
   if (season === 'winter') { g.fillStyle = 'rgba(250,250,248,.9)'; for (const [bx, by] of br) { g.beginPath(); g.ellipse(bx, by - 3, 14, 4, 0, 0, TAU); g.fill(); } }
@@ -235,5 +240,41 @@ export function fallArt() {
   const [c, g] = canvas(256, 512); srand(23); g.lineCap = 'round';
   for (let i = 0; i < 140; i++) { const x = rnd() * 256, y = rnd() * 512, l = 40 + rnd() * 200; g.strokeStyle = `rgba(255,255,255,${.25 + rnd() * .6})`; g.lineWidth = 1 + rnd() * 4; g.beginPath(); g.moveTo(x, y); g.lineTo(x + rr(-2, 2), y + l); g.stroke(); g.beginPath(); g.moveTo(x, y - 512); g.lineTo(x, y - 512 + l); g.stroke(); }
   for (let i = 0; i < 40; i++) { const x = rnd() * 256, y = rnd() * 512; g.strokeStyle = 'rgba(60,70,80,.25)'; g.lineWidth = 1.5; g.beginPath(); g.moveTo(x, y); g.lineTo(x, y + 30 + rnd() * 60); g.stroke(); }
+  return c;
+}
+
+/** dense seasonal flowers for the flower hill (a) and the far meadow (b) */
+export function flowerArt(seed: number, kind: 'a' | 'b', season: Season) {
+  const [c, g] = canvas(128, 128); srand(seed); g.lineCap = 'round';
+  const stems = (n: number, col: string, hmin: number, hmax: number) => { const tops: [number, number][] = []; for (let i = 0; i < n; i++) { const x = 16 + rnd() * 96, h = hmin + rnd() * (hmax - hmin), b = rr(-12, 12); g.strokeStyle = col; g.lineWidth = 1.4 + rnd(); g.beginPath(); g.moveTo(x, 128); g.quadraticCurveTo(x + b * .3, 128 - h * .6, x + b, 128 - h); g.stroke(); tops.push([x + b, 128 - h]); } return tops; };
+  const petals = (x: number, y: number, n: number, r: number, col: string, pr = r * .55) => { g.fillStyle = col; for (let k = 0; k < n; k++) { const a = k / n * TAU + seed; g.beginPath(); g.ellipse(x + Math.cos(a) * r, y + Math.sin(a) * r, pr, pr * .6, a, 0, TAU); g.fill(); } };
+  if (kind === 'a') {
+    if (season === 'spring') { // 진달래: magenta clusters on twiggy shrubs
+      stems(10, 'rgba(70,50,40,.8)', 30, 70).forEach(([x, y]) => { for (let k = 0; k < 4; k++) petals(x + rr(-8, 8), y + rr(-6, 10), 5, 4, ['#d0457a', '#e0709a', '#c33a6e'][k % 3]); });
+    } else if (season === 'summer') { // 수국 and 원추리
+      stems(9, 'rgba(50,90,56,.9)', 20, 60).forEach(([x, y], i) => { if (i % 3 === 0) { petals(x, y, 6, 4, '#e8742e', 3.5); } else { for (let k = 0; k < 14; k++) petals(x + rr(-9, 9), y + rr(-7, 7), 4, 2.2, ['#6f7fc4', '#9a86c8', '#7aa2d6'][k % 3], 2); } });
+    } else if (season === 'autumn') { // 코스모스 swaying on thin stems
+      stems(16, 'rgba(70,110,60,.85)', 40, 100).forEach(([x, y]) => { petals(x, y, 8, 5, ['#e98bb0', '#f4eef0', '#c8407a'][Math.floor(rnd() * 3)], 3.4); g.fillStyle = '#e0b030'; g.beginPath(); g.arc(x, y, 2.4, 0, TAU); g.fill(); });
+    } else { stems(10, 'rgba(110,96,80,.8)', 30, 70); g.fillStyle = 'rgba(250,250,248,.95)'; g.beginPath(); g.ellipse(64, 124, 50, 9, 0, 0, TAU); g.fill(); }
+  } else {
+    if (season === 'spring') { // 유채: yellow heads on green stalks
+      stems(16, 'rgba(70,120,60,.9)', 40, 90).forEach(([x, y]) => { for (let k = 0; k < 6; k++) petals(x + rr(-4, 4), y + rr(-4, 8), 4, 2, ['#f0c828', '#e6b820', '#f6dc4a'][k % 3], 1.8); });
+    } else if (season === 'summer') { // 메밀꽃: white froth on red stems
+      stems(16, 'rgba(150,70,60,.8)', 30, 70).forEach(([x, y]) => { for (let k = 0; k < 8; k++) { g.fillStyle = k % 4 ? '#f6f2ea' : '#f0d8dc'; g.beginPath(); g.arc(x + rr(-7, 7), y + rr(-5, 6), 2.6, 0, TAU); g.fill(); } });
+    } else { // 억새: silver plumes, snow-capped in winter
+      stems(14, season === 'winter' ? 'rgba(140,128,110,.85)' : 'rgba(160,140,90,.9)', 60, 110).forEach(([x, y]) => { g.strokeStyle = 'rgba(238,232,218,.95)'; g.lineWidth = 5; g.beginPath(); g.moveTo(x, y + 14); g.quadraticCurveTo(x + 6, y - 4, x + 14, y - 6); g.stroke(); });
+      if (season === 'winter') { g.fillStyle = 'rgba(250,250,248,.95)'; g.beginPath(); g.ellipse(64, 124, 50, 9, 0, 0, TAU); g.fill(); }
+    }
+  }
+  return c;
+}
+/** 연꽃: a lotus in the shallows (leaves in spring, flowers in summer, seed heads in autumn, nothing in winter) */
+export function lotusArt(seed: number, season: Season) {
+  const [c, g] = canvas(128, 128); srand(seed);
+  if (season === 'winter') return c;
+  const leafC = season === 'autumn' ? '#7a6a3a' : '#3f6e4a';
+  for (let i = 0; i < 3; i++) { const x = 24 + rnd() * 80, y = 80 + rnd() * 30; g.strokeStyle = leafC; g.lineWidth = 2; g.beginPath(); g.moveTo(x, 128); g.lineTo(x + rr(-6, 6), y); g.stroke(); g.fillStyle = leafC; g.beginPath(); g.ellipse(x, y, 22, 7, rr(-.2, .2), 0, TAU); g.fill(); }
+  if (season === 'summer') { const x = 64 + rr(-14, 14), y = 46; g.strokeStyle = '#3f6e4a'; g.lineWidth = 2; g.beginPath(); g.moveTo(x, 128); g.lineTo(x, y); g.stroke(); for (let k = 0; k < 7; k++) { const a = -Math.PI / 2 + (k - 3) * .32; g.fillStyle = k % 2 ? '#f2b8c8' : '#e48aa6'; g.beginPath(); g.ellipse(x + Math.cos(a) * 9, y + Math.sin(a) * 9, 5, 12, a + Math.PI / 2, 0, TAU); g.fill(); } }
+  if (season === 'autumn') { const x = 60, y = 50; g.strokeStyle = '#6a5a3a'; g.lineWidth = 2; g.beginPath(); g.moveTo(x, 128); g.quadraticCurveTo(x + 6, 90, x + 4, y); g.stroke(); g.fillStyle = '#6a5a3a'; g.beginPath(); g.ellipse(x + 4, y, 9, 6, 0, 0, TAU); g.fill(); }
   return c;
 }

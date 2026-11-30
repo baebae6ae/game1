@@ -1,5 +1,5 @@
 // Living things: cranes wading in the shallows, deer in the meadow, a turtle sunning on its rock, carp in the lake,
-// birds crossing the sky. Cranes and deer are shy: run at them and they leave, walk softly and they let you near.
+// birds crossing the sky, geese in autumn. Run at the cranes or deer and they leave; walk softly and they stay and look at you.
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { groundY, WATER_Y, SPOT, MEADOW, LAKE, walkable, isLake } from './terrain';
@@ -83,11 +83,11 @@ function birdMesh(col: number, s: number) {
   return { g, wings };
 }
 
-type Shy = { root: THREE.Group; home: THREE.Vector3; at: THREE.Vector3; to: THREE.Vector3; yaw: number; state: 'idle' | 'walk' | 'flee' | 'fly' | 'away'; t: number; calm: number; met: boolean };
+type Shy = { root: THREE.Group; home: THREE.Vector3; at: THREE.Vector3; to: THREE.Vector3; yaw: number; state: 'idle' | 'walk' | 'flee' | 'fly' | 'away'; t: number; calm: number };
 
 export function buildLife(scene: THREE.Scene) {
-  const cranes = [0, 1, 2].map(i => { const c = craneMesh(); scene.add(c.root); const h = new THREE.Vector3(SPOT.cranes.x + i * 2.2 - 2, 0, SPOT.cranes.z + (i - 1) * 2.5); h.y = groundY(h.x, h.z); c.root.position.copy(h); return { ...c, s: { root: c.root, home: h.clone(), at: h.clone(), to: h.clone(), yaw: rr(0, TAU), state: 'idle', t: rr(0, 4), calm: 0, met: false } as Shy, flap: 0, h: 0 }; });
-  const deer = [true, false, false].map((stag, i) => { const d = deerMesh(stag); scene.add(d.root); const h = new THREE.Vector3(MEADOW.x + i * 3 - 3, 0, MEADOW.z + (i % 2) * 3); h.y = groundY(h.x, h.z); d.root.position.copy(h); return { ...d, s: { root: d.root, home: h.clone(), at: h.clone(), to: h.clone(), yaw: rr(0, TAU), state: 'idle', t: rr(0, 4), calm: 0, met: false } as Shy, graze: 0, gait: 0 }; });
+  const cranes = [0, 1, 2].map(i => { const c = craneMesh(); scene.add(c.root); const h = new THREE.Vector3(SPOT.cranes.x + i * 2.2 - 2, 0, SPOT.cranes.z + (i - 1) * 2.5); h.y = groundY(h.x, h.z); c.root.position.copy(h); return { ...c, s: { root: c.root, home: h.clone(), at: h.clone(), to: h.clone(), yaw: rr(0, TAU), state: 'idle', t: rr(0, 4), calm: 0 } as Shy, flap: 0, h: 0 }; });
+  const deer = [true, false, false].map((stag, i) => { const d = deerMesh(stag); scene.add(d.root); const h = new THREE.Vector3(MEADOW.x + i * 3 - 3, 0, MEADOW.z + (i % 2) * 3); h.y = groundY(h.x, h.z); d.root.position.copy(h); return { ...d, s: { root: d.root, home: h.clone(), at: h.clone(), to: h.clone(), yaw: rr(0, TAU), state: 'idle', t: rr(0, 4), calm: 0 } as Shy, graze: 0, gait: 0 }; });
   const turtle = turtleMesh(); scene.add(turtle.root); turtle.root.position.set(SPOT.turtle.x, WATER_Y + .5, SPOT.turtle.z); turtle.root.rotation.y = 2.4;
   srand(4);
   const carp = [0xd9572e, 0xf0ece0, 0xe08a2e, 0x2a2626, 0xd9572e, 0xf0ece0, 0xc4402a].map(col => { const c = carpMesh(col); scene.add(c.g); return { ...c, a: rnd() * TAU, r: rr(6, 20), sp: rr(.04, .08) * (rnd() < .5 ? -1 : 1), ph: rnd() * TAU, cx: LAKE.x + rr(-8, 8), cz: LAKE.z + rr(-6, 6) }; });
@@ -122,19 +122,18 @@ export function buildLife(scene: THREE.Scene) {
     if (s.state === 'away' && s.t <= 0) { s.state = 'walk'; s.to.copy(s.home); s.t = 30; }
     // a calm walker nearby: the animal turns to look
     if (s.calm > 0 && d < 7 && s.state === 'idle') s.yaw += angDiff(s.yaw, Math.atan2(pp.x - s.at.x, pp.z - s.at.z)) * Math.min(1, dt * 1.2);
-    return s.calm > 2.5 && d < 6 ? 'met' : '';
+    return '';
   }
   const okDeer = (x: number, z: number) => walkable(x, z) && Math.hypot(x - MEADOW.x, z - MEADOW.z) < 30;
   const okCrane = (x: number, z: number) => { const g = groundY(x, z); return g > WATER_Y - .35 && g < WATER_Y + .5 && Math.hypot(x - SPOT.cranes.x, z - SPOT.cranes.z) < 14; };
 
   return {
     cranes, deer, turtle,
-    /** returns 'crane' / 'deer' the moment the walker is accepted, and 'scared' when they bolt */
+    /** returns 'crane-fly' / 'deer-run' when something bolts */
     update(dt: number, t: number, pp: THREE.Vector3, running: boolean, night: number, birdsOk: boolean, season: string) {
       const ev: string[] = [];
       for (const c of cranes) {
-        const r = shy(c.s, dt, pp, running, true, okCrane);
-        if (r === 'met' && !c.s.met) { c.s.met = true; ev.push('crane'); } else if (r === 'scared') ev.push('crane-fly');
+        if (shy(c.s, dt, pp, running, true, okCrane) === 'scared') ev.push('crane-fly');
         if (c.s.state === 'fly') {
           // spiral up and away, then glide back in
           c.h = Math.min(c.h + dt * 4, 24); const a = t * .25 + c.s.home.x;
@@ -150,8 +149,7 @@ export function buildLife(scene: THREE.Scene) {
         c.neck.rotation.x = flying ? .9 : c.s.state === 'idle' ? Math.max(0, Math.sin(t * .4 + c.s.home.z)) * .9 : .1;
       }
       for (const d of deer) {
-        const r = shy(d.s, dt, pp, running, false, okDeer);
-        if (r === 'met' && !d.s.met) { d.s.met = true; ev.push('deer'); }
+        if (shy(d.s, dt, pp, running, false, okDeer) === 'scared') ev.push('deer-run');
         const moving = d.s.state === 'walk' || d.s.state === 'flee'; d.gait += dt * (d.s.state === 'flee' ? 12 : moving ? 4 : 0);
         d.root.position.set(d.s.at.x, groundY(d.s.at.x, d.s.at.z) + (d.s.state === 'flee' ? Math.abs(Math.sin(d.gait)) * .25 : 0), d.s.at.z); d.root.rotation.y = d.s.yaw;
         d.legs.forEach((l, i) => l.rotation.x = moving ? Math.sin(d.gait + (i % 2 ? Math.PI : 0) + (i > 1 ? .8 : 0)) * (d.s.state === 'flee' ? .7 : .35) : 0);

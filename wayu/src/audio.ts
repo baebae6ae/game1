@@ -95,13 +95,30 @@ function gayageum(t: number, f: number) {
   o.connect(g); o2.connect(g2); g.connect(mus); g2.connect(mus); o.start(t); o2.start(t); o.stop(t + 2.5); o2.stop(t + 1);
 }
 const BASE = 233.08;   // 황종 ≈ B♭3
-let birdT = 0, bugT = 0;
+let birdT = 0, bugT = 0, zither = false, zT = 0, zDeg = 3;
+/** 거문고: a low plucked string with a little bend after the attack, struck with a bamboo stick */
+function geomungo(t: number, f: number, v = 1) {
+  const o = AC!.createOscillator(), g = AC!.createGain(), o2 = AC!.createOscillator(), g2 = AC!.createGain(), lp = AC!.createBiquadFilter();
+  o.type = 'sawtooth'; o.frequency.setValueAtTime(f, t); o.frequency.linearRampToValueAtTime(f * (Math.random() < .3 ? 1.06 : 1.01), t + .25); o.frequency.linearRampToValueAtTime(f, t + .7);
+  o2.type = 'triangle'; o2.frequency.value = f * 2;
+  lp.type = 'lowpass'; lp.frequency.setValueAtTime(f * 6, t); lp.frequency.exponentialRampToValueAtTime(f * 1.5, t + 1.2);
+  env(g, t, .003, .09 * v, 2.6); env(g2, t, .003, .03 * v, .6);
+  o.connect(lp); o2.connect(g2); lp.connect(g); g.connect(sfxBus); g2.connect(sfxBus); o.start(t); o2.start(t); o.stop(t + 3); o2.stop(t + 1);
+  const n = AC!.createBufferSource(), ng = AC!.createGain(), bp = AC!.createBiquadFilter(); n.buffer = noiseBuf; bp.type = 'bandpass'; bp.frequency.value = 1800; env(ng, t, .001, .05 * v, .03); n.connect(bp); bp.connect(ng); ng.connect(sfxBus); n.start(t, Math.random() * 3); n.stop(t + .06);
+}
+export function setZither(v: boolean) { zither = v; }
 function schedule() {
   setInterval(() => {
     if (!AC) return; const t = AC.currentTime;
     if (state.birds > .05 && t > birdT) { bird(t + .05); birdT = t + (2 + Math.random() * 6) / state.birds; }
     if (state.insects > .05 && t > bugT) { cricket(t + .05); bugT = t + (.6 + Math.random() * 1.6) / state.insects; }
-    if (musicOn && t > nextNote) {
+    if (zither && t > zT) {
+      zDeg = Math.max(0, Math.min(7, zDeg + [-2, -1, 0, 1, 1, 2, -1][Math.floor(Math.random() * 7)]));
+      const f = BASE / 2 * Math.pow(2, SCALE[zDeg] / 12); geomungo(t + .05, f);
+      if (Math.random() < .25) geomungo(t + .05, f / 2, .6);
+      zT = t + [.45, .7, .7, 1.1, 1.6][Math.floor(Math.random() * 5)];
+    }
+    if (musicOn && !zither && t > nextNote) {
       deg = Math.max(0, Math.min(SCALE.length - 1, deg + [-2, -1, -1, 0, 1, 1, 2][Math.floor(Math.random() * 7)]));
       const f = BASE * Math.pow(2, SCALE[deg] / 12), dur = 2.2 + Math.random() * 2.6;
       if (Math.random() < .8) daegeum(t + .1, f, dur);
@@ -130,5 +147,13 @@ export const sfx = {
   found() { if (!AC) return; const t = AC.currentTime; [0, 5, 9, 12].forEach((s, i) => gayageum(t + i * .12, BASE * Math.pow(2, s / 12))); const o = AC.createOscillator(), g = AC.createGain(); o.frequency.value = BASE * 8; env(g, t + .5, .002, .04, 2.5); o.connect(g); g.connect(sfxBus); o.start(t + .5); o.stop(t + 3.2); },
   splash() { if (!AC) return; const t = AC.currentTime, n = AC.createBufferSource(), f = AC.createBiquadFilter(), g = AC.createGain(); n.buffer = noiseBuf; f.type = 'bandpass'; f.frequency.value = 1200; env(g, t, .01, .2, .5); n.connect(f); f.connect(g); g.connect(sfxBus); n.start(t, Math.random()); n.stop(t + .6); },
   oar() { if (!AC) return; const t = AC.currentTime, n = AC.createBufferSource(), f = AC.createBiquadFilter(), g = AC.createGain(); n.buffer = noiseBuf; f.type = 'lowpass'; f.frequency.setValueAtTime(400, t); f.frequency.linearRampToValueAtTime(1400, t + .4); env(g, t, .15, .12, .5); n.connect(f); f.connect(g); g.connect(sfxBus); n.start(t, Math.random()); n.stop(t + .8); },
+  /** a few soft bites */
+  munch() { if (!AC) return; const t = AC.currentTime; for (let i = 0; i < 5; i++) { const n = AC.createBufferSource(), f = AC.createBiquadFilter(), g = AC.createGain(), d = .25 + i * .38 + Math.random() * .08; n.buffer = noiseBuf; f.type = 'bandpass'; f.frequency.value = 700 + Math.random() * 500; f.Q.value = 1.5; env(g, t + d, .01, .12, .12); n.connect(f); f.connect(g); g.connect(sfxBus); n.start(t + d, Math.random() * 3); n.stop(t + d + .2); } },
+  /** tea poured from a pot */
+  pour() { if (!AC) return; const t = AC.currentTime, n = AC.createBufferSource(), f = AC.createBiquadFilter(), g = AC.createGain(), lfo = AC.createOscillator(), lg = AC.createGain(); n.buffer = noiseBuf; f.type = 'bandpass'; f.Q.value = 4; f.frequency.setValueAtTime(900, t); f.frequency.linearRampToValueAtTime(1500, t + 1.6); lfo.frequency.value = 23; lg.gain.value = 300; lfo.connect(lg); lg.connect(f.frequency); g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(.18, t + .1); g.gain.setValueAtTime(.18, t + 1.4); g.gain.linearRampToValueAtTime(0, t + 1.8); n.connect(f); f.connect(g); g.connect(sfxBus); n.start(t); lfo.start(t); n.stop(t + 1.9); lfo.stop(t + 1.9); },
+  /** a page of hanji turned */
+  page() { if (!AC) return; const t = AC.currentTime, n = AC.createBufferSource(), f = AC.createBiquadFilter(), g = AC.createGain(); n.buffer = noiseBuf; f.type = 'highpass'; f.frequency.value = 1800; g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(.09, t + .12); g.gain.linearRampToValueAtTime(0, t + .45); n.connect(f); f.connect(g); g.connect(sfxBus); n.start(t, Math.random() * 3); n.stop(t + .5); },
+  /** a brush stroke on paper */
+  brush() { if (!AC) return; const t = AC.currentTime, n = AC.createBufferSource(), f = AC.createBiquadFilter(), g = AC.createGain(); n.buffer = noiseBuf; f.type = 'bandpass'; f.frequency.value = 3000; f.Q.value = .8; g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(.05, t + .05); g.gain.linearRampToValueAtTime(0, t + .35); n.connect(f); f.connect(g); g.connect(sfxBus); n.start(t, Math.random() * 3); n.stop(t + .4); },
   shutter() { if (!AC) return; const t = AC.currentTime; for (const d of [0, .07]) { const n = AC.createBufferSource(), f = AC.createBiquadFilter(), g = AC.createGain(); n.buffer = noiseBuf; f.type = 'highpass'; f.frequency.value = 2000; env(g, t + d, .002, .15, .05); n.connect(f); f.connect(g); g.connect(sfxBus); n.start(t + d); n.stop(t + d + .08); } },
 };
