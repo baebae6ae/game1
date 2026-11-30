@@ -26,6 +26,8 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm run build
+      # 와유 (wayu/) builds into dist/wayu/ after the action game, so it is served at …/wayu/
+      - run: npx vite build --config wayu/vite.config.ts
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:
