@@ -1,24 +1,39 @@
-// All sound is synthesised: wind in the pines, the river and the waterfall (louder as you near them), birds by day,
-// insects at night, rain, footsteps, crane calls, and a sparse 대금 melody over a soft drone if you want music.
-let AC: AudioContext | null = null, master: GainNode, amb: GainNode, mus: GainNode, sfxBus: GainNode;
-let noiseBuf: AudioBuffer;
-const beds: Record<string, { g: GainNode; f?: BiquadFilterNode }> = {};
-let on = true, musicOn = true, failed = false;
+// All sound is synthesised, and kept quiet. Nothing in nature holds still, so neither does anything here:
+// wind is a deep murmur that swells and falls on its own uneven breath, with leaves rustling in the gusts;
+// a stream is hundreds of tiny bubbles rather than a hiss; rain is single drops; birds sing in real phrases
+// (a tit's two notes, a bush warbler's whistle and trill, a bulbul's chatter, a far cuckoo, a dove) with distant
+// ones softer and more echoing; crickets are few and spread out. Over it, if wanted, a sparse 대금 and 가야금.
+let AC: AudioContext | null = null, master: GainNode, amb: GainNode, mus: GainNode, sfxBus: GainNode, verbIn: GainNode;
+let noiseBuf: AudioBuffer, brownBuf: AudioBuffer;
+let on = true, musicOn = true, failed = false, volume = .6;
 
-function makeNoise(ctx: AudioContext) {
-  // pink-ish noise, 4 s loop
-  const n = ctx.sampleRate * 4, b = ctx.createBuffer(1, n, ctx.sampleRate), d = b.getChannelData(0);
-  let b0 = 0, b1 = 0, b2 = 0;
-  for (let i = 0; i < n; i++) { const w = Math.random() * 2 - 1; b0 = .99765 * b0 + w * .099046; b1 = .963 * b1 + w * .2965164; b2 = .57 * b2 + w * 1.0526913; d[i] = (b0 + b1 + b2 + w * .1848) * .18; }
+/** stereo noise, a different random stream in each ear so it sounds wide rather than in the middle of the head */
+function makeNoise(ctx: AudioContext, kind: 'pink' | 'brown', secs = 6) {
+  const n = Math.floor(ctx.sampleRate * secs), b = ctx.createBuffer(2, n, ctx.sampleRate);
+  for (let ch = 0; ch < 2; ch++) {
+    const d = b.getChannelData(ch); let b0 = 0, b1 = 0, b2 = 0, br = 0;
+    for (let i = 0; i < n; i++) {
+      const w = Math.random() * 2 - 1;
+      if (kind === 'pink') { b0 = .99765 * b0 + w * .099046; b1 = .963 * b1 + w * .2965164; b2 = .57 * b2 + w * 1.0526913; d[i] = (b0 + b1 + b2 + w * .1848) * .18; }
+      else { br = (br + .02 * w) / 1.02; d[i] = br * 3.2; }
+    }
+    // cross-fade the ends so the loop has no click
+    const f = Math.floor(ctx.sampleRate * .05); for (let i = 0; i < f; i++) { const k = i / f; d[i] = d[i] * k + d[n - f + i] * (1 - k); }
+  }
   return b;
 }
-function bed(name: string, type: BiquadFilterType, f: number, q: number, extra?: (src: AudioNode) => AudioNode) {
-  const src = AC!.createBufferSource(); src.buffer = noiseBuf; src.loop = true; src.loopStart = Math.random(); src.playbackRate.value = .8 + Math.random() * .4;
-  const flt = AC!.createBiquadFilter(); flt.type = type; flt.frequency.value = f; flt.Q.value = q;
-  const g = AC!.createGain(); g.gain.value = 0;
-  src.connect(flt); (extra ? extra(flt) : flt).connect(g); g.connect(amb); src.start();
-  beds[name] = { g, f: flt };
+type Layer = { g: GainNode; f: BiquadFilterNode; f2?: BiquadFilterNode };
+const L: Record<string, Layer> = {};
+function layer(name: string, buf: AudioBuffer, type: BiquadFilterType, freq: number, q: number, second?: [BiquadFilterType, number]) {
+  const ctx = AC!, src = ctx.createBufferSource(); src.buffer = buf; src.loop = true; src.playbackRate.value = .92 + Math.random() * .16;
+  const f = ctx.createBiquadFilter(); f.type = type; f.frequency.value = freq; f.Q.value = q;
+  let last: AudioNode = f, f2: BiquadFilterNode | undefined;
+  if (second) { f2 = ctx.createBiquadFilter(); f2.type = second[0]; f2.frequency.value = second[1]; f.connect(f2); last = f2; }
+  const g = ctx.createGain(); g.gain.value = 0;
+  src.connect(f); last.connect(g); g.connect(amb); src.start(0, Math.random() * buf.duration);
+  L[name] = { g, f, f2 };
 }
+
 /** Start the sound. Never throws: if the browser's audio is stuck (mobile Safari can leave it broken after a page
  *  is killed in the background, until the browser restarts) the walk simply goes on in silence. Returns false then. */
 export function initAudio() {
@@ -27,26 +42,30 @@ export function initAudio() {
   const C = (window.AudioContext || (window as any).webkitAudioContext); if (!C) { failed = true; return false; }
   let ctx: AudioContext | null = null;
   try {
-    ctx = new C() as AudioContext; AC = ctx; noiseBuf = makeNoise(ctx);
-    master = ctx.createGain(); master.gain.value = on ? .9 : 0; master.connect(ctx.destination);
-    const comp = ctx.createDynamicsCompressor(); comp.threshold.value = -16; comp.ratio.value = 3; comp.connect(master);
-    amb = ctx.createGain(); amb.connect(comp); mus = ctx.createGain(); mus.gain.value = musicOn ? .5 : 0; mus.connect(comp); sfxBus = ctx.createGain(); sfxBus.connect(comp);
-    // a long, soft reverb for music and calls echoing off the cliffs
-    const rv = ctx.createConvolver(), len = Math.floor(ctx.sampleRate * 3.5), ir = ctx.createBuffer(2, len, ctx.sampleRate);
-    for (let ch = 0; ch < 2; ch++) { const d = ir.getChannelData(ch); for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / len, 3.2); }
-    rv.buffer = ir; const rvg = ctx.createGain(); rvg.gain.value = .35; rv.connect(rvg); rvg.connect(comp); mus.connect(rv); sfxBus.connect(rv);
-    bed('wind', 'lowpass', 500, .7);
-    bed('gust', 'bandpass', 900, .6);
-    bed('river', 'bandpass', 1100, .5);
-    bed('riverLow', 'lowpass', 300, .5);
-    bed('fall', 'lowpass', 1600, .4);
-    bed('rain', 'highpass', 1400, .3);
-    bed('rainLow', 'bandpass', 500, .4);
+    ctx = new C() as AudioContext; AC = ctx;
+    noiseBuf = makeNoise(ctx, 'pink'); brownBuf = makeNoise(ctx, 'brown');
+    master = ctx.createGain(); master.gain.value = on ? volume : 0; master.connect(ctx.destination);
+    const comp = ctx.createDynamicsCompressor(); comp.threshold.value = -20; comp.ratio.value = 2.5; comp.knee.value = 12; comp.connect(master);
+    amb = ctx.createGain(); amb.gain.value = 5.5; amb.connect(comp);
+    mus = ctx.createGain(); mus.gain.value = musicOn ? .32 : 0; mus.connect(comp);
+    sfxBus = ctx.createGain(); sfxBus.gain.value = .6; sfxBus.connect(comp);
+    // a soft, airy reverb: distant birds, calls and music echo a little off the hills
+    const rv = ctx.createConvolver(), len = Math.floor(ctx.sampleRate * 3), ir = ctx.createBuffer(2, len, ctx.sampleRate);
+    for (let ch = 0; ch < 2; ch++) { const d = ir.getChannelData(ch); let lp = 0; for (let i = 0; i < len; i++) { lp += ((Math.random() * 2 - 1) - lp) * .35; d[i] = lp * Math.pow(1 - i / len, 3.5); } }
+    rv.buffer = ir; verbIn = ctx.createGain(); verbIn.gain.value = .3; verbIn.connect(rv); rv.connect(comp);
+    mus.connect(verbIn); sfxBus.connect(verbIn);
+    // the steady parts of the landscape; their levels drift by themselves (see breathe())
+    layer('wind', brownBuf, 'lowpass', 380, .5);
+    layer('leaves', noiseBuf, 'bandpass', 3200, .5, ['highshelf', 6000]);
+    layer('stream', noiseBuf, 'bandpass', 900, .6);
+    layer('fall', brownBuf, 'lowpass', 900, .4);
+    layer('fallHi', noiseBuf, 'bandpass', 2200, .4);
+    layer('rain', noiseBuf, 'highpass', 2600, .4, ['lowpass', 8000]);
     schedule(); wake();
     return true;
   } catch (e) {
     console.warn('와유: sound is unavailable', e);
-    AC = null; failed = true; for (const k of Object.keys(beds)) delete beds[k];
+    AC = null; failed = true; for (const k of Object.keys(L)) delete L[k];
     try { ctx?.close(); } catch { /* already gone */ }
     return false;
   }
@@ -55,56 +74,104 @@ export function initAudio() {
 function wake() { try { if (AC && AC.state !== 'running') AC.resume().catch(() => { /* will retry on the next touch */ }); } catch { /* ignore */ } }
 for (const ev of ['visibilitychange', 'pageshow', 'pointerdown', 'keydown']) addEventListener(ev, () => { if (!document.hidden) wake(); }, { passive: true } as any);
 export const audioOk = () => !!AC && !failed;
-export function setSound(v: boolean) { on = v; try { if (AC) master.gain.setTargetAtTime(v ? .9 : 0, AC.currentTime, .2); } catch { /* audio unavailable */ } }
-export function setMusic(v: boolean) { musicOn = v; try { if (AC) mus.gain.setTargetAtTime(v ? .5 : 0, AC.currentTime, .8); } catch { /* audio unavailable */ } }
-export const soundOn = () => on, musicIsOn = () => musicOn;
 
-/** set the ambient beds from what is around the walker (all 0..1) */
+export function setSound(v: boolean) { on = v; try { if (AC) master.gain.setTargetAtTime(v ? volume : 0, AC.currentTime, .2); } catch { /* audio unavailable */ } }
+export function setMusic(v: boolean) { musicOn = v; try { if (AC) mus.gain.setTargetAtTime(v ? .32 : 0, AC.currentTime, .8); } catch { /* audio unavailable */ } }
+/** overall loudness, 0..1 */
+export function setVolume(v: number) { volume = Math.max(0, Math.min(1, v)); try { if (AC && on) master.gain.setTargetAtTime(volume, AC.currentTime, .1); } catch { /* audio unavailable */ } }
+export const soundOn = () => on, musicIsOn = () => musicOn, getVolume = () => volume;
+
+/** what the place around the walker sounds like (all 0..1); applied gently by breathe() */
+const want = { wind: .3, river: 0, fall: 0, rain: 0, birds: 0, insects: 0 };
 export function ambience(a: { wind: number; river: number; fall: number; rain: number; night: number; birds: number; insects: number }) {
-  if (!AC || !beds.rainLow) return;
-  try {
-  if (!AC) return; const t = AC.currentTime, s = (n: string, v: number) => beds[n].g.gain.setTargetAtTime(v, t, .4);
-  s('wind', .25 + a.wind * .5); s('gust', a.wind * a.wind * .35); beds.gust.f!.frequency.setTargetAtTime(600 + a.wind * 900, t, .5);
-  s('river', a.river * .5); s('riverLow', a.river * .6); s('fall', a.fall * 1.1); s('rain', a.rain * .45); s('rainLow', a.rain * .35);
-  state.birds = a.birds; state.insects = a.insects;
-  } catch { /* audio unavailable: carry on in silence */ }
+  want.wind = a.wind; want.river = a.river; want.fall = a.fall; want.rain = a.rain; want.birds = a.birds; want.insects = a.insects;
 }
-const state = { birds: 0, insects: 0 };
 
+// ------------------------------------------------------------ slow, uneven modulation (nothing stays still)
+/** a value that wanders between lo and hi, picking a new goal every so often and drifting toward it */
+function wander(lo: number, hi: number, every: [number, number]) {
+  let v = (lo + hi) / 2, goal = v, next = 0;
+  return (t: number, dt: number) => { if (t > next) { goal = lo + Math.random() * (hi - lo); next = t + every[0] + Math.random() * (every[1] - every[0]); } v += (goal - v) * Math.min(1, dt * 1.4); return v; };
+}
+const gustW = wander(.25, 1, [1.5, 6]), windTone = wander(220, 620, [2, 7]), rustle = wander(.4, 1, [.2, .8]), streamW = wander(.7, 1.1, [1, 3]), fallW = wander(.85, 1.05, [.5, 2]);
+let lastBreath = 0;
+function breathe(t: number) {
+  const dt = Math.min(.5, t - lastBreath); lastBreath = t;
+  const set = (n: string, v: number, tau = .5) => L[n].g.gain.setTargetAtTime(v, t, tau);
+  const gust = gustW(t, dt), w = want.wind;
+  set('wind', (.018 + w * .05) * (.35 + gust * .65), .9);
+  L.wind.f.frequency.setTargetAtTime(windTone(t, dt) * (.7 + w * .5) * (.8 + gust * .4), t, 1.2);
+  set('leaves', w * w * gust * gust * .016 * rustle(t, dt), .25);
+  set('stream', want.river * .02 * streamW(t, dt), .6);
+  const fw = fallW(t, dt); set('fall', want.fall * .12 * fw, .4); set('fallHi', want.fall * .035 * fw, .3);
+  set('rain', want.rain * .03, 1.5);
+}
+
+// ------------------------------------------------------------ small events: bubbles, drops, birds, crickets
+function pan(ctx: AudioContext, p: number, to: AudioNode) { const n = ctx.createStereoPanner(); n.pan.value = p; n.connect(to); return n; }
 function env(g: GainNode, t: number, a: number, peak: number, d: number) { g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(peak, t + a); g.gain.exponentialRampToValueAtTime(.0001, t + a + d); }
-function chirp(t: number, f0: number, f1: number, dur: number, vol: number, pan: number) {
-  const o = AC!.createOscillator(), g = AC!.createGain(), p = AC!.createStereoPanner(); p.pan.value = pan;
-  o.frequency.setValueAtTime(f0, t); o.frequency.exponentialRampToValueAtTime(f1, t + dur);
-  env(g, t, .008, vol, dur); o.connect(g); g.connect(p); p.connect(amb); o.start(t); o.stop(t + dur + .05);
+/** one bubble in a stream: a tiny sine that rises in pitch as it bursts */
+function bubble(t: number) {
+  const ctx = AC!, r = Math.random(), f0 = 380 + r * r * 1500, dur = .012 + Math.random() * .045;
+  const o = ctx.createOscillator(), g = ctx.createGain(); o.frequency.setValueAtTime(f0, t); o.frequency.exponentialRampToValueAtTime(f0 * (1.4 + Math.random() * .9), t + dur);
+  env(g, t, .002, .006 + Math.random() * .012, dur); o.connect(g); g.connect(pan(ctx, Math.random() * 1.6 - .8, amb)); o.start(t); o.stop(t + dur + .02);
 }
-/** a few different songbirds */
-function bird(t: number) {
-  const pan = Math.random() * 1.6 - .8, v = .05 + Math.random() * .05, kind = Math.floor(Math.random() * 4);
-  if (kind === 0) for (let i = 0; i < 3 + Math.random() * 4; i++) chirp(t + i * .11, 3400 + Math.random() * 400, 2600, .07, v, pan);
-  else if (kind === 1) { chirp(t, 2200, 3600, .18, v, pan); chirp(t + .25, 3600, 2000, .25, v, pan); }
-  else if (kind === 2) for (let i = 0; i < 5; i++) chirp(t + i * .07, 5200, 4400, .045, v * .7, pan);
-  else { chirp(t, 1700, 1500, .3, v * 1.2, pan); chirp(t + .45, 1400, 1300, .4, v * 1.1, pan); }   // a distant cuckoo-like call
+/** one raindrop on leaves or ground */
+function drop(t: number) {
+  const ctx = AC!, n = ctx.createBufferSource(), f = ctx.createBiquadFilter(), g = ctx.createGain();
+  n.buffer = noiseBuf; f.type = 'bandpass'; f.frequency.value = 1400 + Math.random() * 4500; f.Q.value = 1.2 + Math.random() * 2;
+  env(g, t, .001, .01 + Math.random() * .025, .01 + Math.random() * .02); n.connect(f); f.connect(g); g.connect(pan(ctx, Math.random() * 1.8 - .9, amb));
+  n.start(t, Math.random() * 5); n.stop(t + .05);
 }
+/** a birdsong syllable: a pitch contour, a smooth swell and fade, an optional warble (fm), heard from near or far */
+function syl(t: number, curve: number[], dur: number, vol: number, p: number, far: number, fm?: [number, number]) {
+  const ctx = AC!, o = ctx.createOscillator(), g = ctx.createGain(), lp = ctx.createBiquadFilter();
+  o.frequency.setValueCurveAtTime(new Float32Array(curve), t, dur);
+  if (fm) { const m = ctx.createOscillator(), mg = ctx.createGain(); m.frequency.value = fm[0]; mg.gain.value = fm[1]; m.connect(mg); mg.connect(o.frequency); m.start(t); m.stop(t + dur + .02); }
+  const shape = new Float32Array(16); for (let i = 0; i < 16; i++) shape[i] = Math.pow(Math.sin(Math.PI * i / 15), 1.5) * vol;
+  g.gain.value = 0; g.gain.setValueCurveAtTime(shape, t, dur);   // (no other event may share the curve's span)
+  lp.type = 'lowpass'; lp.frequency.value = 9000 - far * 6000;
+  const out = pan(ctx, p, amb); o.connect(g); g.connect(lp); lp.connect(out);
+  const send = ctx.createGain(); send.gain.value = .2 + far * .8; lp.connect(send); send.connect(verbIn);
+  o.start(t); o.stop(t + dur + .02);
+}
+/** a short song from one of a few kinds of bird; far ones are quieter, duller and more echoing */
+function bird(t: number, kind: number) {
+  const p = Math.random() * 1.8 - .9, far = Math.random(), v = (.016 + Math.random() * .012) * (1 - far * .6), j = (x: number) => x * (.94 + Math.random() * .12);
+  if (kind === 0) {           // 박새: a bright two-note 'tsee-pi' a few times
+    const a = j(5200), b = j(3700), n = 3 + Math.floor(Math.random() * 4);
+    for (let i = 0; i < n; i++) { syl(t + i * .32, [a, a * .95], .09, v, p, far); syl(t + i * .32 + .12, [b * 1.04, b], .11, v * .9, p, far); }
+  } else if (kind === 1) {    // 휘파람새: a long swelling whistle, then a falling trill
+    syl(t, [j(1250), j(1300), j(1500)], .75, v * 1.2, p, far, [5, 12]);
+    const s = t + .95, f = j(3400); for (let i = 0; i < 7; i++) syl(s + i * .07, [f * (1 - i * .03), f * (1 - i * .03) * .86], .06, v * (1 - i * .08), p, far);
+  } else if (kind === 2) {    // 직박구리: a few loud, warbled, slurred notes
+    const n = 2 + Math.floor(Math.random() * 2); for (let i = 0; i < n; i++) { const f = j(2400); syl(t + i * .24, [f, f * 1.3, f * .95], .17, v * 1.1, p, far * .5, [55, 260]); }
+  } else if (kind === 3) {    // 뻐꾸기: far off, two pure notes, repeated
+    const f = j(680), n = 2 + Math.floor(Math.random() * 3); for (let i = 0; i < n; i++) { syl(t + i * .95, [f, f * .99], .24, .012, p, .9); syl(t + i * .95 + .33, [f * .82, f * .8], .34, .011, p, .9); }
+  } else {                    // 멧비둘기: low soft hoots, 'gu-gu, gu-gu'
+    const f = j(430); [0, .45, 1.05, 1.5].forEach((d, i) => syl(t + d, [f * (i % 2 ? .96 : 1.04), f * .95], i % 2 ? .38 : .3, .013, p, .75, [6, 5]));
+  }
+}
+/** a cricket: a few quick pulses near 4.5 kHz, somewhere off to one side */
 function cricket(t: number) {
-  const pan = Math.random() * 1.6 - .8, f = 4200 + Math.random() * 900;
-  for (let i = 0; i < 3; i++) { const o = AC!.createOscillator(), g = AC!.createGain(), am = AC!.createOscillator(), amg = AC!.createGain(), p = AC!.createStereoPanner(); p.pan.value = pan;
-    o.frequency.value = f; am.frequency.value = 45; amg.gain.value = .5; am.connect(amg); amg.connect(g.gain);
-    const s = t + i * .3; g.gain.setValueAtTime(0, s); g.gain.linearRampToValueAtTime(.02, s + .02); g.gain.linearRampToValueAtTime(0, s + .16);
-    o.connect(g); g.connect(p); p.connect(amb); o.start(s); am.start(s); o.stop(s + .2); am.stop(s + .2); }
+  const f = 4100 + Math.random() * 900, p = Math.random() * 1.8 - .9, v = .0035 + Math.random() * .004, pulses = 3 + Math.floor(Math.random() * 3);
+  for (let i = 0; i < pulses; i++) syl(t + i * .045, [f, f * .99], .03, v, p, .5);
 }
-// 대금: breathy sine with vibrato, a pentatonic (평조) scale
+
+// ------------------------------------------------------------ music: 대금 over 가야금, and the 거문고 when you play it
+// 대금: a breathy flute, a sine with a little of its octave, sliding into each note, vibrato growing as it is held
 const SCALE = [0, 2, 5, 7, 9, 12, 14, 17, 19, 21];
 let deg = 4, nextNote = 0;
 function daegeum(t: number, f: number, dur: number) {
-  const o = AC!.createOscillator(), g = AC!.createGain(), vib = AC!.createOscillator(), vg = AC!.createGain(), lp = AC!.createBiquadFilter();
-  o.type = 'triangle'; o.frequency.setValueAtTime(f * .985, t); o.frequency.linearRampToValueAtTime(f, t + .25);
-  vib.frequency.value = 4.6; vg.gain.setValueAtTime(0, t); vg.gain.linearRampToValueAtTime(f * .012, t + dur * .6); vib.connect(vg); vg.connect(o.frequency);
-  lp.type = 'lowpass'; lp.frequency.value = f * 3;
-  g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(.07, t + .35); g.gain.setValueAtTime(.07, t + dur * .7); g.gain.linearRampToValueAtTime(0, t + dur);
-  o.connect(lp); lp.connect(g); g.connect(mus); o.start(t); vib.start(t); o.stop(t + dur + .1); vib.stop(t + dur + .1);
-  // breath
-  const n = AC!.createBufferSource(), ng = AC!.createGain(), bp = AC!.createBiquadFilter(); n.buffer = noiseBuf; bp.type = 'bandpass'; bp.frequency.value = f * 2; bp.Q.value = 2;
-  ng.gain.setValueAtTime(0, t); ng.gain.linearRampToValueAtTime(.025, t + .1); ng.gain.linearRampToValueAtTime(.008, t + dur * .5); ng.gain.linearRampToValueAtTime(0, t + dur);
+  const ctx = AC!, o = ctx.createOscillator(), o2 = ctx.createOscillator(), g = ctx.createGain(), g2 = ctx.createGain(), vib = ctx.createOscillator(), vg = ctx.createGain(), lp = ctx.createBiquadFilter();
+  o.frequency.setValueAtTime(f * .97, t); o.frequency.exponentialRampToValueAtTime(f, t + .3); o2.frequency.setValueAtTime(f * 1.94, t); o2.frequency.exponentialRampToValueAtTime(f * 2, t + .3);
+  vib.frequency.value = 4.2 + Math.random() * .8; vg.gain.setValueAtTime(0, t); vg.gain.linearRampToValueAtTime(f * .01, t + dur * .7); vib.connect(vg); vg.connect(o.frequency);
+  lp.type = 'lowpass'; lp.frequency.value = f * 4;
+  g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(.045, t + .45); g.gain.setValueAtTime(.045, t + dur * .65); g.gain.linearRampToValueAtTime(0, t + dur);
+  g2.gain.value = .22;
+  o.connect(lp); o2.connect(g2); g2.connect(lp); lp.connect(g); g.connect(mus); o.start(t); o2.start(t); vib.start(t); o.stop(t + dur + .1); o2.stop(t + dur + .1); vib.stop(t + dur + .1);
+  const n = ctx.createBufferSource(), ng = ctx.createGain(), bp = ctx.createBiquadFilter(); n.buffer = noiseBuf; bp.type = 'bandpass'; bp.frequency.value = f * 2.5; bp.Q.value = 1.5;
+  ng.gain.setValueAtTime(0, t); ng.gain.linearRampToValueAtTime(.02, t + .12); ng.gain.linearRampToValueAtTime(.006, t + dur * .5); ng.gain.linearRampToValueAtTime(0, t + dur);
   n.connect(bp); bp.connect(ng); ng.connect(mus); n.start(t, Math.random() * 3); n.stop(t + dur + .1);
 }
 function gayageum(t: number, f: number) {
@@ -114,7 +181,7 @@ function gayageum(t: number, f: number) {
   o.connect(g); o2.connect(g2); g.connect(mus); g2.connect(mus); o.start(t); o2.start(t); o.stop(t + 2.5); o2.stop(t + 1);
 }
 const BASE = 233.08;   // 황종 ≈ B♭3
-let birdT = 0, bugT = 0, zither = false, zT = 0, zDeg = 3;
+let zither = false, zT = 0, zDeg = 3;
 /** 거문고: a low plucked string with a little bend after the attack, struck with a bamboo stick */
 function geomungo(t: number, f: number, v = 1) {
   const o = AC!.createOscillator(), g = AC!.createGain(), o2 = AC!.createOscillator(), g2 = AC!.createGain(), lp = AC!.createBiquadFilter();
@@ -126,11 +193,23 @@ function geomungo(t: number, f: number, v = 1) {
   const n = AC!.createBufferSource(), ng = AC!.createGain(), bp = AC!.createBiquadFilter(); n.buffer = noiseBuf; bp.type = 'bandpass'; bp.frequency.value = 1800; env(ng, t, .001, .05 * v, .03); n.connect(bp); bp.connect(ng); ng.connect(sfxBus); n.start(t, Math.random() * 3); n.stop(t + .06);
 }
 export function setZither(v: boolean) { zither = v; }
+
+/** the clock that drives everything above: breathing levels, bubbles, drops, birds, crickets, music */
+let birdT = 0, bugT = 0, nextBubble = 0, nextDrop = 0, timer = 0;
 function schedule() {
-  setInterval(() => { try {
-    if (!AC) return; const t = AC.currentTime;
-    if (state.birds > .05 && t > birdT) { bird(t + .05); birdT = t + (2 + Math.random() * 6) / state.birds; }
-    if (state.insects > .05 && t > bugT) { cricket(t + .05); bugT = t + (.6 + Math.random() * 1.6) / state.insects; }
+  if (timer) return;
+  timer = window.setInterval(() => { try {
+    if (!AC || AC.state !== 'running') return; const t = AC.currentTime, ahead = t + .15;
+    breathe(t);
+    // the stream: bubbles come in uneven clusters, more of them the closer the water
+    if (want.river > .05) { if (nextBubble < t) nextBubble = t; while (nextBubble < ahead) { bubble(nextBubble); nextBubble += (Math.random() < .25 ? .004 : .02 + Math.random() * .06) / (.3 + want.river * 2.4); } }
+    if (want.rain > .05) { if (nextDrop < t) nextDrop = t; while (nextDrop < ahead) { drop(nextDrop); nextDrop += (.008 + Math.random() * .05) / want.rain; } }
+    if (want.birds > .05 && t > birdT) {
+      // tits and warblers sing most, a bulbul now and then, cuckoo and dove from far off
+      const r = Math.random(), kind = r < .32 ? 0 : r < .58 ? 1 : r < .75 ? 2 : r < .88 ? 3 : 4;
+      bird(t + .05, kind); birdT = t + (3 + Math.random() * 9) / want.birds;
+    }
+    if (want.insects > .05 && t > bugT) { cricket(t + .05); if (Math.random() < .3) cricket(t + .2 + Math.random() * .3); bugT = t + (.35 + Math.random() * 1.2) / want.insects; }
     if (zither && t > zT) {
       zDeg = Math.max(0, Math.min(7, zDeg + [-2, -1, 0, 1, 1, 2, -1][Math.floor(Math.random() * 7)]));
       const f = BASE / 2 * Math.pow(2, SCALE[zDeg] / 12); geomungo(t + .05, f);
@@ -139,12 +218,12 @@ function schedule() {
     }
     if (musicOn && !zither && t > nextNote) {
       deg = Math.max(0, Math.min(SCALE.length - 1, deg + [-2, -1, -1, 0, 1, 1, 2][Math.floor(Math.random() * 7)]));
-      const f = BASE * Math.pow(2, SCALE[deg] / 12), dur = 2.2 + Math.random() * 2.6;
+      const f = BASE * Math.pow(2, SCALE[deg] / 12), dur = 2.4 + Math.random() * 2.8;
       if (Math.random() < .8) daegeum(t + .1, f, dur);
       if (Math.random() < .5) gayageum(t + .1 + dur * .5, f / 2);
-      nextNote = t + dur + 1.5 + Math.random() * 5;
+      nextNote = t + dur + 2 + Math.random() * 6;
     }
-  } catch { /* audio unavailable */ } }, 120);
+  } catch { /* audio unavailable */ } }, 100);
 }
 
 const sfxRaw = {
@@ -152,9 +231,9 @@ const sfxRaw = {
     if (!AC) return; const t = AC.currentTime, n = AC.createBufferSource(), f = AC.createBiquadFilter(), g = AC.createGain();
     n.buffer = noiseBuf; f.type = 'bandpass';
     f.frequency.value = surface === 'wood' ? 380 : surface === 'water' ? 1400 : snow ? 2200 : 900; f.Q.value = surface === 'wood' ? 3 : 1.2;
-    env(g, t, .005, surface === 'wood' ? .3 : snow ? .16 : .12, surface === 'wood' ? .09 : .13);
+    env(g, t, .005, surface === 'wood' ? .16 : snow ? .09 : .06, surface === 'wood' ? .09 : .13);
     n.connect(f); f.connect(g); g.connect(sfxBus); n.start(t, Math.random() * 3); n.stop(t + .2);
-    if (surface === 'wood') { const o = AC.createOscillator(), og = AC.createGain(); o.frequency.setValueAtTime(180, t); o.frequency.exponentialRampToValueAtTime(90, t + .08); env(og, t, .003, .15, .1); o.connect(og); og.connect(sfxBus); o.start(t); o.stop(t + .15); }
+    if (surface === 'wood') { const o = AC.createOscillator(), og = AC.createGain(); o.frequency.setValueAtTime(180, t); o.frequency.exponentialRampToValueAtTime(90, t + .08); env(og, t, .003, .08, .1); o.connect(og); og.connect(sfxBus); o.start(t); o.stop(t + .15); }
   },
   /** a crane's call: two bugled notes */
   crane() { if (!AC) return; const t = AC.currentTime; for (const [d, f] of [[0, 820], [.32, 760], [.9, 840]] as const) { const o = AC.createOscillator(), o2 = AC.createOscillator(), g = AC.createGain(); o.type = 'sawtooth'; o2.type = 'sine'; o.frequency.setValueAtTime(f, t + d); o.frequency.linearRampToValueAtTime(f * 1.12, t + d + .08); o.frequency.linearRampToValueAtTime(f * .95, t + d + .26); o2.frequency.value = f * 2; const lp = AC.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 1800; env(g, t + d, .02, .06, .28); o.connect(lp); o2.connect(lp); lp.connect(g); g.connect(sfxBus); o.start(t + d); o2.start(t + d); o.stop(t + d + .4); o2.stop(t + d + .4); } },

@@ -14,7 +14,7 @@ import { buildFood } from './food';
 import { buildPost } from './post';
 import { pickPoem } from './poems';
 import { U } from './mats';
-import { initAudio, ambience, sfx, setSound, setMusic, setZither, soundOn, musicIsOn } from './audio';
+import { initAudio, ambience, sfx, setSound, setMusic, setZither, setVolume, soundOn, musicIsOn } from './audio';
 import { floorY, walkable, edgeR, rx, rw, POOL, PAVS, SPOT, GROVE, HUT, LAKE, MEADOW, FLOWER, FIELD, BRIDGE, FORD, WATER_Y } from './terrain';
 import { Season } from './paint';
 import { $, clamp, damp, angDiff, smooth } from './util';
@@ -52,8 +52,8 @@ cv.addEventListener('webglcontextrestored', () => location.reload(), false);
 
 // ------------------------------------------------------------ remembered between visits: where you were, and how you like it
 const KEY = 'wayu.v2';
-const save: { pos: { x: number; z: number; yaw: number } | null; season: Season; weather: Weather; hour: number; flow: number; line: number; music: boolean; sound: boolean; seen: boolean; together: boolean } =
-  { pos: null, season: 'spring', weather: 'clear', hour: 7.2, flow: 1, line: 1, music: true, sound: true, seen: false, together: true };
+const save: { pos: { x: number; z: number; yaw: number } | null; season: Season; weather: Weather; hour: number; flow: number; line: number; music: boolean; sound: boolean; seen: boolean; together: boolean; volume: number } =
+  { pos: null, season: 'spring', weather: 'clear', hour: 7.2, flow: 1, line: 1, music: true, sound: true, seen: false, together: true, volume: .6 };
 try { Object.assign(save, JSON.parse(localStorage.getItem(KEY) || '{}')); } catch { /* private mode or nothing saved */ }
 function store() {
   if (screen === 'walk' && walker.s.mode !== 'boat') save.pos = { x: walker.s.pos.x, z: walker.s.pos.z, yaw: walker.s.yaw };
@@ -125,6 +125,7 @@ function seg(id: string, attr: string, val: string) { document.querySelectorAll<
 function syncPanel() {
   seg('flowSeg', 'flow', String(flow)); seg('seasonSeg', 'season', season); seg('weatherSeg', 'weather', weather); seg('musicSeg', 'music', musicIsOn() ? '1' : '0'); seg('lineSeg', 'line', String(save.line)); seg('togetherSeg', 'together', save.together ? '1' : '0');
   ($('#hour') as HTMLInputElement).value = String(hour);
+  ($('#vol') as HTMLInputElement).value = String(Math.round(save.volume * 100)); $('#volOut').textContent = String(Math.round(save.volume * 100));
 }
 function togglePanel() { const p = $('#timePanel'); p.hidden = !p.hidden; if (!p.hidden) syncPanel(); }
 function toggleSound() { setSound(!soundOn()); save.sound = soundOn(); store(); $('#soundBtn').setAttribute('aria-pressed', String(soundOn())); }
@@ -141,6 +142,8 @@ $('#timePanel').addEventListener('click', e => {
   store(); syncPanel();
 });
 $('#hour').addEventListener('input', e => { hour = +(e.target as HTMLInputElement).value; });
+$('#vol').addEventListener('input', e => { save.volume = +(e.target as HTMLInputElement).value / 100; setVolume(save.volume); $('#volOut').textContent = String(Math.round(save.volume * 100)); });
+$('#vol').addEventListener('change', () => store());
 document.addEventListener('click', e => {
   const b = (e.target as HTMLElement).closest<HTMLElement>('[data-act]'); if (!b) return;
   const a = b.dataset.act;
@@ -161,7 +164,7 @@ const INTRO = ['옛사람은 산수화를 방에 걸어 두고\n누워서 그 �
 let introI = 0, introTO = 0;
 function start() {
   if (screen !== 'title') return;
-  const heard = initAudio(); setSound(save.sound); setMusic(save.music); $('#soundBtn').setAttribute('aria-pressed', String(save.sound && heard));
+  setVolume(save.volume); const heard = initAudio(); setSound(save.sound); setMusic(save.music); $('#soundBtn').setAttribute('aria-pressed', String(save.sound && heard));
   if (!heard) setTimeout(() => toast('音', '소리를 켤 수 없어 조용히 걷습니다. 브라우저를 다시 열면 소리가 돌아와요.', 4200), 2600);
   if (save.seen) { go('walk'); toast('', '다시 왔다', 2200); return; }
   save.seen = true; store(); go('intro'); introI = -1; nextIntro();
