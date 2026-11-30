@@ -47,7 +47,7 @@ function resize() {
 }
 addEventListener('resize', resize); resize();
 // a phone can drop the graphics context while the page sits in the background: when that happens, start afresh
-cv.addEventListener('webglcontextlost', e => { e.preventDefault(); try { store(); } catch { /* not ready yet */ } }, false);
+cv.addEventListener('webglcontextlost', e => { e.preventDefault(); try { store(); } catch { /* not ready yet */ } setTimeout(() => report(new Error('그래픽 화면이 끊겼습니다 (WebGL context lost)')), 0); }, false);
 cv.addEventListener('webglcontextrestored', () => location.reload(), false);
 
 // ------------------------------------------------------------ remembered between visits: where you were, and how you like it
@@ -77,7 +77,7 @@ function go(s: Screen) {
     net.setEnabled(save.together);
     // start the walk clean: nothing held down, no joystick, and focus off the button that was just pressed
     keys.clear(); joy.id = -1; joy.dx = joy.dy = 0; drag.clear(); $('#joy').classList.remove('on');
-    (document.activeElement as HTMLElement | null)?.blur?.(); cv.focus({ preventScroll: true });
+    try { (document.activeElement as HTMLElement | null)?.blur?.(); } catch { /* nothing focused */ }
   }
 }
 
@@ -104,7 +104,7 @@ addEventListener('blur', () => keys.clear());
 const joy = { id: -1, x: 0, y: 0, dx: 0, dy: 0 }, drag = new Map<number, { x: number; y: number }>();
 let pinch0 = 0;
 cv.addEventListener('pointerdown', e => {
-  cv.setPointerCapture(e.pointerId);
+  try { cv.setPointerCapture(e.pointerId); } catch { /* some browsers refuse; dragging still works */ }
   if (e.pointerType === 'touch' && joy.id < 0 && e.clientX < innerWidth * .42 && screen === 'walk') { joy.id = e.pointerId; joy.x = e.clientX; joy.y = e.clientY; joy.dx = joy.dy = 0; const j = $('#joy'); j.style.left = joy.x + 'px'; j.style.top = joy.y + 'px'; j.classList.add('on'); return; }
   drag.set(e.pointerId, { x: e.clientX, y: e.clientY });
   if (drag.size === 2) { const [a, b] = [...drag.values()]; pinch0 = Math.hypot(a.x - b.x, a.y - b.y); }
@@ -138,6 +138,7 @@ $('#timePanel').addEventListener('click', e => {
   if (b.dataset.weather) setWeather(b.dataset.weather as Weather);
   if (b.dataset.music) { setMusic(b.dataset.music === '1'); save.music = musicIsOn(); }
   if (b.dataset.line) save.line = +b.dataset.line;
+  if (b.dataset.reset) { if (confirm('저장된 자리와 설정을 지우고 처음부터 시작할까요?')) { try { localStorage.removeItem(KEY); localStorage.removeItem('wayu.look'); } catch { /* blocked */ } location.reload(); } return; }
   if (b.dataset.together) { save.together = b.dataset.together === '1'; net.setEnabled(save.together); toast('', save.together ? '함께 걷는다' : '홀로 걷는다', 1800); }
   store(); syncPanel();
 });
@@ -280,7 +281,18 @@ const WHITE = new THREE.Color(1, 1, 1);
 /** One frame. Each part is guarded on its own, so a fault in one (sound, the network, an animal) can never stop the
  *  walker or freeze the picture: the rest of the frame still runs and the scene is always drawn. */
 let faults = 0;
-function guard(f: () => void) { try { f(); } catch (e) { if (faults++ < 5) console.error('와유:', e); } }
+function guard(f: () => void) { try { f(); } catch (e) { if (faults++ < 5) console.error('와유:', e); report(e); } }
+/** show the first few problems on screen, small, so a screenshot of a phone can tell us what went wrong */
+const seenErr = new Set<string>();
+function report(e: unknown) {
+  const err = e as Error, msg = `${err?.name || 'Error'}: ${err?.message || String(e)}`.slice(0, 160);
+  const at = (err?.stack || '').split('\n').find(l => /\.js|\.ts/.test(l))?.trim().replace(/^at\s+/, '').replace(/https?:\/\/[^ ]*\//, '').slice(0, 90) || '';
+  const key = msg + at; if (seenErr.has(key) || seenErr.size > 3) return; seenErr.add(key);
+  const box = document.getElementById('err'); if (!box) return;
+  const line = document.createElement('div'); line.textContent = `⚠ ${msg}${at ? '  @ ' + at : ''}`; box.appendChild(line); box.hidden = false;
+}
+addEventListener('error', e => report((e as ErrorEvent).error || (e as ErrorEvent).message));
+addEventListener('unhandledrejection', e => report((e as PromiseRejectionEvent).reason));
 function frame() {
   requestAnimationFrame(frame);
   guard(tick);
