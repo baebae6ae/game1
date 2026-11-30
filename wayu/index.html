@@ -13,9 +13,10 @@
 <body>
 <div id="app" data-screen="title">
   <canvas id="gl" tabindex="-1"></canvas>
+  <div class="bubbles" id="bubbles" aria-live="polite"></div>
 
   <div class="hud" id="hud">
-    <div class="when" id="when"><b id="whenS">봄</b><span id="whenT">아침</span><em id="place"></em></div>
+    <div class="when" id="when"><b id="whenS">봄</b><span id="whenT">아침</span><em id="place"></em><em id="others"></em></div>
     <nav class="tools" aria-label="도구">
       <button type="button" data-act="time" title="때와 날씨 (T)"><i>時</i><span>때·날씨</span></button>
       <button type="button" data-act="photo" title="그림으로 남기기 (P)"><i>畵</i><span>그림</span></button>
@@ -26,6 +27,7 @@
       <div class="row"><span class="lbl">흐름</span><div class="seg" id="flowSeg"><button data-flow="0">멈춤</button><button data-flow="1">천천히</button><button data-flow="4">빠르게</button></div></div>
       <div class="row"><span class="lbl">계절</span><div class="seg" id="seasonSeg"><button data-season="spring">봄</button><button data-season="summer">여름</button><button data-season="autumn">가을</button><button data-season="winter">겨울</button></div></div>
       <div class="row"><span class="lbl">날씨</span><div class="seg" id="weatherSeg"><button data-weather="clear">맑음</button><button data-weather="cloudy">흐림</button><button data-weather="mist">안개</button><button data-weather="rain">비</button><button data-weather="snow">눈</button></div></div>
+      <div class="row" id="togetherRow"><span class="lbl">함께</span><div class="seg" id="togetherSeg"><button data-together="1">함께 걷기</button><button data-together="0">홀로 걷기</button></div></div>
       <div class="row"><span class="lbl">가락</span><div class="seg" id="musicSeg"><button data-music="1">켬</button><button data-music="0">끔</button></div></div>
       <div class="row"><span class="lbl">먹선</span><div class="seg" id="lineSeg"><button data-line="0">옅게</button><button data-line="1">보통</button><button data-line="2">진하게</button></div></div>
     </div>
@@ -38,8 +40,13 @@
       <button type="button" data-act="pastime" data-a="book"><kbd>5</kbd>책 읽기</button>
       <button type="button" data-act="pastime" data-a="nap"><kbd>6</kbd>낮잠</button>
     </div>
+    <button type="button" class="greetBtn" data-act="greet" title="인사 (Q)"><i>揖</i><span>인사</span></button>
+    <div class="greet" id="greet" hidden>
+      <div class="emotes"><button type="button" data-act="emote" data-k="0">읍하기</button><button type="button" data-act="emote" data-k="1">손 흔들기</button><button type="button" data-act="emote" data-k="2">고개 숙이기</button></div>
+      <div class="phrases" id="greetPhrases"></div>
+    </div>
     <div class="poem" id="poem"><small>시조 한 수</small><p id="poemT"></p><cite id="poemSrc"></cite></div>
-    <p class="keys" id="keys">WASD·방향키 걷기 · Shift 뛰기 · 끌어서 둘러보기 · 휠 멀리/가까이 · E 앉기·먹기·배 타기 · 앉아서 1~6 · P 그림 · H 화면 숨기기</p>
+    <p class="keys" id="keys">WASD·방향키 걷기 · Shift 뛰기 · 끌어서 둘러보기 · 휠 멀리/가까이 · E 앉기·먹기·배 타기 · 앉아서 1~6 · Q 인사 · R 읍 · P 그림 · H 화면 숨기기</p>
     <div class="joy" id="joy" aria-hidden="true"><i id="knob"></i></div>
   </div>
 

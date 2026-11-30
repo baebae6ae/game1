@@ -8,9 +8,14 @@ import { damp, angDiff, clamp, TAU } from './util';
 const lam = (c: number, o: THREE.MeshLambertMaterialParameters = {}) => new THREE.MeshLambertMaterial({ color: c, ...o });
 function mesh(g: THREE.BufferGeometry, m: THREE.Material, parent: THREE.Object3D, x = 0, y = 0, z = 0) { const o = new THREE.Mesh(g, m); o.position.set(x, y, z); o.castShadow = true; parent.add(o); return o; }
 
-function figure() {
+/** robe and sash colours a walker can wear (others on the highland each pick one) */
+export const ROBES = [0xeeeae0, 0xd9e4e0, 0xe6dcc6, 0xdde2ea, 0xe8dade, 0xdfe6d2];
+export const SASHES = [0x6d7f9a, 0x8a4a3c, 0x4f6f5a, 0x6a5a7a, 0x9a7a3a, 0x3f4a5a];
+export type Look = { robe: number; sash: number };
+
+export function figure(look: Look = { robe: 0, sash: 0 }) {
   const root = new THREE.Group(), body = new THREE.Group(), head = new THREE.Group(); root.add(body); body.add(head);
-  const robe = lam(0xeeeae0), sash = lam(0x6d7f9a), skin = lam(0xe0c4a0), hat = lam(0x15141a, { transparent: true, opacity: .9 }), wood = lam(0x5a3e2a);
+  const robe = lam(ROBES[look.robe % ROBES.length]), sash = lam(SASHES[look.sash % SASHES.length]), skin = lam(0xe0c4a0), hat = lam(0x15141a, { transparent: true, opacity: .9 }), wood = lam(0x5a3e2a);
   const prof = [[.001, 0], [.36, 0], [.33, .3], [.27, .7], [.22, 1.05], [.24, 1.18], [.2, 1.3], [.08, 1.36], [.001, 1.37]].map(([r, y]) => new THREE.Vector2(r, y));
   mesh(new THREE.LatheGeometry(prof, 14), robe, body);
   mesh(new THREE.CylinderGeometry(.235, .235, .07, 14), sash, body, 0, 1.02, 0);
@@ -51,11 +56,53 @@ function figure() {
   return { root, body, head, armL, armR, staff, cup, brush, food, zither, book, paper, tray };
 }
 export type Act = 'look' | 'tea' | 'zither' | 'poem' | 'book' | 'nap';
-
+export const ACTS: Act[] = ['look', 'tea', 'zither', 'poem', 'book', 'nap'];
 export type Mode = 'walk' | 'sit' | 'boat';
+export type Emote = 'bow' | 'wave' | 'nod';
+export type Figure = ReturnType<typeof figure>;
+/** everything a figure's pose depends on: the walker's own state, or what the network says about someone else */
+export type PoseState = { pos: THREE.Vector3; yaw: number; mode: Mode; act: Act; vel: number; phase: number; sitK: number; napK: number; eatT: number; emote: Emote | null; emoteT: number };
+export const EMOTE_TIME = 1.8;
 
-export function buildWalker(scene: THREE.Scene) {
-  const f = figure(); scene.add(f.root);
+/** set a figure's pose: walking sway, sitting and its pastimes, a nap, eating, and the greetings (읍, a wave, a nod) */
+export function pose(f: Figure, s: PoseState, dt: number, t: number) {
+  const walkK = s.mode === 'walk' ? clamp(s.vel / 2.1, 0, 1.6) : 0, sw = Math.sin(s.phase);
+  f.root.position.copy(s.pos); f.root.rotation.y = s.yaw;
+  f.body.position.y = Math.abs(Math.cos(s.phase)) * .045 * walkK - s.sitK * .02;
+  f.body.scale.set(1 + s.sitK * .32, 1 - s.sitK * .44, 1 + s.sitK * .32);
+  f.head.scale.set(1 / (1 + s.sitK * .32), 1 / (1 - s.sitK * .44), 1 / (1 + s.sitK * .32));
+  f.body.rotation.z = sw * .03 * walkK;
+  let bodyX = .04 * walkK + (s.mode === 'boat' ? Math.sin(s.phase * 3) * .08 : 0);
+  // what the hands are doing
+  const act = s.mode === 'sit' ? s.act : null; s.eatT = Math.max(0, s.eatT - dt); s.emoteT = Math.max(0, s.emoteT - dt); if (!s.emoteT) s.emote = null;
+  let aL = -sw * .35 * walkK, aR = sw * .15 * walkK, headX = 0, headY = s.mode === 'sit' && act === 'look' ? Math.sin(t * .25) * .35 : 0, aRz = 0;
+  const sip = (t % 7) < 1.8;
+  if (act === 'tea') { aR = sip ? -1.75 : -.5; aL = -.45; headX = sip ? -.15 : .1; }
+  else if (act === 'zither') { aR = -.75 + Math.sin(t * 5.3) * .12; aL = -.6 + Math.sin(t * 2.1) * .05; headX = .25; }
+  else if (act === 'book') { aR = -1; aL = -1; headX = .38; }
+  else if (act === 'poem') { aR = -.85 + Math.sin(t * 2.6) * .1; aL = -.3; headX = .45; }
+  else if (act === 'nap') { aR = 0; aL = 0; }
+  if (s.eatT > 0) { aR = -1.9 + Math.sin(t * 14) * .08; headX = -.1 + Math.sin(t * 14) * .05; }
+  if (s.emote) {
+    const k = Math.sin(Math.min(1, (EMOTE_TIME - s.emoteT) / EMOTE_TIME) * Math.PI);   // in and out
+    if (s.emote === 'bow') { aL = -1.35; aR = -1.35; bodyX += .55 * k * (s.mode === 'sit' ? .6 : 1); headX = .25 * k; }   // 읍: hands joined before the chest, a deep bow
+    else if (s.emote === 'wave') { aR = -2.7; aRz = .35 + Math.sin(t * 9) * .35; }
+    else { headX = .45 * Math.max(0, Math.sin((EMOTE_TIME - s.emoteT) * 7)); }
+  }
+  f.body.rotation.x = damp(f.body.rotation.x, bodyX, 8, dt);
+  f.armL.rotation.x = damp(f.armL.rotation.x, aL, 8, dt); f.armR.rotation.x = damp(f.armR.rotation.x, aR, 8, dt); f.armR.rotation.z = damp(f.armR.rotation.z, aRz, 8, dt);
+  f.head.rotation.x = damp(f.head.rotation.x, headX, 5, dt); f.head.rotation.y = headY;
+  f.cup.visible = act === 'tea'; f.brush.visible = act === 'poem'; f.food.visible = s.eatT > 0;
+  f.zither.visible = act === 'zither'; f.book.visible = act === 'book'; f.paper.visible = act === 'poem'; f.tray.visible = act === 'tea';
+  // lying back for a nap
+  s.napK = damp(s.napK, act === 'nap' ? 1 : 0, 3, dt);
+  if (s.napK > .01) { const k = s.napK; f.body.rotation.x = -k * 1.5; f.body.position.y += k * .22; f.body.position.z = k * .5; f.body.scale.set(1 + s.sitK * .32 * (1 - k), 1 - s.sitK * .44 * (1 - k), 1 + s.sitK * .32 * (1 - k)); f.head.scale.set(1 / f.body.scale.x, 1 / f.body.scale.y, 1 / f.body.scale.z); }
+  else f.body.position.z = 0;
+  f.staff.visible = s.mode !== 'boat' && !(s.emote === 'bow' || s.emote === 'wave'); f.staff.rotation.x = -sw * .25 * walkK - .1; f.staff.position.y = .72 - s.sitK * .5; f.staff.rotation.z = s.sitK * 1.2;
+}
+
+export function buildWalker(scene: THREE.Scene, look: Look) {
+  const f = figure(look); scene.add(f.root);
   const blob = new THREE.Mesh(new THREE.CircleGeometry(.45, 20), new THREE.MeshBasicMaterial({ color: 0x1b1820, transparent: true, opacity: .18, depthWrite: false })); blob.rotation.x = -Math.PI / 2; scene.add(blob);
   const boat = boatMesh(); scene.add(boat);
   const home = { x: SPOT.boat.x, z: SPOT.boat.z };
@@ -63,7 +110,7 @@ export function buildWalker(scene: THREE.Scene) {
   for (let i = 0; i < 40 && !floatable(home.x, home.z); i++) home.z += .5;
   boat.position.set(home.x, WATER_Y, home.z); boat.rotation.y = -Math.PI / 2;
   const s = {
-    pos: new THREE.Vector3(2, 0, 40), yaw: Math.PI, vel: 0, mode: 'walk' as Mode, act: 'look' as Act, eatT: 0, napK: 0, running: false, slowFor: 0, phase: 0, sitK: 0, step: 0,
+    pos: new THREE.Vector3(2, 0, 40), yaw: Math.PI, vel: 0, mode: 'walk' as Mode, act: 'look' as Act, eatT: 0, napK: 0, emote: null as Emote | null, emoteT: 0, running: false, slowFor: 0, phase: 0, sitK: 0, step: 0,
     boatYaw: Math.PI / 2, boatV: 0, boatTurn: 0,
   };
   const out = { stepped: false, surface: 'earth' as 'earth' | 'wood' | 'water' | 'stone' };
@@ -110,37 +157,13 @@ export function buildWalker(scene: THREE.Scene) {
         const g = groundY(s.pos.x, s.pos.z);
         out.surface = s.pos.y > g + .3 ? 'wood' : g < WATER_Y + .25 ? 'water' : 'earth';
       }
-      // pose
-      const walkK = s.mode === 'walk' ? clamp(s.vel / 2.1, 0, 1.6) : 0, sw = Math.sin(s.phase);
-      f.root.position.copy(s.pos); f.root.rotation.y = s.yaw;
-      f.body.position.y = Math.abs(Math.cos(s.phase)) * .045 * walkK - s.sitK * .02;
-      f.body.scale.set(1 + s.sitK * .32, 1 - s.sitK * .44, 1 + s.sitK * .32);
-      f.head.scale.set(1 / (1 + s.sitK * .32), 1 / (1 - s.sitK * .44), 1 / (1 + s.sitK * .32));
-      f.body.rotation.z = sw * .03 * walkK; f.body.rotation.x = .04 * walkK + (s.mode === 'boat' ? Math.sin(s.phase * 3) * .08 : 0);
-      // what the hands are doing
-      const act = s.mode === 'sit' ? s.act : null; s.eatT = Math.max(0, s.eatT - dt);
-      let aL = -sw * .35 * walkK, aR = sw * .15 * walkK, headX = 0, headY = s.mode === 'sit' && act === 'look' ? Math.sin(t * .25) * .35 : 0;
-      const sip = (t % 7) < 1.8;
-      if (act === 'tea') { aR = sip ? -1.75 : -.5; aL = -.45; headX = sip ? -.15 : .1; }
-      else if (act === 'zither') { aR = -.75 + Math.sin(t * 5.3) * .12; aL = -.6 + Math.sin(t * 2.1) * .05; headX = .25; }
-      else if (act === 'book') { aR = -1; aL = -1; headX = .38; }
-      else if (act === 'poem') { aR = -.85 + Math.sin(t * 2.6) * .1; aL = -.3; headX = .45; }
-      else if (act === 'nap') { aR = 0; aL = 0; }
-      if (s.eatT > 0) { aR = -1.9 + Math.sin(t * 14) * .08; headX = -.1 + Math.sin(t * 14) * .05; }
-      f.armL.rotation.x = damp(f.armL.rotation.x, aL, 8, dt); f.armR.rotation.x = damp(f.armR.rotation.x, aR, 8, dt);
-      f.head.rotation.x = damp(f.head.rotation.x, headX, 5, dt); f.head.rotation.y = headY;
-      f.cup.visible = act === 'tea'; f.brush.visible = act === 'poem'; f.food.visible = s.eatT > 0;
-      f.zither.visible = act === 'zither'; f.book.visible = act === 'book'; f.paper.visible = act === 'poem'; f.tray.visible = act === 'tea';
-      // lying back for a nap
-      s.napK = damp(s.napK, act === 'nap' ? 1 : 0, 3, dt);
-      if (s.napK > .01) { const k = s.napK; f.body.rotation.x = -k * 1.5; f.body.position.y += k * .22; f.body.position.z = k * .5; f.body.scale.set(1 + s.sitK * .32 * (1 - k), 1 - s.sitK * .44 * (1 - k), 1 + s.sitK * .32 * (1 - k)); f.head.scale.setScalar(1); f.head.scale.set(1 / f.body.scale.x, 1 / f.body.scale.y, 1 / f.body.scale.z); }
-      else f.body.position.z = 0;
-      f.staff.visible = s.mode !== 'boat'; f.staff.rotation.x = -sw * .25 * walkK - .1; f.staff.position.y = .72 - s.sitK * .5; f.staff.rotation.z = s.sitK * 1.2;
+      pose(f, s, dt, t);
       blob.position.set(s.pos.x, (s.mode === 'boat' ? WATER_Y : floorY(s.pos.x, s.pos.z)) + .03, s.pos.z); blob.visible = s.mode !== 'boat';
       if (s.mode !== 'boat') { boat.position.y = WATER_Y + Math.sin(t * 1.3) * .03; boat.rotation.x = Math.sin(t * 1.1) * .03; }
       return out;
     },
     sit(a: Act = 'look') { if (s.mode === 'walk' || s.mode === 'sit') { s.mode = 'sit'; s.act = a; } },
+    greet(e: Emote) { s.emote = e; s.emoteT = EMOTE_TIME; },
     eat(col: number) { (f.food.material as THREE.MeshLambertMaterial).color.setHex(col); s.eatT = 2.4; },
     stand() { if (s.mode === 'sit') s.mode = 'walk'; },
     /** can a walker standing here step away in a few directions? (guards a remembered spot that has become a trap) */

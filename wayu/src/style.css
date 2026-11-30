@@ -48,6 +48,21 @@ kbd{font-family:var(--f-body);font-size:11px;color:var(--ink);background:var(--p
 .toast.on{opacity:1}
 .toast small{display:block;font-size:13px;color:var(--ink2);letter-spacing:.3em}
 .toast b{font-family:var(--f-brush);font-weight:400;font-size:clamp(40px,6vw,64px);line-height:1.1}
+/* walking together: greetings and phrase bubbles */
+.bubbles{position:absolute;inset:0;pointer-events:none;overflow:hidden}
+[data-screen="walk"].bare .bubbles{opacity:0}
+.bubble{position:absolute;left:0;top:0;font-family:var(--f-brush);font-size:clamp(20px,2.4vw,28px);line-height:1;white-space:nowrap;padding:7px 12px 5px;background:rgba(244,239,227,.9);border:1px solid var(--line);border-radius:12px 12px 12px 3px;color:var(--ink);opacity:0;transition:opacity .6s;visibility:hidden}
+.bubble.on{opacity:1}
+.greetBtn{position:absolute;right:max(16px,env(safe-area-inset-right,0px));bottom:max(30px,env(safe-area-inset-bottom,0px));display:flex;align-items:center;gap:6px;border:1px solid var(--line);background:var(--glass);border-radius:4px 2px 6px 2px;padding:6px 12px 6px 7px;font-size:14px;pointer-events:auto;backdrop-filter:blur(4px)}
+.greetBtn i{font-style:normal;font-weight:700;font-size:13px;line-height:1;color:var(--paper);background:var(--seal);padding:4px;border-radius:3px}
+.greet{position:absolute;right:max(16px,env(safe-area-inset-right,0px));bottom:max(76px,calc(env(safe-area-inset-bottom,0px) + 62px));width:min(330px,calc(100vw - 32px));background:var(--glass);border:1px solid var(--line);border-radius:4px;padding:10px;pointer-events:auto;backdrop-filter:blur(6px);display:flex;flex-direction:column;gap:8px}
+.greet .emotes,.greet .phrases{display:flex;flex-wrap:wrap;gap:5px}
+.greet button{border:1px solid var(--line);background:var(--paper);border-radius:3px;padding:4px 9px;font-size:13px}
+.greet .phrases button{font-family:var(--f-brush);font-size:20px;line-height:1.1;padding:4px 9px 2px}
+.greet button:active{background:var(--ink);color:var(--paper)}
+.when #others{color:var(--ink2)}
+@media (pointer:coarse){.greetBtn span{display:none}.greetBtn{padding:8px}}
+
 /* sitting: what to do */
 .acts{position:absolute;left:50%;bottom:max(84px,calc(env(safe-area-inset-bottom,0px) + 70px));transform:translate(-50%,8px);display:flex;flex-wrap:wrap;justify-content:center;gap:6px;width:min(640px,94vw);opacity:0;pointer-events:none;transition:opacity .4s,transform .4s}
 .acts.on{opacity:1;pointer-events:auto;transform:translate(-50%,0)}

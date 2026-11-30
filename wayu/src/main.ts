@@ -6,7 +6,8 @@ import * as THREE from 'three';
 import { buildWorld, blockers } from './world';
 import { buildFlora } from './flora';
 import { buildSky, Weather } from './sky';
-import { buildWalker, Act } from './walker';
+import { buildWalker, Act, ACTS, ROBES, SASHES } from './walker';
+import { buildNet, netAvailable, PHRASES, EMOTES } from './net';
 import { buildLife } from './life';
 import { buildFx } from './fx';
 import { buildFood } from './food';
@@ -30,7 +31,11 @@ const sky = buildSky(scene);
 if (coarse) sky.dir.shadow.mapSize.set(1024, 1024);
 const world = buildWorld(scene);
 const flora = buildFlora(scene);
-const walker = buildWalker(scene);
+// how this walker looks to others: picked once and kept
+const LOOK = (() => { try { const l = JSON.parse(localStorage.getItem('wayu.look') || 'null'); if (l && Number.isInteger(l.robe) && Number.isInteger(l.sash)) return l; } catch { /* none yet */ }
+  const l = { robe: Math.floor(Math.random() * ROBES.length), sash: Math.floor(Math.random() * SASHES.length) }; try { localStorage.setItem('wayu.look', JSON.stringify(l)); } catch { /* storage blocked */ } return l; })();
+const walker = buildWalker(scene, LOOK);
+const net = buildNet(scene, LOOK, n => { const el = document.getElementById('others'); if (el) el.textContent = n ? `곁에 ${n}명` : ''; });
 const life = buildLife(scene);
 const fx = buildFx(scene);
 const food = buildFood(scene);
@@ -44,8 +49,8 @@ addEventListener('resize', resize); resize();
 
 // ------------------------------------------------------------ remembered between visits: where you were, and how you like it
 const KEY = 'wayu.v2';
-const save: { pos: { x: number; z: number; yaw: number } | null; season: Season; weather: Weather; hour: number; flow: number; line: number; music: boolean; sound: boolean; seen: boolean } =
-  { pos: null, season: 'spring', weather: 'clear', hour: 7.2, flow: 1, line: 1, music: true, sound: true, seen: false };
+const save: { pos: { x: number; z: number; yaw: number } | null; season: Season; weather: Weather; hour: number; flow: number; line: number; music: boolean; sound: boolean; seen: boolean; together: boolean } =
+  { pos: null, season: 'spring', weather: 'clear', hour: 7.2, flow: 1, line: 1, music: true, sound: true, seen: false, together: true };
 try { Object.assign(save, JSON.parse(localStorage.getItem(KEY) || '{}')); } catch { /* private mode or nothing saved */ }
 function store() {
   if (screen === 'walk' && walker.s.mode !== 'boat') save.pos = { x: walker.s.pos.x, z: walker.s.pos.z, yaw: walker.s.yaw };
@@ -66,6 +71,7 @@ const cam = { yaw: 0, pitch: .3, dist: 9, tYaw: 0, tPitch: .3, tDist: 9, target:
 function go(s: Screen) {
   screen = s; app.dataset.screen = s;
   if (s === 'walk') {
+    net.setEnabled(save.together);
     // start the walk clean: nothing held down, no joystick, and focus off the button that was just pressed
     keys.clear(); joy.id = -1; joy.dx = joy.dy = 0; drag.clear(); $('#joy').classList.remove('on');
     (document.activeElement as HTMLElement | null)?.blur?.(); cv.focus({ preventScroll: true });
@@ -74,7 +80,6 @@ function go(s: Screen) {
 
 // ------------------------------------------------------------ input
 const keys = new Set<string>();
-const ACTS: Act[] = ['look', 'tea', 'zither', 'poem', 'book', 'nap'];
 addEventListener('keydown', e => {
   if ((e.target as HTMLElement)?.tagName === 'INPUT') return;
   keys.add(e.code);
@@ -87,6 +92,8 @@ addEventListener('keydown', e => {
   if (e.code === 'KeyH') app.classList.toggle('bare');
   if (e.code === 'KeyT') togglePanel();
   if (e.code === 'KeyM') toggleSound();
+  if (e.code === 'KeyQ') toggleGreet();
+  if (e.code === 'KeyR') greet(0);
   if (e.code === 'Escape') { $('#timePanel').hidden = true; app.classList.remove('bare'); }
 });
 addEventListener('keyup', e => keys.delete(e.code));
@@ -113,7 +120,7 @@ cv.addEventListener('wheel', e => { e.preventDefault(); cam.tDist = clamp(cam.tD
 function toast(k: string, t: string, ms = 3200) { $('#toastK').textContent = k; $('#toastT').textContent = t; $('#toast').classList.add('on'); clearTimeout(toastTO); toastTO = window.setTimeout(() => $('#toast').classList.remove('on'), ms); }
 function seg(id: string, attr: string, val: string) { document.querySelectorAll<HTMLButtonElement>(`#${id} button`).forEach(b => b.setAttribute('aria-pressed', String(b.dataset[attr] === val))); }
 function syncPanel() {
-  seg('flowSeg', 'flow', String(flow)); seg('seasonSeg', 'season', season); seg('weatherSeg', 'weather', weather); seg('musicSeg', 'music', musicIsOn() ? '1' : '0'); seg('lineSeg', 'line', String(save.line));
+  seg('flowSeg', 'flow', String(flow)); seg('seasonSeg', 'season', season); seg('weatherSeg', 'weather', weather); seg('musicSeg', 'music', musicIsOn() ? '1' : '0'); seg('lineSeg', 'line', String(save.line)); seg('togetherSeg', 'together', save.together ? '1' : '0');
   ($('#hour') as HTMLInputElement).value = String(hour);
 }
 function togglePanel() { const p = $('#timePanel'); p.hidden = !p.hidden; if (!p.hidden) syncPanel(); }
@@ -127,6 +134,7 @@ $('#timePanel').addEventListener('click', e => {
   if (b.dataset.weather) setWeather(b.dataset.weather as Weather);
   if (b.dataset.music) { setMusic(b.dataset.music === '1'); save.music = musicIsOn(); }
   if (b.dataset.line) save.line = +b.dataset.line;
+  if (b.dataset.together) { save.together = b.dataset.together === '1'; net.setEnabled(save.together); toast('', save.together ? '함께 걷는다' : '홀로 걷는다', 1800); }
   store(); syncPanel();
 });
 $('#hour').addEventListener('input', e => { hour = +(e.target as HTMLInputElement).value; });
@@ -139,6 +147,9 @@ document.addEventListener('click', e => {
   else if (a === 'sound') toggleSound();
   else if (a === 'use') use();
   else if (a === 'pastime') pastime(b.dataset.a as Act);
+  else if (a === 'greet') toggleGreet();
+  else if (a === 'emote') { greet(+b.dataset.k!); toggleGreet(false); }
+  else if (a === 'phrase') { net.phrase(+b.dataset.k!); toggleGreet(false); }
 });
 $('#sIntro').addEventListener('click', () => nextIntro());
 
@@ -164,7 +175,14 @@ function sitDown(a: Act = 'look') {
   const p = walker.s.pos, pv = nearPav(p, 1.5);
   if (pv && walker.s.mode === 'walk') {
     // settle in the middle of the pavilion, facing outward to the view
-    p.set(pv.x, pv.y, pv.z); walker.s.yaw = Math.atan2(pv.x, pv.z); cam.tYaw = walker.s.yaw + Math.PI + .5;
+    // take the free seat: six places around the pavilion floor, the one farthest from anyone already sitting there
+    const taken = net.positions(); let best = { x: pv.x, z: pv.z, a: 0 }, bd = -1;
+    for (let k = 0; k < 6; k++) {
+      const a = k / 6 * Math.PI * 2 + Math.PI / 6, x = pv.x + Math.sin(a) * 1.35, z = pv.z + Math.cos(a) * 1.35;
+      const d = taken.reduce((m, q) => Math.min(m, Math.hypot(q.x - x, q.z - z)), 99) + (Math.sin(a) * pv.x + Math.cos(a) * pv.z > 0 ? .5 : 0);
+      if (d > bd) { bd = d; best = { x, z, a }; }
+    }
+    p.set(best.x, pv.y, best.z); walker.s.yaw = best.a; cam.tYaw = walker.s.yaw + Math.PI + .5;
   }
   walker.sit(a); sittingFor = 0; pastime(a);
 }
@@ -202,6 +220,15 @@ function showPoem() {
   poemTO = window.setTimeout(next, 600);
 }
 function hidePoem() { clearTimeout(poemTO); $('#poem').classList.remove('on'); }
+
+// ------------------------------------------------------------ greetings: 읍, a wave, a nod, and a few fixed phrases
+function greet(k: number) { if (screen !== 'walk') return; walker.greet(EMOTES[k]); net.greet(k); }
+function toggleGreet(v?: boolean) { const p = $('#greet'); p.hidden = v === undefined ? !p.hidden : !v; }
+{
+  const box = $('#greetPhrases');
+  PHRASES.forEach((t, k) => { const b = document.createElement('button'); b.type = 'button'; b.dataset.act = 'phrase'; b.dataset.k = String(k); b.textContent = t; box.appendChild(b); });
+  if (!netAvailable) { $('#togetherRow').hidden = true; }
+}
 
 // ------------------------------------------------------------ what the action key does here
 type Do = { label: string; run: () => void } | null;
@@ -315,6 +342,7 @@ function frame() {
   const ev = life.update(dt, tNow, p, walking && walker.s.running, nightK, weather !== 'rain' && weather !== 'snow', season);
   if (walking) for (const e of ev) if (e === 'crane-fly') { sfx.flutter(); setTimeout(() => sfx.crane(), 500); }
   food.update(dt, tNow);
+  net.update(dt, tNow, walker.s, camera, innerWidth, innerHeight);
 
   if (walking) {
     // place names as you arrive

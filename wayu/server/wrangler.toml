@@ -1,0 +1,14 @@
+# 와유 meeting place: a Cloudflare Worker with one Durable Object per room.
+# Deployed by .github/workflows/pages.yml (wrangler-action) using the CLOUDFLARE_API_TOKEN / CLOUDFLARE_ACCOUNT_ID secrets.
+name = "wayu-together"
+main = "src/index.ts"
+compatibility_date = "2025-04-01"
+workers_dev = true
+
+[[durable_objects.bindings]]
+name = "ROOM"
+class_name = "WayuRoom"
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["WayuRoom"]

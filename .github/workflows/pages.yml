@@ -26,8 +26,21 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm run build
+      # 와유's meeting place (wayu/server) goes to Cloudflare Workers; its address is handed to the 와유 build below.
+      # If this step fails (for example the secrets are missing) the site still deploys and 와유 simply walks alone.
+      - name: Deploy the 와유 meeting place
+        id: wayu_server
+        continue-on-error: true
+        uses: cloudflare/wrangler-action@v3
+        with:
+          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          workingDirectory: wayu/server
+          wranglerVersion: '4.169.1'
       # 와유 (wayu/) builds into dist/wayu/ after the action game, so it is served at …/wayu/
       - run: npx vite build --config wayu/vite.config.ts
+        env:
+          VITE_WAYU_SERVER: ${{ steps.wayu_server.outputs.deployment-url }}
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:
