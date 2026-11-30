@@ -46,6 +46,9 @@ function resize() {
   camera.aspect = w / h; camera.fov = w < h ? 62 : 48; camera.updateProjectionMatrix(); U.res.value.set(w * DPR, h * DPR);
 }
 addEventListener('resize', resize); resize();
+// a phone can drop the graphics context while the page sits in the background: when that happens, start afresh
+cv.addEventListener('webglcontextlost', e => { e.preventDefault(); try { store(); } catch { /* not ready yet */ } }, false);
+cv.addEventListener('webglcontextrestored', () => location.reload(), false);
 
 // ------------------------------------------------------------ remembered between visits: where you were, and how you like it
 const KEY = 'wayu.v2';
@@ -158,7 +161,8 @@ const INTRO = ['옛사람은 산수화를 방에 걸어 두고\n누워서 그 �
 let introI = 0, introTO = 0;
 function start() {
   if (screen !== 'title') return;
-  initAudio(); setSound(save.sound); setMusic(save.music); $('#soundBtn').setAttribute('aria-pressed', String(save.sound));
+  const heard = initAudio(); setSound(save.sound); setMusic(save.music); $('#soundBtn').setAttribute('aria-pressed', String(save.sound && heard));
+  if (!heard) setTimeout(() => toast('音', '소리를 켤 수 없어 조용히 걷습니다. 브라우저를 다시 열면 소리가 돌아와요.', 4200), 2600);
   if (save.seen) { go('walk'); toast('', '다시 왔다', 2200); return; }
   save.seen = true; store(); go('intro'); introI = -1; nextIntro();
 }
@@ -270,8 +274,17 @@ function placeAt(p: THREE.Vector3) {
 const clock = new THREE.Clock(), v3 = new THREE.Vector3(), camPos = new THREE.Vector3(), headV = new THREE.Vector3();
 let lastSeason: Season | null = null, gust = 0;
 const WHITE = new THREE.Color(1, 1, 1);
+/** One frame. Each part is guarded on its own, so a fault in one (sound, the network, an animal) can never stop the
+ *  walker or freeze the picture: the rest of the frame still runs and the scene is always drawn. */
+let faults = 0;
+function guard(f: () => void) { try { f(); } catch (e) { if (faults++ < 5) console.error('와유:', e); } }
 function frame() {
   requestAnimationFrame(frame);
+  guard(tick);
+  guard(() => post.render(scene, camera));
+  if (pendingPhoto) { pendingPhoto = false; guard(photo); }
+}
+function tick() {
   const dt = Math.min(clock.getDelta(), 1 / 20); tNow += dt; U.time.value = tNow;
   const walking = screen === 'walk';
   if (lastSeason !== season) { setSeason(season); lastSeason = season; }
@@ -339,10 +352,10 @@ function frame() {
   post.mat.uniforms.uNight.value = nightK; post.mat.uniforms.uLine.value = [.45, 1, 1.5][save.line] ?? 1; post.mat.uniforms.uFade.value = nap ? .12 * Math.min(1, actT / 3) : 0;
 
   // ---- creatures, food
-  const ev = life.update(dt, tNow, p, walking && walker.s.running, nightK, weather !== 'rain' && weather !== 'snow', season);
+  let ev: string[] = []; guard(() => { ev = life.update(dt, tNow, p, walking && walker.s.running, nightK, weather !== 'rain' && weather !== 'snow', season); });
   if (walking) for (const e of ev) if (e === 'crane-fly') { sfx.flutter(); setTimeout(() => sfx.crane(), 500); }
-  food.update(dt, tNow);
-  net.update(dt, tNow, walker.s, camera, innerWidth, innerHeight);
+  guard(() => food.update(dt, tNow));
+  guard(() => net.update(dt, tNow, walker.s, camera, innerWidth, innerHeight));
 
   if (walking) {
     // place names as you arrive
@@ -361,16 +374,14 @@ function frame() {
   const lakeK = clamp(1 - (Math.hypot((p.x - LAKE.x) / LAKE.rx, (p.z - LAKE.z) / LAKE.rz) - 1) * 2.5, 0, .35);
   const fallK = Math.pow(clamp(1 - Math.hypot(p.x - POOL.x, p.z - POOL.z) / 70, 0, 1), 1.6);
   const edgeK = smooth(-40, -5, Math.hypot(p.x, p.z) - edgeR(Math.atan2(p.z, p.x)));
-  ambience({ wind: clamp(U.wind.value + edgeK * .5, 0, 1.4), river: Math.max(riverK, lakeK), fall: fallK, rain: weather === 'rain' ? 1 : 0, night: nightK,
+  guard(() => ambience({ wind: clamp(U.wind.value + edgeK * .5, 0, 1.4), river: Math.max(riverK, lakeK), fall: fallK, rain: weather === 'rain' ? 1 : 0, night: nightK,
     birds: (1 - nightK) * (weather === 'rain' ? .1 : weather === 'snow' ? .2 : 1) * (season === 'winter' ? .35 : 1) * smooth(4.8, 6, hour),
-    insects: nightK * (season === 'summer' ? 1 : season === 'autumn' ? .9 : season === 'spring' ? .35 : 0) * (weather === 'rain' ? .2 : 1) });
+    insects: nightK * (season === 'summer' ? 1 : season === 'autumn' ? .9 : season === 'spring' ? .35 : 0) * (weather === 'rain' ? .2 : 1) }));
 
   // ---- foliage between camera and walker opens a round window
   v3.copy(p).setY(p.y + 1).project(camera);
   U.pScreen.value.set((v3.x * .5 + .5) * U.res.value.x, (v3.y * .5 + .5) * U.res.value.y); U.pDepth.value = camera.position.distanceTo(p);
 
-  post.render(scene, camera);
-  if (pendingPhoto) { pendingPhoto = false; photo(); }
 }
 
 // ------------------------------------------------------------ pictures

@@ -3,7 +3,7 @@
 let AC: AudioContext | null = null, master: GainNode, amb: GainNode, mus: GainNode, sfxBus: GainNode;
 let noiseBuf: AudioBuffer;
 const beds: Record<string, { g: GainNode; f?: BiquadFilterNode }> = {};
-let on = true, musicOn = true;
+let on = true, musicOn = true, failed = false;
 
 function makeNoise(ctx: AudioContext) {
   // pink-ish noise, 4 s loop
@@ -19,36 +19,55 @@ function bed(name: string, type: BiquadFilterType, f: number, q: number, extra?:
   src.connect(flt); (extra ? extra(flt) : flt).connect(g); g.connect(amb); src.start();
   beds[name] = { g, f: flt };
 }
+/** Start the sound. Never throws: if the browser's audio is stuck (mobile Safari can leave it broken after a page
+ *  is killed in the background, until the browser restarts) the walk simply goes on in silence. Returns false then. */
 export function initAudio() {
-  if (AC) { AC.resume(); return; }
-  const C = (window.AudioContext || (window as any).webkitAudioContext); if (!C) return;
-  AC = new C(); noiseBuf = makeNoise(AC);
-  master = AC.createGain(); master.gain.value = on ? .9 : 0; master.connect(AC.destination);
-  const comp = AC.createDynamicsCompressor(); comp.threshold.value = -16; comp.ratio.value = 3; comp.connect(master);
-  amb = AC.createGain(); amb.connect(comp); mus = AC.createGain(); mus.gain.value = musicOn ? .5 : 0; mus.connect(comp); sfxBus = AC.createGain(); sfxBus.connect(comp);
-  // a long, soft reverb for music and calls echoing off the cliffs
-  const rv = AC.createConvolver(), len = AC.sampleRate * 3.5, ir = AC.createBuffer(2, len, AC.sampleRate);
-  for (let ch = 0; ch < 2; ch++) { const d = ir.getChannelData(ch); for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / len, 3.2); }
-  rv.buffer = ir; const rvg = AC.createGain(); rvg.gain.value = .35; rv.connect(rvg); rvg.connect(comp); mus.connect(rv); sfxBus.connect(rv);
-  bed('wind', 'lowpass', 500, .7);
-  bed('gust', 'bandpass', 900, .6);
-  bed('river', 'bandpass', 1100, .5);
-  bed('riverLow', 'lowpass', 300, .5);
-  bed('fall', 'lowpass', 1600, .4);
-  bed('rain', 'highpass', 1400, .3);
-  bed('rainLow', 'bandpass', 500, .4);
-  schedule();
+  if (AC) { wake(); return true; }
+  if (failed) return false;
+  const C = (window.AudioContext || (window as any).webkitAudioContext); if (!C) { failed = true; return false; }
+  let ctx: AudioContext | null = null;
+  try {
+    ctx = new C() as AudioContext; AC = ctx; noiseBuf = makeNoise(ctx);
+    master = ctx.createGain(); master.gain.value = on ? .9 : 0; master.connect(ctx.destination);
+    const comp = ctx.createDynamicsCompressor(); comp.threshold.value = -16; comp.ratio.value = 3; comp.connect(master);
+    amb = ctx.createGain(); amb.connect(comp); mus = ctx.createGain(); mus.gain.value = musicOn ? .5 : 0; mus.connect(comp); sfxBus = ctx.createGain(); sfxBus.connect(comp);
+    // a long, soft reverb for music and calls echoing off the cliffs
+    const rv = ctx.createConvolver(), len = Math.floor(ctx.sampleRate * 3.5), ir = ctx.createBuffer(2, len, ctx.sampleRate);
+    for (let ch = 0; ch < 2; ch++) { const d = ir.getChannelData(ch); for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / len, 3.2); }
+    rv.buffer = ir; const rvg = ctx.createGain(); rvg.gain.value = .35; rv.connect(rvg); rvg.connect(comp); mus.connect(rv); sfxBus.connect(rv);
+    bed('wind', 'lowpass', 500, .7);
+    bed('gust', 'bandpass', 900, .6);
+    bed('river', 'bandpass', 1100, .5);
+    bed('riverLow', 'lowpass', 300, .5);
+    bed('fall', 'lowpass', 1600, .4);
+    bed('rain', 'highpass', 1400, .3);
+    bed('rainLow', 'bandpass', 500, .4);
+    schedule(); wake();
+    return true;
+  } catch (e) {
+    console.warn('와유: sound is unavailable', e);
+    AC = null; failed = true; for (const k of Object.keys(beds)) delete beds[k];
+    try { ctx?.close(); } catch { /* already gone */ }
+    return false;
+  }
 }
-export function setSound(v: boolean) { on = v; if (AC) master.gain.setTargetAtTime(v ? .9 : 0, AC.currentTime, .2); }
-export function setMusic(v: boolean) { musicOn = v; if (AC) mus.gain.setTargetAtTime(v ? .5 : 0, AC.currentTime, .8); }
+/** mobile browsers suspend (or 'interrupt') audio when the page goes to the background; ask for it back */
+function wake() { try { if (AC && AC.state !== 'running') AC.resume().catch(() => { /* will retry on the next touch */ }); } catch { /* ignore */ } }
+for (const ev of ['visibilitychange', 'pageshow', 'pointerdown', 'keydown']) addEventListener(ev, () => { if (!document.hidden) wake(); }, { passive: true } as any);
+export const audioOk = () => !!AC && !failed;
+export function setSound(v: boolean) { on = v; try { if (AC) master.gain.setTargetAtTime(v ? .9 : 0, AC.currentTime, .2); } catch { /* audio unavailable */ } }
+export function setMusic(v: boolean) { musicOn = v; try { if (AC) mus.gain.setTargetAtTime(v ? .5 : 0, AC.currentTime, .8); } catch { /* audio unavailable */ } }
 export const soundOn = () => on, musicIsOn = () => musicOn;
 
 /** set the ambient beds from what is around the walker (all 0..1) */
 export function ambience(a: { wind: number; river: number; fall: number; rain: number; night: number; birds: number; insects: number }) {
+  if (!AC || !beds.rainLow) return;
+  try {
   if (!AC) return; const t = AC.currentTime, s = (n: string, v: number) => beds[n].g.gain.setTargetAtTime(v, t, .4);
   s('wind', .25 + a.wind * .5); s('gust', a.wind * a.wind * .35); beds.gust.f!.frequency.setTargetAtTime(600 + a.wind * 900, t, .5);
   s('river', a.river * .5); s('riverLow', a.river * .6); s('fall', a.fall * 1.1); s('rain', a.rain * .45); s('rainLow', a.rain * .35);
   state.birds = a.birds; state.insects = a.insects;
+  } catch { /* audio unavailable: carry on in silence */ }
 }
 const state = { birds: 0, insects: 0 };
 
@@ -108,7 +127,7 @@ function geomungo(t: number, f: number, v = 1) {
 }
 export function setZither(v: boolean) { zither = v; }
 function schedule() {
-  setInterval(() => {
+  setInterval(() => { try {
     if (!AC) return; const t = AC.currentTime;
     if (state.birds > .05 && t > birdT) { bird(t + .05); birdT = t + (2 + Math.random() * 6) / state.birds; }
     if (state.insects > .05 && t > bugT) { cricket(t + .05); bugT = t + (.6 + Math.random() * 1.6) / state.insects; }
@@ -125,10 +144,10 @@ function schedule() {
       if (Math.random() < .5) gayageum(t + .1 + dur * .5, f / 2);
       nextNote = t + dur + 1.5 + Math.random() * 5;
     }
-  }, 120);
+  } catch { /* audio unavailable */ } }, 120);
 }
 
-export const sfx = {
+const sfxRaw = {
   step(surface: string, snow: boolean) {
     if (!AC) return; const t = AC.currentTime, n = AC.createBufferSource(), f = AC.createBiquadFilter(), g = AC.createGain();
     n.buffer = noiseBuf; f.type = 'bandpass';
@@ -157,3 +176,6 @@ export const sfx = {
   brush() { if (!AC) return; const t = AC.currentTime, n = AC.createBufferSource(), f = AC.createBiquadFilter(), g = AC.createGain(); n.buffer = noiseBuf; f.type = 'bandpass'; f.frequency.value = 3000; f.Q.value = .8; g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(.05, t + .05); g.gain.linearRampToValueAtTime(0, t + .35); n.connect(f); f.connect(g); g.connect(sfxBus); n.start(t, Math.random() * 3); n.stop(t + .4); },
   shutter() { if (!AC) return; const t = AC.currentTime; for (const d of [0, .07]) { const n = AC.createBufferSource(), f = AC.createBiquadFilter(), g = AC.createGain(); n.buffer = noiseBuf; f.type = 'highpass'; f.frequency.value = 2000; env(g, t + d, .002, .15, .05); n.connect(f); f.connect(g); g.connect(sfxBus); n.start(t + d); n.stop(t + d + .08); } },
 };
+
+/** every sound effect, guarded: a broken audio context must never stop the walk */
+export const sfx = Object.fromEntries(Object.entries(sfxRaw).map(([k, f]) => [k, (...args: any[]) => { try { (f as any)(...args); } catch { /* silent */ } }])) as typeof sfxRaw;
