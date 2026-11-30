@@ -8,6 +8,7 @@ import { buildFlora } from './flora';
 import { buildSky, Weather } from './sky';
 import { buildWalker, Act, ACTS, ROBES, SASHES } from './walker';
 import { buildNet, netAvailable, PHRASES, EMOTES } from './net';
+import { buildBeacons } from './beacon';
 import { buildLife } from './life';
 import { buildFx } from './fx';
 import { buildFood } from './food';
@@ -35,7 +36,26 @@ const flora = buildFlora(scene);
 const LOOK = (() => { try { const l = JSON.parse(localStorage.getItem('wayu.look') || 'null'); if (l && Number.isInteger(l.robe) && Number.isInteger(l.sash)) return l; } catch { /* none yet */ }
   const l = { robe: Math.floor(Math.random() * ROBES.length), sash: Math.floor(Math.random() * SASHES.length) }; try { localStorage.setItem('wayu.look', JSON.stringify(l)); } catch { /* storage blocked */ } return l; })();
 const walker = buildWalker(scene, LOOK);
-const net = buildNet(scene, LOOK, n => { const el = document.getElementById('others'); if (el) el.textContent = n ? `곁에 ${n}명` : ''; });
+const net = buildNet(scene, LOOK, n => { const el = document.getElementById('others'); if (el) el.textContent = n ? `곁에 ${n}명` : ''; }, spots => arriveNear(spots));
+const beacons = buildBeacons(scene);
+/** arriving on a highland where others already are: start a few steps from one of them (anyone), facing them */
+let arriveUntil = 0; const arriveFrom = new THREE.Vector3();
+function arriveNear(spots: { x: number; y: number; z: number }[]) {
+  if (performance.now() > arriveUntil || !spots.length || walker.s.mode !== 'walk' || walker.s.pos.distanceTo(arriveFrom) > 1.5) return;
+  arriveUntil = 0;
+  const order = spots.slice().sort(() => Math.random() - .5);
+  for (const o of order) for (const r of [3, 4, 5, 6.5, 8, 10, 12]) {
+    const a0 = Math.random() * Math.PI * 2;
+    for (let k = 0; k < 12; k++) {
+      const a = a0 + k / 12 * Math.PI * 2, x = o.x + Math.sin(a) * r, z = o.z + Math.cos(a) * r;
+      if (!walkable(x, z) || !walker.free(x, z)) continue;
+      walker.s.pos.set(x, floorY(x, z), z); walker.s.yaw = Math.atan2(o.x - x, o.z - z); walker.s.vel = 0;
+      cam.tYaw = cam.yaw = walker.s.yaw + Math.PI; camBlend = 0;
+      toast('', '누군가의 곁에서 걸음을 시작한다', 2800);
+      return;
+    }
+  }
+}
 const life = buildLife(scene);
 const fx = buildFx(scene);
 const food = buildFood(scene);
@@ -74,6 +94,7 @@ const cam = { yaw: 0, pitch: .3, dist: 9, tYaw: 0, tPitch: .3, tDist: 9, target:
 function go(s: Screen) {
   screen = s; app.dataset.screen = s;
   if (s === 'walk') {
+    arriveUntil = performance.now() + 8000; arriveFrom.copy(walker.s.pos);
     net.setEnabled(save.together);
     // start the walk clean: nothing held down, no joystick, and focus off the button that was just pressed
     keys.clear(); joy.id = -1; joy.dx = joy.dy = 0; drag.clear(); $('#joy').classList.remove('on');
@@ -371,6 +392,8 @@ function tick() {
   if (walking) for (const e of ev) if (e === 'crane-fly') { sfx.flutter(); setTimeout(() => sfx.crane(), 500); }
   guard(() => food.update(dt, tNow));
   guard(() => net.update(dt, tNow, walker.s, camera, innerWidth, innerHeight));
+  // pavilions where someone sits (anyone, me included) light a lantern and send up tea smoke
+  guard(() => beacons.update(dt, tNow, walker.s.mode === 'sit' ? [...net.sitters(), walker.s.pos] : net.sitters(), sky.st.light, nightK, U.wind.value));
 
   if (walking) {
     // place names as you arrive
@@ -434,4 +457,4 @@ $('#soundBtn').setAttribute('aria-pressed', String(save.sound));
 frame();
 
 // a handle for scripted checks during development only
-if (import.meta.env.DEV) (window as any).__wayu = { renderer, walker, cam, life, food, setSeason, setWeather, setHour: (h: number) => { hour = h; }, setFlow: (f: number) => { flow = f; }, pastime, floorY, pavs: PAVS, use, store, blockers };
+if (import.meta.env.DEV) (window as any).__wayu = { renderer, walker, cam, life, food, setSeason, setWeather, setHour: (h: number) => { hour = h; }, setFlow: (f: number) => { flow = f; }, pastime, floorY, pavs: PAVS, use, store, blockers, scene, beacons, net };

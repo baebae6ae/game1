@@ -14,7 +14,8 @@ export const netAvailable = !!SERVER;
 
 type Other = { id: number; fig: Figure; st: PoseState; to: THREE.Vector3; toYaw: number; seen: number; boat: THREE.Group | null; bubble: HTMLElement; bubbleT: number };
 
-export function buildNet(scene: THREE.Scene, look: Look, onCount: (n: number) => void) {
+/** onWelcome hears, once per connection, where everyone already on this highland is (for starting near someone) */
+export function buildNet(scene: THREE.Scene, look: Look, onCount: (n: number) => void, onWelcome?: (spots: { x: number; y: number; z: number; mode: Mode }[]) => void) {
   const others = new Map<number, Other>();
   const layer = document.getElementById('bubbles')!;
   let ws: WebSocket | null = null, want = false, room = 1, retry = 0, retryT = 0, myId = 0, lastSend = 0, lastSent = '';
@@ -48,7 +49,10 @@ export function buildNet(scene: THREE.Scene, look: Look, onCount: (n: number) =>
     s.onmessage = e => {
       let m: any; try { m = JSON.parse(e.data); } catch { return; }
       if (m.t === 'full') { room = room % 20 + 1; return; }               // the close that follows reconnects to the next highland
-      if (m.t === 'welcome') { myId = m.id; retry = 0; for (const o of m.others) add(o.id, o.robe, o.sash, o.st); lastSent = ''; }
+      if (m.t === 'welcome') {
+        myId = m.id; retry = 0; for (const o of m.others) add(o.id, o.robe, o.sash, o.st); lastSent = '';
+        onWelcome?.(m.others.filter((o: any) => Array.isArray(o.st)).map((o: any) => ({ x: o.st[0], y: o.st[1], z: o.st[2], mode: MODES[o.st[4]] || 'walk' })));
+      }
       else if (m.t === 'join') add(m.id, m.robe, m.sash, null);
       else if (m.t === 'leave') remove(m.id);
       else if (m.t === 'p') { const o = others.get(m.id); if (o) place(o, m.st); }
@@ -71,6 +75,8 @@ export function buildNet(scene: THREE.Scene, look: Look, onCount: (n: number) =>
     },
     /** where the others are (for picking a free seat in a pavilion) */
     positions: () => [...others.values()].map(o => o.to),
+    /** where people are sitting right now (pavilions light up for them) */
+    sitters: () => [...others.values()].filter(o => o.st.mode === 'sit').map(o => o.to),
     greet(k: number) { send({ t: 'e', k }); },
     phrase(k: number) { send({ t: 's', k }); say({ bubble: myBubble }, k); myBubbleT = 4.5; },
     update(dt: number, t: number, me: { pos: THREE.Vector3; yaw: number; mode: Mode; act: Act; vel: number }, camera: THREE.Camera, w: number, h: number) {
