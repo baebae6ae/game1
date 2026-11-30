@@ -54,7 +54,7 @@ export function buildSky(scene: THREE.Scene) {
   });
   const rings = ([[560, 230, -30, 7, 11, '#3f6c66', '#b8cbbf', .62], [460, 150, -22, 9, 14, '#4b7a70', '#c0d0c2', .42], [370, 95, -14, 11, 18, '#2f5650', '#a9bcb0', .22]] as [number, number, number, number, number, string, string, number][])
     .map(([r, h, y, sd, n, top, bot, haze]) => {
-      const t = tex(peaksArt(sd, n, top, bot, true)); t.wrapS = THREE.RepeatWrapping;
+      const t = tex(peaksArt(sd, n, top, bot, false)); t.wrapS = THREE.RepeatWrapping;
       const m = new THREE.Mesh(new THREE.CylinderGeometry(r, r, h, 64, 1, true), ringMat(t)); m.position.y = y + h / 2; m.rotation.y = sd; m.renderOrder = -9 + (600 - r) / 1000; m.userData.haze = haze; scene.add(m); return m;
     });
   // and between them, a faint ring of ink-washed hills in the manner of 잔영's painted backdrops

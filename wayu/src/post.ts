@@ -13,11 +13,11 @@ export function buildPost(renderer: THREE.WebGLRenderer, samples = 4) {
   const mat = new THREE.ShaderMaterial({
     uniforms: {
       tCol: { value: rt.texture }, tDep: { value: depthTexture }, tPaper: { value: paper }, uRes: { value: new THREE.Vector2(1, 1) },
-      uNear: { value: .1 }, uFar: { value: 2000 }, uInk: { value: new THREE.Color(0x1b1820) }, uLine: { value: 1 }, uWash: { value: .45 }, uNight: { value: 0 }, uFade: { value: 0 }, uFarInk: { value: .45 },
+      uNear: { value: .1 }, uFar: { value: 2000 }, uInk: { value: new THREE.Color(0x1b1820) }, uLine: { value: 1 }, uWash: { value: .45 }, uNight: { value: 0 }, uFade: { value: 0 }, uInkNear: { value: .4 }, uInkFar: { value: .85 },
     },
     vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0., 1.); }',
     fragmentShader: `
-      uniform sampler2D tCol, tDep, tPaper; uniform vec2 uRes; uniform float uNear, uFar, uLine, uWash, uNight, uFade, uFarInk; uniform vec3 uInk; varying vec2 vUv;
+      uniform sampler2D tCol, tDep, tPaper; uniform vec2 uRes; uniform float uNear, uFar, uLine, uWash, uNight, uFade, uInkNear, uInkFar; uniform vec3 uInk; varying vec2 vUv;
       float lin(vec2 uv) { float d = texture2D(tDep, uv).r; return uNear * uFar / (uFar - d * (uFar - uNear)); }
       vec3 toS(vec3 c) { return mix(c * 12.92, 1.055 * pow(c, vec3(1. / 2.4)) - .055, step(.0031308, c)); }
       void main() {
@@ -34,20 +34,19 @@ export function buildPost(renderer: THREE.WebGLRenderer, samples = 4) {
         float cr = abs(dl + dr - 2. * d) / max(d, .5) + abs(du + dd - 2. * d) / max(d, .5);
         float edge = smoothstep(.06, .22, g * .7 + cr * .5) * (1. - smoothstep(40., 260., d)) * step(d, uFar * .4);
         edge *= .55 + .45 * smoothstep(.35, .75, pap.r + (pap.g - .5) * 2.);   // dry-brush breaks
-        // far away the scene turns into ink wash, as in a painting: colour drains, tones settle into a few soft
-        // shades of ink, and the wet edges bleed a little into the paper. Near things keep their colour.
-        float farK = smoothstep(90., 280., d) * step(d, uFar * .4) * uFarInk;
-        vec3 c = toS(texture2D(tCol, uv + wob * 2.5 * farK).rgb);
-        if (farK > .001) {
-          float fl = dot(c, vec3(.299, .587, .114)), grain = (pap.r - .5) * .35;
-          float f = fl * 4. + grain, tone = (floor(f) + smoothstep(.25, .75, fract(f))) / 4.;   // a few soft ink tones
-          vec3 ink = mix(vec3(.16, .15, .17), vec3(.95, .93, .88), clamp(mix(fl, tone, .4), 0., 1.));
-          c = mix(c, ink, farK);
-        }
+        // the scene redrawn in ink on hanji: darker places take more ink, the paper's fibres break the wash, and the
+        // farther away the less colour survives (near things keep a little 담채 tint, far ones are ink alone).
+        float farK = smoothstep(30., 240., d) * step(d, uFar * .4);
+        vec3 c = toS(texture2D(tCol, uv + wob * (1. + 2.5 * farK)).rgb);
         float l = dot(c, vec3(.299, .587, .114));
+        vec3 paperC = pap / vec3(.94, .915, .855) * vec3(.93, .9, .83);
+        float ink = pow(clamp(1. - l, 0., 1.), 1.2) * (.82 + (pap.r - .5) * .7 + (pap.g - .5) * .3);
+        vec3 inkC = mix(paperC, vec3(.1, .09, .11), clamp(ink * 1.08, 0., 1.));
+        float k = mix(uInkNear, uInkFar, farK);
         c = mix(vec3(l), c, 1. - uWash * (1. - uNight * .4));          // wash the colour toward ink tones
         c = mix(c, c * c * (3. - 2. * c), .25);                           // a little more contrast, like ink on damp paper
         c *= mix(vec3(1.), pap / vec3(.94, .915, .855), .9);             // the paper shows through
+        c = mix(c, inkC, k);
         c = mix(c, uInk * mix(1., 2.2, uNight), edge * .78 * uLine);
         vec2 q = vUv - .5; c *= 1. - dot(q, q) * .55;
         c = mix(c, vec3(.92, .89, .82), uFade);

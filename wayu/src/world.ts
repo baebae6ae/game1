@@ -346,8 +346,9 @@ function buildMist(scene: THREE.Scene) {
     const t = tex(mistArt(sd), true); t.repeat.set(3, 9);
     const mat = new THREE.ShaderMaterial({
       uniforms: { uMap: { value: t }, uOp: { value: op }, uCol: { value: new THREE.Color(1, 1, 1) }, uOff: { value: new THREE.Vector2() } }, transparent: true, depthWrite: false,
-      vertexShader: 'varying vec2 vUv; varying float vD; void main(){ vUv = uv; vec4 mv = modelViewMatrix * vec4(position, 1.); vD = -mv.z; gl_Position = projectionMatrix * mv; }',
-      fragmentShader: 'uniform sampler2D uMap; uniform float uOp; uniform vec3 uCol; uniform vec2 uOff; varying vec2 vUv; varying float vD; void main(){ vec4 t = texture2D(uMap, vUv * vec2(3., 9.) + uOff); float a = t.a * uOp * smoothstep(18., 70., vD); if (a < .004) discard; gl_FragColor = vec4(uCol, a); }',
+      vertexShader: 'varying vec2 vUv; varying float vD; varying vec2 vW; void main(){ vUv = uv; vW = (modelMatrix * vec4(position, 1.)).xz; vec4 mv = modelViewMatrix * vec4(position, 1.); vD = -mv.z; gl_Position = projectionMatrix * mv; }',
+      // the bands stay over the highland: out beyond the cliffs they would slice the far peaks into stripes
+      fragmentShader: 'uniform sampler2D uMap; uniform float uOp; uniform vec3 uCol; uniform vec2 uOff; varying vec2 vUv; varying float vD; varying vec2 vW; void main(){ vec4 t = texture2D(uMap, vUv * vec2(3., 9.) + uOff); float a = t.a * uOp * smoothstep(18., 70., vD) * (1. - smoothstep(110., 165., length(vW))); if (a < .004) discard; gl_FragColor = vec4(uCol, a); }',
     });
     const m = new THREE.Mesh(new THREE.PlaneGeometry(WORLD * 2.4, WORLD * 2.4), mat);
     m.rotation.x = -Math.PI / 2; m.position.y = h; m.renderOrder = 5; m.userData.base = op; scene.add(m); layers.push(m);
