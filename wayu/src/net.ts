@@ -12,7 +12,7 @@ const MODES: Mode[] = ['walk', 'sit', 'boat'];
 const SERVER: string = (import.meta.env.VITE_WAYU_SERVER as string) || '';
 export const netAvailable = !!SERVER;
 
-type Other = { id: number; fig: Figure; st: PoseState; to: THREE.Vector3; toYaw: number; seen: number; boat: THREE.Group | null; bubble: HTMLElement; bubbleT: number };
+type Other = { id: number; blob: THREE.Mesh; fig: Figure; st: PoseState; to: THREE.Vector3; toYaw: number; seen: number; boat: THREE.Group | null; bubble: HTMLElement; bubbleT: number };
 
 /** onWelcome hears, once per connection, where everyone already on this highland is (for starting near someone) */
 export function buildNet(scene: THREE.Scene, look: Look, onCount: (n: number) => void, onWelcome?: (spots: { x: number; y: number; z: number; mode: Mode }[]) => void) {
@@ -25,14 +25,15 @@ export function buildNet(scene: THREE.Scene, look: Look, onCount: (n: number) =>
   function add(id: number, robe: number, sash: number, st: number[] | null) {
     if (others.has(id)) return;
     const fig = figure({ robe, sash }); scene.add(fig.root);
-    const o: Other = { id, fig, st: { pos: new THREE.Vector3(), yaw: 0, mode: 'walk', act: 'look', vel: 0, phase: 0, sitK: 0, napK: 0, eatT: 0, emote: null, emoteT: 0 }, to: new THREE.Vector3(), toYaw: 0, seen: performance.now(), boat: null, bubble: bubbleEl(), bubbleT: 0 };
+    const blob = new THREE.Mesh(blobGeo, blobMat); blob.rotation.x = -Math.PI / 2; scene.add(blob);
+    const o: Other = { id, blob, fig, st: { pos: new THREE.Vector3(), yaw: 0, mode: 'walk', act: 'look', vel: 0, phase: 0, sitK: 0, napK: 0, eatT: 0, emote: null, emoteT: 0 }, to: new THREE.Vector3(), toYaw: 0, seen: performance.now(), boat: null, bubble: bubbleEl(), bubbleT: 0 };
     fig.root.visible = false; others.set(id, o);
     if (st) place(o, st, true);
     onCount(others.size);
   }
   function remove(id: number) {
     const o = others.get(id); if (!o) return;
-    scene.remove(o.fig.root); if (o.boat) scene.remove(o.boat); o.bubble.remove(); others.delete(id); onCount(others.size);
+    scene.remove(o.fig.root); scene.remove(o.blob); if (o.boat) scene.remove(o.boat); o.bubble.remove(); others.delete(id); onCount(others.size);
   }
   function place(o: Other, st: number[], snap = false) {
     const [x, y, z, yaw, m, a] = st;
@@ -99,6 +100,7 @@ export function buildNet(scene: THREE.Scene, look: Look, onCount: (n: number) =>
         if (st.mode === 'boat') { if (!o.boat) { o.boat = boatMesh(); scene.add(o.boat); } o.boat.visible = true; o.boat.position.set(st.pos.x, st.pos.y - .05, st.pos.z); o.boat.rotation.y = st.yaw - Math.PI / 2; }
         else if (o.boat) o.boat.visible = false;
         o.fig.root.visible = before.distanceTo(camera.position) < 220;
+        o.blob.visible = o.fig.root.visible && st.mode !== 'boat'; o.blob.position.set(st.pos.x, o.to.y + .03, st.pos.z);
         // a phrase hangs above the head for a few seconds
         o.bubbleT = Math.max(0, o.bubbleT - dt); if (!o.bubbleT) o.bubble.classList.remove('on');
         place2d(o.bubble, v.copy(st.pos).setY(st.pos.y + 2.1 - st.sitK * .5), camera, w, h);
@@ -109,6 +111,7 @@ export function buildNet(scene: THREE.Scene, look: Look, onCount: (n: number) =>
   };
 }
 const pv = new THREE.Vector3();
+const blobGeo = new THREE.CircleGeometry(.45, 20), blobMat = new THREE.MeshBasicMaterial({ color: 0x1b1820, transparent: true, opacity: .18, depthWrite: false });
 function place2d(el: HTMLElement, at: THREE.Vector3, camera: THREE.Camera, w: number, h: number) {
   if (!el.classList.contains('on')) return;
   pv.copy(at).project(camera);

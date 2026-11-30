@@ -5,19 +5,19 @@ import * as THREE from 'three';
 import { paperArt } from './paint';
 import { tex } from './mats';
 
-export function buildPost(renderer: THREE.WebGLRenderer) {
+export function buildPost(renderer: THREE.WebGLRenderer, samples = 4) {
   const depthTexture = new THREE.DepthTexture(1, 1); depthTexture.type = THREE.UnsignedIntType;
-  const rt = new THREE.WebGLRenderTarget(1, 1, { samples: 4, depthTexture, type: THREE.HalfFloatType });
+  const rt = new THREE.WebGLRenderTarget(1, 1, { samples, depthTexture, type: THREE.HalfFloatType });
   rt.texture.colorSpace = THREE.LinearSRGBColorSpace;
   const paper = tex(paperArt(512, '#f0e9da'), true); paper.colorSpace = THREE.NoColorSpace;
   const mat = new THREE.ShaderMaterial({
     uniforms: {
       tCol: { value: rt.texture }, tDep: { value: depthTexture }, tPaper: { value: paper }, uRes: { value: new THREE.Vector2(1, 1) },
-      uNear: { value: .1 }, uFar: { value: 2000 }, uInk: { value: new THREE.Color(0x1b1820) }, uLine: { value: 1 }, uWash: { value: .45 }, uNight: { value: 0 }, uFade: { value: 0 },
+      uNear: { value: .1 }, uFar: { value: 2000 }, uInk: { value: new THREE.Color(0x1b1820) }, uLine: { value: 1 }, uWash: { value: .45 }, uNight: { value: 0 }, uFade: { value: 0 }, uFarInk: { value: .45 },
     },
     vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0., 1.); }',
     fragmentShader: `
-      uniform sampler2D tCol, tDep, tPaper; uniform vec2 uRes; uniform float uNear, uFar, uLine, uWash, uNight, uFade; uniform vec3 uInk; varying vec2 vUv;
+      uniform sampler2D tCol, tDep, tPaper; uniform vec2 uRes; uniform float uNear, uFar, uLine, uWash, uNight, uFade, uFarInk; uniform vec3 uInk; varying vec2 vUv;
       float lin(vec2 uv) { float d = texture2D(tDep, uv).r; return uNear * uFar / (uFar - d * (uFar - uNear)); }
       vec3 toS(vec3 c) { return mix(c * 12.92, 1.055 * pow(c, vec3(1. / 2.4)) - .055, step(.0031308, c)); }
       void main() {
@@ -34,7 +34,16 @@ export function buildPost(renderer: THREE.WebGLRenderer) {
         float cr = abs(dl + dr - 2. * d) / max(d, .5) + abs(du + dd - 2. * d) / max(d, .5);
         float edge = smoothstep(.06, .22, g * .7 + cr * .5) * (1. - smoothstep(40., 260., d)) * step(d, uFar * .4);
         edge *= .55 + .45 * smoothstep(.35, .75, pap.r + (pap.g - .5) * 2.);   // dry-brush breaks
-        vec3 c = toS(texture2D(tCol, uv).rgb);
+        // far away the scene turns into ink wash, as in a painting: colour drains, tones settle into a few soft
+        // shades of ink, and the wet edges bleed a little into the paper. Near things keep their colour.
+        float farK = smoothstep(90., 280., d) * step(d, uFar * .4) * uFarInk;
+        vec3 c = toS(texture2D(tCol, uv + wob * 2.5 * farK).rgb);
+        if (farK > .001) {
+          float fl = dot(c, vec3(.299, .587, .114)), grain = (pap.r - .5) * .35;
+          float f = fl * 4. + grain, tone = (floor(f) + smoothstep(.25, .75, fract(f))) / 4.;   // a few soft ink tones
+          vec3 ink = mix(vec3(.16, .15, .17), vec3(.95, .93, .88), clamp(mix(fl, tone, .4), 0., 1.));
+          c = mix(c, ink, farK);
+        }
         float l = dot(c, vec3(.299, .587, .114));
         c = mix(vec3(l), c, 1. - uWash * (1. - uNight * .4));          // wash the colour toward ink tones
         c = mix(c, c * c * (3. - 2. * c), .25);                           // a little more contrast, like ink on damp paper
@@ -51,6 +60,8 @@ export function buildPost(renderer: THREE.WebGLRenderer) {
   const ocam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
   return {
     mat,
+    /** fewer samples cost less (battery-saving mode) */
+    setSamples(n: number) { if (rt.samples !== n) { rt.samples = n; rt.dispose(); } },
     setSize(w: number, h: number, dpr: number) { rt.setSize(Math.floor(w * dpr), Math.floor(h * dpr)); mat.uniforms.uRes.value.set(Math.floor(w * dpr), Math.floor(h * dpr)); },
     render(scene: THREE.Scene, cam: THREE.PerspectiveCamera) {
       mat.uniforms.uNear.value = cam.near; mat.uniforms.uFar.value = cam.far;

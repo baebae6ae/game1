@@ -10,6 +10,8 @@ export const U = {
   pScreen: { value: new THREE.Vector2(-999, -999) },
   pDepth: { value: 0 },
   res: { value: new THREE.Vector2(1, 1) },
+  /** grass, flowers and reeds farther than this shrink away (lower in battery-saving mode) */
+  cullSmall: { value: 170 },
 };
 
 export function tex(c: HTMLCanvasElement, repeat = false) {
@@ -33,15 +35,17 @@ export function snowy<T extends THREE.Material>(m: T, k = 1): T {
 
 /** Cylindrical billboards, one draw call per picture: every instance turns to face the camera around its own
  *  vertical axis and sways with the wind; tufts between the camera and the walker dissolve. */
-export function billboardMat(t: THREE.Texture, sway = 1) {
+export function billboardMat(t: THREE.Texture, sway = 1, small = false) {
   const m = new THREE.MeshBasicMaterial({ map: t, alphaTest: .45, side: THREE.DoubleSide });
   (m as any).alphaToCoverage = true;
   m.onBeforeCompile = sh => {
-    Object.assign(sh.uniforms, { uTime: U.time, uWind: U.wind, uSway: { value: sway }, uPS: U.pScreen, uPD: U.pDepth, uRes: U.res });
-    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nuniform float uTime, uWind, uSway;\nvarying float vDepth;')
+    Object.assign(sh.uniforms, { uTime: U.time, uWind: U.wind, uSway: { value: sway }, uPS: U.pScreen, uPD: U.pDepth, uRes: U.res, uCull: small ? U.cullSmall : { value: 1e5 } });
+    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nuniform float uTime, uWind, uSway, uCull;\nvarying float vDepth;')
       .replace('#include <project_vertex>', `
         vec3 c = (instanceMatrix * vec4(0., 0., 0., 1.)).xyz;
         float sx = length(instanceMatrix[0].xyz), sy = length(instanceMatrix[1].xyz);
+        // small plants far away shrink to nothing (they would be a pixel or two, lost in the haze anyway)
+        float keep = 1. - smoothstep(uCull * .7, uCull, distance(c.xz, cameraPosition.xz)); sx *= keep; sy *= keep;
         vec3 camR = normalize(vec3(viewMatrix[0][0], 0., viewMatrix[2][0]) + 1e-5);
         float h = max(position.y, 0.);
         float sw = (sin(uTime * 1.3 + c.x * .37 + c.z * .21) * .7 + sin(uTime * 2.9 + c.z * .5) * .3) * uWind * uSway * h * h * .6;
@@ -56,7 +60,7 @@ export function billboardMat(t: THREE.Texture, sway = 1) {
         if (vDepth < uPD - 1.5 && length(gl_FragCoord.xy - uPS) < uRes.y * .12) discard;
         #include <alphatest_fragment>`);
   };
-  m.customProgramCacheKey = () => 'bb';
+  m.customProgramCacheKey = () => 'bb' + (small ? 's' : '');
   return m;
 }
 export const unitPlane = (() => { const g = new THREE.PlaneGeometry(1, 1); g.translate(0, .5, 0); return g; })();

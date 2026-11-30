@@ -9,23 +9,23 @@ import { billboardMat, unitPlane, tex } from './mats';
 import { ledges, blockers } from './world';
 import { srand, rnd, rr, TAU } from './util';
 
-type Kind = { paint: (season: Season) => HTMLCanvasElement; sway: number; items: { x: number; y: number; z: number; w: number; h: number }[] };
+type Kind = { paint: (season: Season) => HTMLCanvasElement; sway: number; small?: boolean; items: { x: number; y: number; z: number; w: number; h: number }[] };
 
 export function buildFlora(scene: THREE.Scene) {
   const kinds: Kind[] = [];
-  const kind = (paint: Kind['paint'], sway: number) => { const k: Kind = { paint, sway, items: [] }; kinds.push(k); return k; };
+  const kind = (paint: Kind['paint'], sway: number, small = false) => { const k: Kind = { paint, sway, small, items: [] }; kinds.push(k); return k; };
   const pines = [0, 1, 2, 3].map(i => kind(s => pineArt(i * 41 + 3, s), .25));
   const maples = [0, 1, 2].map(i => kind(s => mapleArt(i * 17 + 2, s, 'maple'), .35));
   const ginkgo = kind(s => mapleArt(91, s, 'ginkgo'), .35);
   const cherry = [0, 1, 2].map(i => kind(s => mapleArt(i * 23 + 7, s, 'cherry'), .35));
   const plum = [0, 1].map(i => kind(s => mapleArt(i * 29 + 11, s, 'plum'), .3));
   const bamboo = [0, 1, 2].map(i => kind(s => bambooArt(i * 13 + 1, s), .22));
-  const grass = [0, 1, 2, 3].map(i => kind(s => grassArt(i * 7 + 1, s), 1.6));
-  const shrub = [0, 1].map(i => kind(s => shrubArt(i * 5 + 3, s), .8));
-  const reeds = [0, 1].map(i => kind(s => grassArt(i * 11 + 50, s === 'summer' ? 'spring' : s === 'spring' ? 'summer' : s), 1.4));
-  const flA = [0, 1, 2].map(i => kind(s => flowerArt(i * 13 + 5, 'a', s), 1.5));
-  const flB = [0, 1, 2].map(i => kind(s => flowerArt(i * 17 + 9, 'b', s), 1.5));
-  const lotus = [0, 1].map(i => kind(s => lotusArt(i * 7 + 3, s), .4));
+  const grass = [0, 1, 2, 3].map(i => kind(s => grassArt(i * 7 + 1, s), 1.6, true));
+  const shrub = [0, 1].map(i => kind(s => shrubArt(i * 5 + 3, s), .8, true));
+  const reeds = [0, 1].map(i => kind(s => grassArt(i * 11 + 50, s === 'summer' ? 'spring' : s === 'spring' ? 'summer' : s), 1.4, true));
+  const flA = [0, 1, 2].map(i => kind(s => flowerArt(i * 13 + 5, 'a', s), 1.5, true));
+  const flB = [0, 1, 2].map(i => kind(s => flowerArt(i * 17 + 9, 'b', s), 1.5, true));
+  const lotus = [0, 1].map(i => kind(s => lotusArt(i * 7 + 3, s), .4, true));
   const pick = <T,>(a: T[]) => a[Math.floor(rnd() * a.length)];
   const near = (x: number, z: number, px: number, pz: number, r: number) => (x - px) ** 2 + (z - pz) ** 2 < r * r;
   const nearPav = (x: number, z: number, r: number) => PAVS.some(p => near(x, z, p.x, p.z, r));
@@ -102,7 +102,7 @@ export function buildFlora(scene: THREE.Scene) {
   const m4 = new THREE.Matrix4(), c = new THREE.Color();
   for (const k of kinds) {
     if (!k.items.length) continue;
-    const t = tex(k.paint('spring')), mat = billboardMat(t, k.sway);
+    const t = tex(k.paint('spring')), mat = billboardMat(t, k.sway, k.small);
     const mesh = new THREE.InstancedMesh(unitPlane, mat, k.items.length); mesh.frustumCulled = false;
     k.items.forEach((it, i) => { m4.makeScale(it.w, it.h, 1); m4.setPosition(it.x, it.y, it.z); mesh.setMatrixAt(i, m4); const v = .86 + rnd() * .2; mesh.setColorAt(i, c.setRGB(v, v, v * .98)); });
     scene.add(mesh); meshes.push({ k, mesh, t });

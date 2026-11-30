@@ -1,7 +1,7 @@
 // Sky, light and air through the day: a paper sky with a red sun (as in 일월오봉도) or a pale moon,
 // three rings of far 청록 peaks fading into the haze, slow clouds, stars, and the fog that turns distance into paper.
 import * as THREE from 'three';
-import { peaksArt, mistArt, sunArt, moonArt } from './paint';
+import { peaksArt, mistArt, sunArt, moonArt, inkHillsArt } from './paint';
 import { tex } from './mats';
 import { lerp, clamp, smooth, TAU, srand, rnd } from './util';
 
@@ -55,8 +55,13 @@ export function buildSky(scene: THREE.Scene) {
   const rings = ([[560, 230, -30, 7, 11, '#3f6c66', '#b8cbbf', .62], [460, 150, -22, 9, 14, '#4b7a70', '#c0d0c2', .42], [370, 95, -14, 11, 18, '#2f5650', '#a9bcb0', .22]] as [number, number, number, number, number, string, string, number][])
     .map(([r, h, y, sd, n, top, bot, haze]) => {
       const t = tex(peaksArt(sd, n, top, bot, true)); t.wrapS = THREE.RepeatWrapping;
-      const m = new THREE.Mesh(new THREE.CylinderGeometry(r, r, h, 64, 1, true), ringMat(t)); m.position.y = y + h / 2; m.rotation.y = sd; m.renderOrder = -8; m.userData.haze = haze; scene.add(m); return m;
+      const m = new THREE.Mesh(new THREE.CylinderGeometry(r, r, h, 64, 1, true), ringMat(t)); m.position.y = y + h / 2; m.rotation.y = sd; m.renderOrder = -9 + (600 - r) / 1000; m.userData.haze = haze; scene.add(m); return m;
     });
+  // and between them, a faint ring of ink-washed hills in the manner of 잔영's painted backdrops
+  {
+    const t = tex(inkHillsArt(4.2, .75)); t.wrapS = THREE.RepeatWrapping;
+    const m = new THREE.Mesh(new THREE.CylinderGeometry(415, 415, 90, 64, 1, true), ringMat(t)); m.position.y = -32 + 45; m.rotation.y = 2.3; m.renderOrder = -9 + (600 - 415) / 1000; m.userData.haze = .5; scene.add(m); rings.splice(1, 0, m);
+  }
   const ct = tex(mistArt(31), true); ct.repeat.set(3, 1);
   const clouds = new THREE.Mesh(new THREE.CylinderGeometry(330, 330, 70, 48, 1, true), new THREE.MeshBasicMaterial({ map: ct, transparent: true, opacity: .7, side: THREE.BackSide, fog: false, depthWrite: false }));
   clouds.position.y = 40; clouds.renderOrder = -7; scene.add(clouds);

@@ -278,3 +278,21 @@ export function lotusArt(seed: number, season: Season) {
   if (season === 'autumn') { const x = 60, y = 50; g.strokeStyle = '#6a5a3a'; g.lineWidth = 2; g.beginPath(); g.moveTo(x, 128); g.quadraticCurveTo(x + 6, 90, x + 4, y); g.stroke(); g.fillStyle = '#6a5a3a'; g.beginPath(); g.ellipse(x + 4, y, 9, 6, 0, 0, TAU); g.fill(); }
   return c;
 }
+
+/** ink-wash hills as in 잔영's backdrops: soft dark washes that fade downward, with short vertical brush marks on the ridges */
+export function inkHillsArt(seed: number, alpha: number, w = 4096, h = 512) {
+  const [c, g] = canvas(w, h); srand(seed);
+  const pts: [number, number][] = [];
+  for (let x = 0; x <= w; x += 8) {
+    const t = x / w * TAU; let y = Math.sin(t * 3 + seed) * .55 + Math.sin(t * 7 + seed * 1.7) * .28 + Math.sin(t * 15 + seed * 3.1) * .12 + Math.sin(t * 31 + seed) * .05;
+    y = Math.pow(Math.abs(y), .8) * Math.sign(y); pts.push([x, h * .58 - y * h * .3]);
+  }
+  for (let p = 0; p < 4; p++) {
+    g.beginPath(); g.moveTo(0, h); pts.forEach(([x, y]) => g.lineTo(x, y + p * 6)); g.lineTo(w, h); g.closePath();
+    const gr = g.createLinearGradient(0, h * .15, 0, h); gr.addColorStop(0, `rgba(18,16,22,${alpha * (p ? .35 : .6)})`); gr.addColorStop(.5, `rgba(30,28,36,${alpha * .28})`); gr.addColorStop(1, 'rgba(30,28,36,0)');
+    g.fillStyle = gr; g.fill();
+  }
+  g.strokeStyle = `rgba(18,16,22,${alpha * .5})`; g.lineWidth = 2;
+  for (let i = 0; i < pts.length; i += 3) { const [x, y] = pts[i]; if (rnd() < .5) continue; g.beginPath(); g.moveTo(x, y); g.lineTo(x + (rnd() - .5) * 20, y + 20 + rnd() * 70); g.stroke(); }
+  return c;
+}

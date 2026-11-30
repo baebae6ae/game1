@@ -23,11 +23,15 @@ import { $, clamp, damp, angDiff, smooth } from './util';
 // ------------------------------------------------------------ renderer and scene
 const app = $('#app'), cv = $<HTMLCanvasElement>('#gl');
 const coarse = matchMedia('(pointer:coarse)').matches;
-const renderer = new THREE.WebGLRenderer({ canvas: cv, antialias: false, powerPreference: 'high-performance' });
-renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+/** 'saver' (phones by default): 30 frames a second (20 while sitting), ~70% resolution, no cast shadows,
+ *  small plants only near by, lighter anti-aliasing. 'high': everything at full. */
+type Quality = 'saver' | 'high';
+let quality: Quality = (() => { try { const q = JSON.parse(localStorage.getItem('wayu.v2') || '{}').quality; if (q === 'saver' || q === 'high') return q; } catch { /* nothing saved */ } return coarse ? 'saver' : 'high'; })();
+const renderer = new THREE.WebGLRenderer({ canvas: cv, antialias: false, powerPreference: quality === 'saver' ? 'low-power' : 'high-performance' });
+renderer.shadowMap.enabled = quality === 'high'; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 const scene = new THREE.Scene();
 const camera = new THREE.PerspectiveCamera(48, 16 / 9, .1, 2400);
-const post = buildPost(renderer);
+const post = buildPost(renderer, quality === 'saver' ? 2 : 4);
 const sky = buildSky(scene);
 if (coarse) sky.dir.shadow.mapSize.set(1024, 1024);
 const world = buildWorld(scene);
@@ -61,7 +65,7 @@ const fx = buildFx(scene);
 const food = buildFood(scene);
 let DPR = 1;
 function resize() {
-  const w = innerWidth, h = innerHeight; DPR = Math.min(devicePixelRatio || 1, coarse ? 1.5 : 1.75);
+  const w = innerWidth, h = innerHeight; DPR = Math.min(devicePixelRatio || 1, coarse ? 1.5 : 1.75) * (quality === 'saver' ? .7 : 1); DPR = Math.max(DPR, .75);
   renderer.setPixelRatio(DPR); renderer.setSize(w, h, false); post.setSize(w, h, DPR);
   camera.aspect = w / h; camera.fov = w < h ? 62 : 48; camera.updateProjectionMatrix(); U.res.value.set(w * DPR, h * DPR);
 }
@@ -72,8 +76,8 @@ cv.addEventListener('webglcontextrestored', () => location.reload(), false);
 
 // ------------------------------------------------------------ remembered between visits: where you were, and how you like it
 const KEY = 'wayu.v2';
-const save: { pos: { x: number; z: number; yaw: number } | null; season: Season; weather: Weather; hour: number; flow: number; line: number; music: boolean; sound: boolean; seen: boolean; together: boolean; volume: number } =
-  { pos: null, season: 'spring', weather: 'clear', hour: 7.2, flow: 1, line: 1, music: true, sound: true, seen: false, together: true, volume: .6 };
+const save: { pos: { x: number; z: number; yaw: number } | null; season: Season; weather: Weather; hour: number; flow: number; line: number; music: boolean; sound: boolean; seen: boolean; together: boolean; volume: number; quality: Quality } =
+  { pos: null, season: 'spring', weather: 'clear', hour: 7.2, flow: 1, line: 1, music: true, sound: true, seen: false, together: true, volume: .6, quality };
 try { Object.assign(save, JSON.parse(localStorage.getItem(KEY) || '{}')); } catch { /* private mode or nothing saved */ }
 function store() {
   if (screen === 'walk' && walker.s.mode !== 'boat') save.pos = { x: walker.s.pos.x, z: walker.s.pos.z, yaw: walker.s.yaw };
@@ -144,7 +148,7 @@ cv.addEventListener('wheel', e => { e.preventDefault(); cam.tDist = clamp(cam.tD
 function toast(k: string, t: string, ms = 3200) { $('#toastK').textContent = k; $('#toastT').textContent = t; $('#toast').classList.add('on'); clearTimeout(toastTO); toastTO = window.setTimeout(() => $('#toast').classList.remove('on'), ms); }
 function seg(id: string, attr: string, val: string) { document.querySelectorAll<HTMLButtonElement>(`#${id} button`).forEach(b => b.setAttribute('aria-pressed', String(b.dataset[attr] === val))); }
 function syncPanel() {
-  seg('flowSeg', 'flow', String(flow)); seg('seasonSeg', 'season', season); seg('weatherSeg', 'weather', weather); seg('musicSeg', 'music', musicIsOn() ? '1' : '0'); seg('lineSeg', 'line', String(save.line)); seg('togetherSeg', 'together', save.together ? '1' : '0');
+  seg('flowSeg', 'flow', String(flow)); seg('seasonSeg', 'season', season); seg('weatherSeg', 'weather', weather); seg('musicSeg', 'music', musicIsOn() ? '1' : '0'); seg('lineSeg', 'line', String(save.line)); seg('togetherSeg', 'together', save.together ? '1' : '0'); seg('qualitySeg', 'quality', quality);
   ($('#hour') as HTMLInputElement).value = String(hour);
   ($('#vol') as HTMLInputElement).value = String(Math.round(save.volume * 100)); $('#volOut').textContent = String(Math.round(save.volume * 100));
 }
@@ -160,6 +164,7 @@ $('#timePanel').addEventListener('click', e => {
   if (b.dataset.music) { setMusic(b.dataset.music === '1'); save.music = musicIsOn(); }
   if (b.dataset.line) save.line = +b.dataset.line;
   if (b.dataset.reset) { if (confirm('저장된 자리와 설정을 지우고 처음부터 시작할까요?')) { try { localStorage.removeItem(KEY); localStorage.removeItem('wayu.look'); } catch { /* blocked */ } location.reload(); } return; }
+  if (b.dataset.quality) { setQuality(b.dataset.quality as Quality); toast('', quality === 'saver' ? '절전 모드: 배터리를 아낍니다' : '고화질', 1800); }
   if (b.dataset.together) { save.together = b.dataset.together === '1'; net.setEnabled(save.together); toast('', save.together ? '함께 걷는다' : '홀로 걷는다', 1800); }
   store(); syncPanel();
 });
@@ -314,8 +319,11 @@ function report(e: unknown) {
 }
 addEventListener('error', e => report((e as ErrorEvent).error || (e as ErrorEvent).message));
 addEventListener('unhandledrejection', e => report((e as PromiseRejectionEvent).reason));
-function frame() {
+let lastDraw = 0;
+function frame(now: number) {
   requestAnimationFrame(frame);
+  // in battery-saving mode draw at most 30 times a second, 20 while sitting still
+  if (quality === 'saver') { const gap = 1000 / (walker.s.mode === 'sit' ? 20 : 30) - 2; if (now - lastDraw < gap) return; lastDraw = now; }
   guard(tick);
   guard(() => post.render(scene, camera));
   if (pendingPhoto) { pendingPhoto = false; guard(photo); }
@@ -454,7 +462,18 @@ function homeSpot() {
 if (save.seen) $('#startBtn').textContent = '다시 거닐기';
 camera.position.set(0, 60, 160); syncPanel();
 $('#soundBtn').setAttribute('aria-pressed', String(save.sound));
-frame();
+requestAnimationFrame(frame);
+
+// ------------------------------------------------------------ quality
+function setQuality(q: Quality) {
+  quality = q; save.quality = q; store();
+  renderer.shadowMap.enabled = q === 'high'; sky.dir.castShadow = q === 'high';
+  scene.traverse(o => { const mm = (o as THREE.Mesh).material as THREE.Material | THREE.Material[] | undefined; if (mm) (Array.isArray(mm) ? mm : [mm]).forEach(x => x.needsUpdate = true); });
+  post.setSamples(q === 'saver' ? 2 : 4);
+  U.cullSmall.value = q === 'saver' ? 60 : 170;
+  resize(); syncPanel();
+}
+sky.dir.castShadow = quality === 'high'; U.cullSmall.value = quality === 'saver' ? 60 : 170;
 
 // a handle for scripted checks during development only
-if (import.meta.env.DEV) (window as any).__wayu = { renderer, walker, cam, life, food, setSeason, setWeather, setHour: (h: number) => { hour = h; }, setFlow: (f: number) => { flow = f; }, pastime, floorY, pavs: PAVS, use, store, blockers, scene, beacons, net };
+if (import.meta.env.DEV) (window as any).__wayu = { renderer, walker, cam, life, food, setSeason, setWeather, setHour: (h: number) => { hour = h; }, setFlow: (f: number) => { flow = f; }, pastime, floorY, pavs: PAVS, use, store, blockers, scene, beacons, net, setQuality, post };
