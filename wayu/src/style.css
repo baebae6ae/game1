@@ -54,14 +54,23 @@ kbd{font-family:var(--f-body);font-size:11px;color:var(--ink);background:var(--p
 .acts button{display:flex;align-items:center;gap:6px;border:1px solid var(--line);background:var(--glass);border-radius:4px 2px 6px 2px;padding:5px 12px 5px 7px;font-size:14px;backdrop-filter:blur(4px)}
 .acts button[aria-pressed="true"]{background:var(--ink);color:var(--paper)}
 .acts button[aria-pressed="true"] kbd{background:var(--ink2);color:var(--paper);border-color:transparent}
-.poem{position:absolute;right:max(22px,env(safe-area-inset-right,0px));top:50%;transform:translate(10px,-50%);max-width:min(420px,80vw);padding:22px 30px 20px;background:linear-gradient(var(--glass),rgba(235,227,209,.94));border:1px solid var(--line);border-radius:3px;box-shadow:0 0 0 6px rgba(235,227,209,.35);opacity:0;transition:opacity 1s,transform 1s;text-align:left}
+.poem{position:absolute;right:max(22px,env(safe-area-inset-right,0px));top:50%;transform:translate(10px,-50%);width:max-content;max-width:min(560px,46vw);padding:20px 28px 18px;background:linear-gradient(var(--glass),rgba(235,227,209,.94));border:1px solid var(--line);border-radius:3px;box-shadow:0 0 0 6px rgba(235,227,209,.35);opacity:0;pointer-events:none;transition:opacity 1s,transform 1s;text-align:left}
 .poem.on{opacity:1;transform:translate(0,-50%)}
 .poem small{display:block;font-size:12px;color:var(--mute);letter-spacing:.3em;margin-bottom:6px}
-.poem p{margin:0;font-family:var(--f-brush);font-size:clamp(28px,3.4vw,40px);line-height:1.35}
+.poem p{margin:0;font-family:var(--f-brush);font-size:clamp(24px,2.6vw,34px);line-height:1.3;word-break:keep-all}
+/* a line (장) wraps only between its two halves (구); the second half hangs indented */
+.poem .jang{display:block;padding-left:1em;text-indent:-1em;margin-bottom:.12em}
+.poem .gu{white-space:nowrap}
 .poem p i{font-style:normal;opacity:0;transition:opacity .5s}
 .poem p i.on{opacity:1}
-.poem .seal{position:absolute;right:14px;bottom:14px;margin:0;font-size:12px;padding:4px}
-@media (max-width:700px){.poem{top:22%;right:50%;transform:translate(50%,-50%)}.poem.on{transform:translate(50%,-50%)}}
+.poem cite{display:block;margin-top:10px;text-align:right;font-style:normal;font-size:14px;color:var(--ink2);opacity:0;transition:opacity 1.2s}
+.poem cite.on{opacity:1}
+@media (max-width:700px){
+  .poem{top:max(64px,calc(env(safe-area-inset-top,0px) + 56px));right:auto;left:50%;transform:translate(-50%,6px);width:max-content;max-width:calc(100vw - 28px);padding:14px 18px 12px}
+  .poem.on{transform:translate(-50%,0)}
+  .poem p{font-size:clamp(21px,6.2vw,28px)}
+}
+@media (max-height:520px) and (min-width:701px){.poem p{font-size:clamp(18px,2.2vw,26px)}.poem{padding:12px 18px}}
 
 /* screens */
 .screen{position:absolute;inset:0;display:none;flex-direction:column;align-items:center;justify-content:center;gap:14px;text-align:center;padding:24px}

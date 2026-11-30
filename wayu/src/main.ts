@@ -181,12 +181,24 @@ function pastime(a: Act) {
 }
 function standUp() { walker.stand(); setZither(false); hidePoem(); }
 let poemTO = 0;
+/** copy out a classical 시조 stroke by stroke: each line (장) is a block, its two halves (구) never break inside */
 function showPoem() {
-  const lines = pickPoem(season, hour, weather), el = $('#poemT'); el.innerHTML = ''; clearTimeout(poemTO);
+  const p = walker.s.pos, nearWater = Math.abs(p.x - rx(p.z)) < 25 || Math.hypot((p.x - LAKE.x) / LAKE.rx, (p.z - LAKE.z) / LAKE.rz) < 1.6;
+  const sj = pickPoem(season, hour, nearWater), el = $('#poemT'), src = $('#poemSrc'); el.innerHTML = ''; clearTimeout(poemTO);
+  src.textContent = `— ${sj.by}${sj.title ? `, 「${sj.title}」` : ''}`; src.classList.remove('on');
   $('#poem').classList.add('on');
   const chars: HTMLElement[] = [];
-  lines.forEach((ln, i) => { const row = document.createElement('span'); row.className = 'ln'; for (const ch of ln) { const c = document.createElement('i'); c.textContent = ch; row.appendChild(c); if (ch !== ' ') chars.push(c); } el.appendChild(row); if (i < lines.length - 1) el.appendChild(document.createElement('br')); });
-  let k = 0; const next = () => { if (k >= chars.length) return; chars[k++].classList.add('on'); if (k % 3 === 1) sfx.brush(); poemTO = window.setTimeout(next, 260 + Math.random() * 160); };
+  for (const line of sj.lines) {
+    const jang = document.createElement('span'); jang.className = 'jang';
+    line.split(' / ').forEach((half, h) => {
+      if (h) jang.appendChild(document.createTextNode(' '));
+      const gu = document.createElement('span'); gu.className = 'gu';
+      for (const ch of half) { const c = document.createElement('i'); c.textContent = ch; gu.appendChild(c); if (ch !== ' ') chars.push(c); }
+      jang.appendChild(gu);
+    });
+    el.appendChild(jang);
+  }
+  let k = 0; const next = () => { if (k >= chars.length) { src.classList.add('on'); return; } chars[k++].classList.add('on'); if (k % 3 === 1) sfx.brush(); poemTO = window.setTimeout(next, 220 + Math.random() * 140); };
   poemTO = window.setTimeout(next, 600);
 }
 function hidePoem() { clearTimeout(poemTO); $('#poem').classList.remove('on'); }
