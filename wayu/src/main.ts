@@ -145,9 +145,10 @@ addEventListener('pointermove', e => {
   if (joy.on && e.pointerId === joy.id) { joy.dx = clamp((e.clientX - joy.x) / 50, -1.3, 1.3); joy.dy = clamp((e.clientY - joy.y) / 50, -1.3, 1.3); $('#knob').style.transform = `translate(${joy.dx * 34}px,${joy.dy * 34}px)`; return; }
   const p = drag.get(e.pointerId); if (!p) return;
   if (drag.size === 2) { const [a, b] = [...drag.values()]; p.x = e.clientX; p.y = e.clientY; const d = Math.hypot(a.x - b.x, a.y - b.y); if (pinch0) cam.tDist = clamp(cam.tDist * pinch0 / d, 2.5, 40); pinch0 = d; return; }
-  // 'grab' (default): the landscape follows the finger; 'look': the view turns the way the finger goes, like turning one's head
-  const dir = save.look === 'look' ? 1 : -1;
-  cam.tYaw -= dir * (e.clientX - p.x) * .006; cam.tPitch = clamp(cam.tPitch + dir * (e.clientY - p.y) * .004, -.05, 1.25); p.x = e.clientX; p.y = e.clientY; cam.lastTouch = tNow;
+  // 'grab' (default): the ground under the finger follows it, the camera swinging round the walker;
+  // 'look': the opposite on both axes, like turning one's head toward where the finger goes
+  const dir = save.look === 'look' ? -1 : 1;
+  cam.tYaw -= dir * (e.clientX - p.x) * .006; cam.tPitch = clamp(cam.tPitch - dir * (e.clientY - p.y) * .004, -.05, 1.25); p.x = e.clientX; p.y = e.clientY; cam.lastTouch = tNow;
 }, true);
 const up = (e: PointerEvent) => { if (joy.on && e.pointerId === joy.id) releaseJoy(); drag.delete(e.pointerId); pinch0 = 0; };
 for (const t of ['pointerup', 'pointercancel'] as const) addEventListener(t, up, true);
