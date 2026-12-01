@@ -495,7 +495,7 @@ function tick() {
   let ev: string[] = []; guard(() => { ev = life.update(dt, tNow, p, walking && walker.s.running, nightK, weather !== 'rain' && weather !== 'snow', season); });
   if (walking) for (const e of ev) if (e === 'crane-fly') { sfx.flutter(); setTimeout(() => sfx.crane(), 500); }
   guard(() => food.update(dt, tNow));
-  guard(() => net.update(dt, tNow, walker.s, camera, innerWidth, innerHeight));
+  guard(() => net.update(dt, tNow, walker.s, camera, innerWidth, innerHeight, screen === 'walk'));
   // pavilions where someone sits (anyone, me included) light a lantern and send up tea smoke
   guard(() => beacons.update(dt, tNow, walker.s.mode === 'sit' ? [...net.sitters(), walker.s.pos] : net.sitters(), sky.st.light, nightK, U.wind.value));
 

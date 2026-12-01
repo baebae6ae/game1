@@ -25,7 +25,7 @@ export function buildNet(scene: THREE.Scene, look: Look & { na: number; nb: numb
   const layer = document.getElementById('bubbles')!;
   let ws: WebSocket | null = null, want = false, room: string | number = 1, hiddenT = 0, retry = 0, retryT = 0, myId = 0, lastSend = 0, lastSent = '';
   const myBubble = bubbleEl(); let myBubbleT = 0;
-  // my own label, so I know what the others see me as (only while someone is here)
+  // my own label, so I know what the others see me as (whenever I am walking)
   const myTag = document.createElement('div'); myTag.className = 'nametag me'; layer.appendChild(myTag);
   const label = (na: number, nb: number, ty: number) => nameOf?.(na, nb, ty) || nickName(na, nb);
 
@@ -102,7 +102,7 @@ export function buildNet(scene: THREE.Scene, look: Look & { na: number; nb: numb
     sitters: () => [...others.values()].filter(o => o.st.mode === 'sit').map(o => o.to),
     greet(k: number) { send({ t: 'e', k }); },
     phrase(k: number) { send({ t: 's', k }); say({ bubble: myBubble }, k); myBubbleT = 4.5; },
-    update(dt: number, t: number, me: { pos: THREE.Vector3; yaw: number; mode: Mode; act: Act; vel: number }, camera: THREE.Camera, w: number, h: number) {
+    update(dt: number, t: number, me: { pos: THREE.Vector3; yaw: number; mode: Mode; act: Act; vel: number }, camera: THREE.Camera, w: number, h: number, showMine = false) {
       if (want && !ws && performance.now() > retryT) connect();
       // my own state: a few times a second while moving, a quiet heartbeat while still
       const now = performance.now(), msg = { t: 'p', x: +me.pos.x.toFixed(2), y: +me.pos.y.toFixed(2), z: +me.pos.z.toFixed(2), yaw: +me.yaw.toFixed(3), m: MODES.indexOf(me.mode), a: ACTS.indexOf(me.act) };
@@ -132,7 +132,7 @@ export function buildNet(scene: THREE.Scene, look: Look & { na: number; nb: numb
       }
       myBubbleT = Math.max(0, myBubbleT - dt); if (!myBubbleT) myBubble.classList.remove('on');
       const mine = '나 · ' + nickName(look.na, look.nb); if (myTag.textContent !== mine) myTag.textContent = mine;
-      myTag.classList.toggle('on', others.size > 0 && !myBubbleT && me.mode !== 'boat');
+      myTag.classList.toggle('on', showMine && !myBubbleT && me.mode !== 'boat');
       place2d(myTag, v.copy(me.pos).setY(me.pos.y + 1.95 - (me.mode === 'walk' ? 0 : .5)), camera, w, h);
       place2d(myBubble, v.copy(me.pos).setY(me.pos.y + 2.1 - (me.mode === 'walk' ? 0 : .5)), camera, w, h);
     },
