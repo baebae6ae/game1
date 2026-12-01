@@ -145,6 +145,12 @@ kbd{font-family:var(--f-body);font-size:11px;color:var(--ink);background:var(--p
 .where span{font-size:13px;color:var(--ink2)}
 .compat .stars{color:var(--seal);letter-spacing:.2em;font-size:13px}
 .compat p{margin:0;font-size:14px;color:var(--ink2)}
+.compat p.why{color:var(--ink);font-size:15px}
+.compat .meet{margin-top:6px;padding:8px 10px;border:1px dashed var(--line);border-radius:4px;display:flex;flex-direction:column;gap:1px}
+.compat .meet b{font-size:24px;color:var(--seal)}
+.compat .meet span{font-size:12px;color:var(--mute)}
+.myname{display:flex;align-items:center;gap:8px;border-top:1px solid var(--line);padding-top:8px;font-size:13px;color:var(--mute)}
+.myname input{flex:1;min-width:0;font:16px "Gowun Batang",serif;color:var(--ink);background:rgba(255,255,255,.45);border:1px solid var(--line);border-radius:3px;padding:5px 8px}
 .rbtns{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:4px}
 .rbtns .go{font-size:28px;padding:8px 26px 6px;margin:0}
 .rbtns .go2{font-size:22px;padding:6px 16px 4px}

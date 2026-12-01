@@ -77,17 +77,59 @@ const PAIR_WORDS: { title: string; text: string }[][] = [
     { title: '서로의 봄', text: '서로에게 봄 같은 사람이에요. 함께 있으면 꽃이 피듯 마음이 환해져요.' },
   ],
 ];
-export function compat(a: WType, b: WType) {
-  if (a.id === b.id) return { tier: 4, title: '거울 같은 벗', text: `둘 다 「${a.name}」. 말하지 않아도 같은 풍경을 보고 있어요. 같은 자리, 같은 시간에 만나요.` };
+// ------------------------------------------------------------ words for seasons, hours, weather (cards, toasts, pairs)
+export const SEASON_K: Record<Season, string> = { spring: '봄', summer: '여름', autumn: '가을', winter: '겨울' };
+export const WEATHER_K: Record<Weather, string> = { clear: '맑은 날', cloudy: '흐린 날', mist: '안개 낀 날', rain: '비 오는 날', snow: '눈 오는 날' };
+export const hourK = (h: number) => h < 4.5 ? '깊은 밤' : h < 6.2 ? '새벽' : h < 9 ? '아침' : h < 11.5 ? '오전' : h < 13.5 ? '한낮' : h < 17 ? '오후' : h < 19.2 ? '해질녘' : h < 21.5 ? '저녁' : '밤';
+const ACT_DOING: Record<Act, string> = { look: '풍경을 바라보는', tea: '차를 끓이는', zither: '거문고를 타는', poem: '시를 읊는', book: '책을 읽는', nap: '낮잠을 자는' };
+const ACT_LIKE: Record<Act, string> = { look: '풍경 바라보기를', tea: '차 한 잔을', zither: '거문고 소리를', poem: '시 한 수를', book: '책 읽기를', nap: '낮잠을' };
+const ELEM_BOTH: Record<Elem, string> = { water: '둘 다 물가를 좋아해서, 물소리만 있으면 말이 없어도 편해요.', peak: '둘 다 높은 곳을 좋아해서, 나란히 서서 같은 먼 산을 바라봐요.', bloom: '둘 다 꽃길을 좋아해서, 걷다 보면 발길이 자꾸 겹쳐요.' };
+const SEASONS: Season[] = ['spring', 'summer', 'autumn', 'winter'];
+/** 을/를 after a word, by whether its last syllable ends in a consonant */
+export const eul = (w: string) => { const c = w.charCodeAt(w.length - 1) - 0xac00; return w + (c >= 0 && c < 11172 && c % 28 ? '을' : '를'); };
+
+/** Where two types meet: a landscape made of both. It is the same whichever of the two asks (the pair is put in
+ *  order first), so two friends who look each other up see the same place and walk into the same landscape. */
+export type Meet = { season: Season; hour: number; weather: Weather; place: string; name: string };
+export function meetScene(a: WType, b: WType): Meet {
+  if (a.id === b.id) return { season: a.season, hour: a.hour, weather: a.weather, place: a.place, name: `${SEASON_K[a.season]} ${hourK(a.hour)} · ${a.place}` };
+  const [lo, hi] = a.id < b.id ? [a, b] : [b, a], flip = (lo.id * 7 + hi.id * 3) % 2 === 1;
+  // the season: shared, or where one turns into the next (여름 + 가을 → 초가을), or for opposite seasons one of them
+  const i = SEASONS.indexOf(lo.season), j = SEASONS.indexOf(hi.season), d = (j - i + 4) % 4;
+  let season: Season, seasonName: string;
+  if (d === 0) { season = lo.season; seasonName = SEASON_K[season]; }
+  else if (d === 1 || d === 3) { season = d === 1 ? hi.season : lo.season; seasonName = '초' + SEASON_K[season]; }
+  else { season = flip ? hi.season : lo.season; seasonName = SEASON_K[season]; }
+  // the hour: halfway between theirs, the short way round the clock
+  let h1 = lo.hour, h2 = hi.hour; if (Math.abs(h1 - h2) > 12) { if (h1 < h2) h1 += 24; else h2 += 24; }
+  const hour = Math.round(((h1 + h2) / 2 % 24) * 10) / 10;
+  // the weather: the one with more character, unless it would be snow outside winter
+  let weather: Weather = lo.weather === hi.weather ? lo.weather : lo.weather === 'clear' ? hi.weather : hi.weather === 'clear' ? lo.weather : flip ? hi.weather : lo.weather;
+  if (weather === 'snow' && season !== 'winter') weather = 'cloudy';
+  const place = lo.place === hi.place ? lo.place : flip ? hi.place : lo.place;
+  return { season, hour, weather, place, name: `${seasonName} ${hourK(hour)} · ${WEATHER_K[weather]} · ${place}` };
+}
+
+/** How well two types walk together, and why. `me` is whoever is reading. Every pair is at least a good match
+ *  (tier 2..4 of 0..4); the title is one of several kind phrasings, chosen by the pair so it never changes. */
+export function compat(me: WType, friend: WType) {
+  const meet = meetScene(me, friend);
+  if (me.id === friend.id) return { tier: 4, title: '거울 같은 벗', why: `둘 다 「${me.name}」. 좋아하는 때도, 곳도, 하는 일도 같아요.`, text: '말하지 않아도 같은 풍경을 보고 있는 사이예요.', meet };
   let s = 0;
-  if (a.time === b.time) s++;
-  if (a.elem === b.elem) s++;
-  if (a.calm !== b.calm) s++;                     // a quiet one and a lively one balance each other
-  if (a.season === b.season) s++;
-  const tier = s >= 2 ? 4 : s === 1 ? 3 : 2 + ((a.id + b.id) % 2);   // never below 2: even the most different pairs read well
-  const words = PAIR_WORDS[tier], pick = words[(Math.min(a.id, b.id) * 7 + Math.max(a.id, b.id) * 3) % words.length];
-  const where = a.elem === b.elem ? a.place : (a.calm ? a.place : b.place);
-  return { tier, title: pick.title, text: `${pick.text} 둘이 만난다면 「${where}」에서.` };
+  if (me.time === friend.time) s++;
+  if (me.elem === friend.elem) s++;
+  if (me.calm !== friend.calm) s++;                     // a quiet one and a lively one balance each other
+  if (me.season === friend.season) s++;
+  const tier = s >= 2 ? 4 : s === 1 ? 3 : 2 + ((me.id + friend.id) % 2);   // never below 2: even the most different pairs read well
+  const words = PAIR_WORDS[tier], pick = words[(Math.min(me.id, friend.id) * 7 + Math.max(me.id, friend.id) * 3) % words.length];
+  // why: when each likes to be out, then the one thing that matters most between them
+  const when = me.season === friend.season && me.time === friend.time ? `둘 다 ${eul(SEASON_K[me.season] + ' ' + hourK(me.hour))} 기다려요.`
+    : `${SEASON_K[me.season]} ${hourK(me.hour)}의 나, ${SEASON_K[friend.season]} ${hourK(friend.hour)}의 벗.`;
+  const most = me.elem === friend.elem ? ELEM_BOTH[me.elem]
+    : me.calm !== friend.calm ? `${me.calm ? '고요한 나와 활기찬 벗' : '활기찬 나와 고요한 벗'}, 서로의 걸음 속도를 배워 가요.`
+    : me.act === friend.act ? `둘 다 ${ACT_LIKE[me.act]} 좋아해서, 한 정자에 앉으면 시간 가는 줄 몰라요.`
+    : `나는 ${ACT_DOING[me.act].replace(/는$/, '고')}, 벗은 ${ACT_DOING[friend.act]} 사이. 한 정자에 앉아도 심심할 틈이 없어요.`;
+  return { tier, title: pick.title, why: `${when} ${most}`, text: pick.text, meet };
 }
 /** the types that walk best with this one (for a result without a friend) */
 export const bestWith = (a: WType) => TYPES.filter(b => b.id !== a.id).map(b => ({ b, c: compat(a, b) })).sort((x, y) => y.c.tier - x.c.tier).slice(0, 2).map(x => x.b);

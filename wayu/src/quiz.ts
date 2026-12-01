@@ -1,13 +1,17 @@
 // The 나의 산수 유형 test: the questions one by one, the result card (with compatibility against the friend whose link
 // brought you here, or the types that suit you best), the shareable picture, and the invitation link itself.
-import { QUESTIONS, TYPES, WType, decide, compat, bestWith, nickName } from './types';
+import { QUESTIONS, TYPES, WType, Meet, decide, compat, bestWith, nickName, SEASON_K, WEATHER_K, hourK } from './types';
 import { $ } from './util';
+export { hourK };
 
-export type Invite = { code: string; type: WType | null; na: number; nb: number };
-const SEASON_K: Record<string, string> = { spring: '봄', summer: '여름', autumn: '가을', winter: '겨울' };
-const WEATHER_K: Record<string, string> = { clear: '맑은 날', cloudy: '흐린 날', mist: '안개 낀 날', rain: '비 오는 날', snow: '눈 오는 날' };
+/** an invitation: the friends' highland to meet in, the inviter's type, nickname words and (if they gave one) name */
+export type Invite = { code: string; type: WType | null; na: number; nb: number; name: string };
+export type Pair = { title: string; text: string; why: string; tier: number; with: string; meet: Meet };
 const ACT_K: Record<string, string> = { look: '풍경 바라보기', tea: '차 한 잔', zither: '거문고', poem: '시 한 수', book: '책 읽기', nap: '낮잠' };
-export const hourK = (h: number) => h < 4.5 ? '깊은 밤' : h < 6.2 ? '새벽' : h < 9 ? '아침' : h < 11.5 ? '오전' : h < 13.5 ? '한낮' : h < 17 ? '오후' : h < 19.2 ? '해질녘' : h < 21.5 ? '저녁' : '밤';
+/** a name to be called by: letters, numbers and single spaces only, at most 8 characters */
+export const cleanName = (s: string) => [...(s || '').normalize('NFC').replace(/[^\p{L}\p{N} ]/gu, '').replace(/\s+/g, ' ').trim()].slice(0, 8).join('').trim();
+/** what to call the friend on a card: their name, or their type, or (an old link) their nickname */
+export const callName = (v: Invite) => v.name || (v.type ? `「${v.type.name}」` : nickName(v.na, v.nb));
 /** "가을 밤 · 맑은 날 · 호숫가 정자" */
 export const sceneLine = (t: WType) => `${SEASON_K[t.season]} ${hourK(t.hour)} · ${WEATHER_K[t.weather]} · ${t.place}`;
 
@@ -16,13 +20,14 @@ export function readInvite(): Invite | null {
   const q = new URLSearchParams(location.search), code = (q.get('m') || '').toLowerCase();
   if (!/^[a-z0-9]{4,8}$/.test(code)) return null;
   const t = parseInt(q.get('t') || '', 10), n = (q.get('n') || '').split('.').map(x => parseInt(x, 10));
-  return { code, type: TYPES[t] || null, na: Number.isInteger(n[0]) && n[0] >= 0 ? n[0] : 0, nb: Number.isInteger(n[1]) && n[1] >= 0 ? n[1] : 0 };
+  return { code, type: TYPES[t] || null, na: Number.isInteger(n[0]) && n[0] >= 0 ? n[0] : 0, nb: Number.isInteger(n[1]) && n[1] >= 0 ? n[1] : 0, name: cleanName(q.get('w') || '') };
 }
 /** With a type, the link goes through a tiny page of that type (t/<n>/) whose link preview shows the type's own
  *  picture and title; it forwards straight on to the game with the same invitation. */
-export function inviteLink(code: string, type: number | null, na: number, nb: number) {
+export function inviteLink(code: string, type: number | null, na: number, nb: number, name = '') {
   const u = new URL(type !== null && type >= 0 ? `t/${type}/` : './', new URL('./', location.href)); u.search = ''; u.hash = '';
   u.searchParams.set('m', code); if (type !== null && type >= 0) u.searchParams.set('t', String(type)); u.searchParams.set('n', `${na}.${nb}`);
+  const w = cleanName(name); if (w) u.searchParams.set('w', w);
   return u.toString();
 }
 
@@ -50,21 +55,25 @@ export function showResult(t: WType, invite: Invite | null) {
   $('#resDesc').textContent = t.desc;
   $('#resKeys').innerHTML = t.keys.map(k => `<li>${k}</li>`).join('');
   $('#resWhere').innerHTML = `<small>나의 풍경</small><b>${sceneLine(t)}</b><span>좋아하는 일 · ${ACT_K[t.act]}</span>`;
-  let pair: { title: string; text: string; tier: number; with: string } | null = null;
+  let pair: Pair | null = null;
+  const box = $('#resCompat'); box.innerHTML = '';
+  const el = (tag: string, text: string, cls = '') => { const e = document.createElement(tag); e.textContent = text; if (cls) e.className = cls; box.appendChild(e); return e; };
   if (invite?.type) {
-    const c = compat(t, invite.type), who = nickName(invite.na, invite.nb);
+    const c = compat(t, invite.type), who = callName(invite);
     pair = { ...c, with: who };
-    $('#resCompat').innerHTML = `<small>${who} 님과 나</small><b>${c.title}</b><span class="stars">${'●'.repeat(c.tier + 1)}${'○'.repeat(4 - c.tier)}</span><p>${c.text}</p>`;
+    el('small', `${who} 님과 나`); el('b', c.title); el('span', '●'.repeat(c.tier + 1) + '○'.repeat(4 - c.tier), 'stars');
+    el('p', c.why, 'why'); el('p', c.text);
+    const m = el('div', '', 'meet'); m.innerHTML = '<small>둘이 만나는 풍경</small><b></b><span>함께 거닐기를 누르면 이 풍경 속을 함께 걸어요</span>'; m.querySelector('b')!.textContent = c.meet.name;
   } else {
     const best = bestWith(t);
-    $('#resCompat').innerHTML = `<small>잘 맞는 벗</small><b>${best.map(b => b.name).join(' · ')}</b><p>링크를 보내면 벗의 유형과 궁합이 나와요.</p>`;
+    box.innerHTML = `<small>잘 맞는 벗</small><b>${best.map(b => b.name).join(' · ')}</b><p>링크를 보내면 벗의 유형과 궁합, 둘이 만나는 풍경이 나와요.</p>`;
   }
   $('#enterBtn').textContent = invite ? '함께 거닐기' : '고원으로 들어가기';
   return pair;
 }
 
 /** the result as a picture: the type's landscape on top, the card below, a seal in the corner */
-export function composeCard(t: WType, scene: HTMLCanvasElement, pair: { title: string; with: string; tier: number } | null) {
+export function composeCard(t: WType, scene: HTMLCanvasElement, pair: Pair | null) {
   const W = 1080, H = 1440, c = document.createElement('canvas'); c.width = W; c.height = H; const g = c.getContext('2d')!;
   g.fillStyle = '#ebe3d1'; g.fillRect(0, 0, W, H);
   // the landscape, cropped to fill the top
@@ -74,13 +83,15 @@ export function composeCard(t: WType, scene: HTMLCanvasElement, pair: { title: s
   const ink = '#1b1820', seal = '#b3262b';
   g.textAlign = 'left'; g.fillStyle = '#6d6676'; g.font = '30px "Gowun Batang", serif'; g.fillText('나의 산수 유형', 80, PH + 30);
   g.fillStyle = ink; g.font = '108px "Nanum Brush Script", serif'; g.fillText(t.name, 80, PH + 140);
-  g.fillStyle = '#4a4552'; g.font = '36px "Gowun Batang", serif'; g.fillText(t.line, 84, PH + 205);
-  g.fillText(sceneLine(t), 84, PH + 265);
-  g.fillStyle = seal; g.font = '700 34px "Gowun Batang", serif'; g.fillText(t.keys.map(k => '#' + k).join('  '), 84, PH + 325);
+  g.fillStyle = '#4a4552'; g.font = '36px "Gowun Batang", serif'; g.fillText(t.line, 84, PH + 200);
+  g.fillText(sceneLine(t), 84, PH + 255);
+  g.fillStyle = seal; g.font = '700 34px "Gowun Batang", serif'; g.fillText(t.keys.map(k => '#' + k).join('  '), 84, PH + 312);
   if (pair) {
-    g.fillStyle = '#6d6676'; g.font = '30px "Gowun Batang", serif'; g.fillText(`${pair.with} 님과 나`, 84, PH + 395);
-    g.fillStyle = ink; g.font = '66px "Nanum Brush Script", serif'; g.fillText(pair.title, 82, PH + 462);
-    g.fillStyle = seal; g.font = '30px "Gowun Batang", serif'; g.fillText('●'.repeat(pair.tier + 1) + '○'.repeat(4 - pair.tier), 84 + g.measureText('').width + 520, PH + 455);
+    g.fillStyle = '#6d6676'; g.font = '30px "Gowun Batang", serif'; g.fillText(`${pair.with} 님과 나`, 84, PH + 375);
+    g.fillStyle = ink; g.font = '66px "Nanum Brush Script", serif'; g.fillText(pair.title, 82, PH + 440);
+    const tw = g.measureText(pair.title).width;
+    g.fillStyle = seal; g.font = '30px "Gowun Batang", serif'; g.fillText('●'.repeat(pair.tier + 1) + '○'.repeat(4 - pair.tier), 82 + tw + 24, PH + 432);
+    g.fillStyle = '#4a4552'; g.font = '28px "Gowun Batang", serif'; g.fillText(`둘이 만나는 풍경 · ${pair.meet.name}`, 84, PH + 490, W - 170);
   }
   // the seal: the type's two characters, red, in the top right of the card
   const sx = W - 190, sy = PH + 40; g.fillStyle = seal; g.fillRect(sx, sy, 110, 200);
