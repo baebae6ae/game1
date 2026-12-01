@@ -92,7 +92,7 @@ kbd{font-family:var(--f-body);font-size:11px;color:var(--ink);background:var(--p
 
 /* screens */
 .screen{position:absolute;inset:0;display:none;flex-direction:column;align-items:center;justify-content:center;gap:14px;text-align:center;padding:24px}
-[data-screen="title"] .s-title,[data-screen="intro"] .s-intro{display:flex}
+[data-screen="title"] .s-title,[data-screen="intro"] .s-intro,[data-screen="quiz"] .s-quiz,[data-screen="result"] .s-result{display:flex}
 .s-title{background:radial-gradient(ellipse at 50% 46%,rgba(235,227,209,.82),rgba(235,227,209,.2) 62%,transparent 80%)}
 .logo{display:flex;align-items:flex-start;gap:10px}
 .logo h1{font-family:var(--f-brush);font-weight:400;font-size:clamp(110px,20vw,230px);line-height:.85;margin:0;text-shadow:0 0 30px var(--paper)}
@@ -108,3 +108,51 @@ kbd{font-family:var(--f-body);font-size:11px;color:var(--ink);background:var(--p
 .menu button{border:1px solid var(--line);background:var(--paper);border-radius:4px 2px 6px 2px;padding:6px 20px}
 .menu .ghost{background:transparent;color:var(--mute)}
 @media (pointer:coarse){.keys{display:none}.tools span{display:none}.tools button{padding:6px}}
+
+/* title buttons and the invitation */
+.titleBtns{display:flex;flex-direction:column;align-items:center;gap:10px;margin-top:8px}
+.go2{font-family:var(--f-brush);font-size:27px;line-height:1;padding:8px 26px 6px;border:1px solid var(--ink);border-radius:4px 2px 6px 2px;background:var(--glass);color:var(--ink)}
+.invite{margin:4px 0 0;font-size:16px;line-height:1.5;word-break:keep-all;max-width:min(420px,90vw);background:var(--glass);border:1px solid var(--line);border-radius:4px;padding:10px 18px}
+.invite b{display:block;font-family:var(--f-brush);font-weight:400;font-size:30px;line-height:1.1;color:var(--seal)}
+.invite small{display:block;color:var(--mute);font-size:13px}
+.titleBtns.invited .go2{order:-1;font-size:34px;padding:9px 34px 7px;background:var(--seal);color:var(--paper);border-color:var(--seal);box-shadow:3px 3px 0 rgba(27,24,32,.3)}
+.titleBtns.invited .go{font-size:22px;padding:6px 20px 4px;background:var(--glass);color:var(--ink);box-shadow:none;border:1px solid var(--line)}
+
+/* the test */
+.s-quiz{background:rgba(235,227,209,.55)}
+.qbox{width:min(520px,92vw);background:var(--glass);border:1px solid var(--line);border-radius:4px;padding:18px 20px 16px;display:flex;flex-direction:column;gap:10px;backdrop-filter:blur(6px)}
+.qbar{height:3px;background:var(--line);border-radius:2px;overflow:hidden}.qbar i{display:block;height:100%;width:0;background:var(--seal);transition:width .4s}
+.qbox small{color:var(--mute);letter-spacing:.2em}
+.qbox h2{font-family:var(--f-brush);font-weight:400;font-size:clamp(30px,6vw,40px);line-height:1.15;margin:0}
+.opts{display:flex;flex-direction:column;gap:8px}
+.opts button{text-align:left;border:1px solid var(--line);background:var(--paper);border-radius:4px 2px 6px 2px;padding:12px 16px;font-size:16px}
+.opts button:active{background:var(--ink);color:var(--paper)}
+.qbox .ghost{align-self:flex-start;border:0;background:none;color:var(--mute);font-size:13px;padding:4px 0}
+
+/* the result card */
+.s-result{background:transparent;justify-content:flex-end;padding:0 0 max(14px,env(safe-area-inset-bottom,0px))}
+.rcard{width:min(560px,94vw);max-height:62vh;word-break:keep-all;overflow:auto;background:var(--glass);border:1px solid var(--line);border-radius:4px;padding:16px 20px;text-align:left;display:flex;flex-direction:column;gap:8px;backdrop-filter:blur(6px);-webkit-overflow-scrolling:touch;touch-action:pan-y}
+.rcard > small{color:var(--mute);letter-spacing:.25em}
+.rt{display:flex;gap:14px;align-items:center}
+.seal.big{font-size:26px;padding:8px 8px;margin:0;line-height:1.05}
+.rt h2{font-family:var(--f-brush);font-weight:400;font-size:clamp(34px,7vw,46px);line-height:1;margin:0}
+.rt p{margin:4px 0 0;color:var(--ink2)}
+.rcard .desc{margin:0;font-size:15px;line-height:1.6}
+.tags{display:flex;gap:6px;list-style:none;margin:0;padding:0}.tags li{font-size:13px;color:var(--seal);border:1px solid rgba(179,38,43,.35);border-radius:10px;padding:1px 9px}
+.where,.compat{border-top:1px solid var(--line);padding-top:8px;display:flex;flex-direction:column;gap:2px}
+.where small,.compat small{color:var(--mute);font-size:12px}
+.where b,.compat b{font-family:var(--f-brush);font-weight:400;font-size:26px;line-height:1.1}
+.where span{font-size:13px;color:var(--ink2)}
+.compat .stars{color:var(--seal);letter-spacing:.2em;font-size:13px}
+.compat p{margin:0;font-size:14px;color:var(--ink2)}
+.rbtns{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:4px}
+.rbtns .go{font-size:28px;padding:8px 26px 6px;margin:0}
+.rbtns .go2{font-size:22px;padding:6px 16px 4px}
+.rbtns .ghost{border:0;background:none;color:var(--mute);font-size:13px;text-decoration:underline;padding:4px}
+
+/* nicknames over heads, and the invite controls */
+.nametag{position:absolute;left:0;top:0;font-family:var(--f-brush);font-size:18px;line-height:1;white-space:nowrap;color:rgba(27,24,32,.75);text-shadow:0 0 6px var(--paper),0 0 2px var(--paper);opacity:0;transition:opacity .6s;visibility:hidden;pointer-events:none}
+.nametag.on{opacity:1}
+.greet .me{display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:13px;color:var(--ink2);border-top:1px solid var(--line);padding-top:6px}
+.greet .me b{font-family:var(--f-brush);font-weight:400;font-size:20px;color:var(--ink)}
+.greet .invBtn{background:var(--seal);color:var(--paper);border-color:var(--seal);font-size:14px;padding:6px 10px}

@@ -32,6 +32,8 @@
       <div class="row"><span class="lbl">기록</span><div class="seg"><button data-reset="1">기록 지우고 처음부터</button></div></div>
       <div class="row"><span class="lbl">시점</span><div class="seg" id="lookSeg"><button data-look="grab">풍경 끌기</button><button data-look="look">고개 돌리기</button></div></div>
       <div class="row"><span class="lbl">화질</span><div class="seg" id="qualitySeg"><button data-quality="saver">절전</button><button data-quality="high">고화질</button></div></div>
+      <div class="row" id="roomRow"><span class="lbl">고원</span><div class="seg" id="roomSeg"><button data-room="pub">모두의 고원</button><button data-room="friend" id="friendRoomBtn">벗의 고원</button></div></div>
+      <div class="row"><span class="lbl">유형</span><div class="seg"><button data-act="quiz" id="typeBtn">나의 산수 유형</button></div></div>
       <div class="row" id="togetherRow"><span class="lbl">함께</span><div class="seg" id="togetherSeg"><button data-together="1">함께 걷기</button><button data-together="0">홀로 걷기</button></div></div>
       <div class="row"><span class="lbl">가락</span><div class="seg" id="musicSeg"><button data-music="1">켬</button><button data-music="0">끔</button></div></div>
       <div class="row"><span class="lbl">수묵</span><div class="seg" id="lineSeg"><button data-line="0">옅게</button><button data-line="1">보통</button><button data-line="2">진하게</button></div></div>
@@ -49,6 +51,8 @@
     <div class="greet" id="greet" hidden>
       <div class="emotes"><button type="button" data-act="emote" data-k="0">읍하기</button><button type="button" data-act="emote" data-k="1">손 흔들기</button><button type="button" data-act="emote" data-k="2">고개 숙이기</button></div>
       <div class="phrases" id="greetPhrases"></div>
+      <div class="me"><span>내 이름 · <b id="myNick"></b></span><button type="button" data-act="renick">다시 뽑기</button></div>
+      <button type="button" class="invBtn" data-act="invite">벗 부르기 · 링크 보내기</button>
     </div>
     <div class="poem" id="poem"><small>시조 한 수</small><p id="poemT"></p><cite id="poemSrc"></cite></div>
     <p class="keys" id="keys">WASD·방향키 걷기 · Shift 뛰기 · 끌어서 둘러보기 · 휠 멀리/가까이 · E 앉기·먹기·배 타기 · 앉아서 1~6 · Q 인사 · R 읍 · P 그림 · H 화면 숨기기</p>
@@ -60,8 +64,37 @@
   <div class="screen s-title" id="sTitle">
     <div class="logo"><h1>와유</h1><span class="seal"><i>臥</i><i>遊</i></span></div>
     <p class="sub">누워서 노니는 산수</p>
-    <button type="button" class="go" data-act="start" id="startBtn">그림 속으로</button>
+    <p class="invite" id="invite" hidden><b id="inviteName"></b><span>님이 함께 거닐자고 합니다</span><small>먼저 나의 산수 유형을 알아보세요</small></p>
+    <div class="titleBtns">
+      <button type="button" class="go" data-act="start" id="startBtn">그림 속으로</button>
+      <button type="button" class="go2" data-act="quiz" id="quizBtn">나의 산수 유형 알아보기</button>
+    </div>
     <p class="hint">소리를 켜고, 천천히 걸어 보세요.</p>
+  </div>
+  <div class="screen s-quiz" id="sQuiz">
+    <div class="qbox">
+      <div class="qbar"><i id="quizBar"></i></div>
+      <small id="quizN">1 / 8</small>
+      <h2 id="quizQ"></h2>
+      <div class="opts" id="quizA"></div>
+      <button type="button" class="ghost" id="quizBack">이전 질문</button>
+    </div>
+  </div>
+  <div class="screen s-result" id="sResult">
+    <div class="rcard">
+      <small>나의 산수 유형</small>
+      <div class="rt"><span class="seal big" id="resSeal"></span><div><h2 id="resName"></h2><p id="resLine"></p></div></div>
+      <p class="desc" id="resDesc"></p>
+      <ul class="tags" id="resKeys"></ul>
+      <div class="where" id="resWhere"></div>
+      <div class="compat" id="resCompat"></div>
+      <div class="rbtns">
+        <button type="button" class="go" data-act="enter" id="enterBtn">고원으로 들어가기</button>
+        <button type="button" class="go2" data-act="shareType">벗에게 보내기</button>
+        <button type="button" class="ghost" data-act="saveCard">결과 그림 저장</button>
+        <button type="button" class="ghost" data-act="retake">다시 하기</button>
+      </div>
+    </div>
   </div>
   <div class="screen s-intro" id="sIntro"><p id="introLine"></p><span class="hint">클릭 · Enter</span></div>
 

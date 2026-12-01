@@ -1,16 +1,18 @@
 // 와유 meeting place. Walkers on the same highland see each other: where they are, how they sit, their greetings
-// (읍, a wave, a nod) and a handful of fixed phrases. Nothing free-form is ever relayed: every message is checked
-// field by field, numbers are clamped, phrases and greetings are small indexes, and each connection is rate-limited.
-// No names, no accounts, nothing stored: a room only lives in memory while people are in it.
+// (읍, a wave, a nod), a handful of fixed phrases and a nickname made of two words from fixed lists. Nothing
+// free-form is ever relayed: every message is checked field by field, numbers are clamped, phrases, greetings and
+// nickname words are small indexes, each connection is rate-limited and each address may hold only a few seats.
+// No accounts, nothing stored: a room only lives in memory while people are in it.
+// Rooms are the public highlands 1..20, or a friends' highland named by a short code shared in an invitation link.
 import { DurableObject } from 'cloudflare:workers';
 
 const ROOM_CAP = 30;            // walkers per highland; the client moves on to the next one when it is full
 const ROOMS = 20;
-const PHRASES = 8, EMOTES = 3, LOOKS = 6;
+const PHRASES = 8, EMOTES = 3, LOOKS = 6, NICK_A = 16, NICK_B = 16, PER_IP = 3;
 const ALLOWED_ORIGINS = [/^https:\/\/baebae6ae\.github\.io$/, /^http:\/\/localhost(:\d+)?$/, /^http:\/\/127\.0\.0\.1(:\d+)?$/];
 
 type Env = { ROOM: DurableObjectNamespace<WayuRoom> };
-type Peer = { id: number; robe: number; sash: number; st: number[] | null; tPos: number; tTalk: number; tGreet: number; budget: number; tBudget: number };
+type Peer = { id: number; ip: string; robe: number; sash: number; na: number; nb: number; st: number[] | null; tPos: number; tTalk: number; tGreet: number; budget: number; tBudget: number };
 
 export default {
   async fetch(req: Request, env: Env): Promise<Response> {
@@ -20,8 +22,9 @@ export default {
     if (req.headers.get('Upgrade') !== 'websocket') return new Response('expected a websocket', { status: 426 });
     const origin = req.headers.get('Origin') || '';
     if (!ALLOWED_ORIGINS.some(r => r.test(origin))) return new Response('forbidden', { status: 403 });
-    const n = Math.max(1, Math.min(ROOMS, parseInt(url.searchParams.get('room') || '1', 10) || 1));
-    return env.ROOM.get(env.ROOM.idFromName('highland-' + n)).fetch(req);
+    const r = url.searchParams.get('room') || '1', friend = /^f-([a-z0-9]{4,8})$/.exec(r);
+    const name = friend ? 'friends-' + friend[1] : 'highland-' + Math.max(1, Math.min(ROOMS, parseInt(r, 10) || 1));
+    return env.ROOM.get(env.ROOM.idFromName(name)).fetch(req);
   },
 };
 
@@ -31,23 +34,26 @@ const int = (v: unknown, n: number) => Number.isInteger(v) && (v as number) >= 0
 export class WayuRoom extends DurableObject<Env> {
   async fetch(req: Request): Promise<Response> {
     const live = this.ctx.getWebSockets();
-    if (live.length >= ROOM_CAP) {
+    const ip = req.headers.get('CF-Connecting-IP') || '?';
+    const fromIp = live.filter(w => (w.deserializeAttachment() as Peer).ip === ip).length;
+    if (live.length >= ROOM_CAP || fromIp >= PER_IP) {
       // say so plainly, so the walker can try the next highland
       const p = new WebSocketPair(); p[1].accept(); p[1].send(JSON.stringify({ t: 'full' })); p[1].close(4000, 'full');
       return new Response(null, { status: 101, webSocket: p[0] });
     }
     const url = new URL(req.url);
-    const robe = int(Number(url.searchParams.get('robe')), LOOKS) ?? 0, sash = int(Number(url.searchParams.get('sash')), LOOKS) ?? 0;
+    const q = (k: string, n: number) => int(Number(url.searchParams.get(k)), n) ?? 0;
+    const robe = q('robe', LOOKS), sash = q('sash', LOOKS), na = q('na', NICK_A), nb = q('nb', NICK_B);
     const used = new Set(live.map(w => (w.deserializeAttachment() as Peer).id));
     let id = 1; while (used.has(id)) id++;
     const pair = new WebSocketPair(), [client, server] = [pair[0], pair[1]];
     this.ctx.acceptWebSocket(server);
-    const me: Peer = { id, robe, sash, st: null, tPos: 0, tTalk: 0, tGreet: 0, budget: 40, tBudget: Date.now() };
+    const me: Peer = { id, ip, robe, sash, na, nb, st: null, tPos: 0, tTalk: 0, tGreet: 0, budget: 40, tBudget: Date.now() };
     server.serializeAttachment(me);
     // tell the newcomer who is already here, and everyone else that someone arrived
-    const others = live.map(w => w.deserializeAttachment() as Peer).map(p => ({ id: p.id, robe: p.robe, sash: p.sash, st: p.st }));
+    const others = live.map(w => w.deserializeAttachment() as Peer).map(p => ({ id: p.id, robe: p.robe, sash: p.sash, na: p.na, nb: p.nb, st: p.st }));
     server.send(JSON.stringify({ t: 'welcome', id, others }));
-    this.broadcast({ t: 'join', id, robe, sash }, server);
+    this.broadcast({ t: 'join', id, robe, sash, na, nb }, server);
     return new Response(null, { status: 101, webSocket: client });
   }
 

@@ -5,35 +5,39 @@ import * as THREE from 'three';
 import { figure, pose, Figure, PoseState, Look, Act, Mode, Emote, EMOTE_TIME, ACTS } from './walker';
 import { boatMesh } from './world';
 import { damp, angDiff, clamp } from './util';
+import { nickName } from './types';
 
 export const PHRASES = ['좋은 날이오', '쉬어 가시오', '꽃이 곱구려', '차 한잔 하시겠소', '달이 밝구려', '고맙소', '또 봅시다', '평안하시오'];
 export const EMOTES: Emote[] = ['bow', 'wave', 'nod'];
 const MODES: Mode[] = ['walk', 'sit', 'boat'];
 const SERVER: string = (import.meta.env.VITE_WAYU_SERVER as string) || '';
+let onFull: (() => void) | undefined;
+export const whenFriendRoomFull = (f: () => void) => { onFull = f; };
 export const netAvailable = !!SERVER;
 
-type Other = { id: number; blob: THREE.Mesh; fig: Figure; st: PoseState; to: THREE.Vector3; toYaw: number; seen: number; boat: THREE.Group | null; bubble: HTMLElement; bubbleT: number };
+type Other = { id: number; nick: string; tag: HTMLElement; blob: THREE.Mesh; fig: Figure; st: PoseState; to: THREE.Vector3; toYaw: number; seen: number; boat: THREE.Group | null; bubble: HTMLElement; bubbleT: number };
 
 /** onWelcome hears, once per connection, where everyone already on this highland is (for starting near someone) */
-export function buildNet(scene: THREE.Scene, look: Look, onCount: (n: number) => void, onWelcome?: (spots: { x: number; y: number; z: number; mode: Mode }[]) => void) {
+export function buildNet(scene: THREE.Scene, look: Look & { na: number; nb: number }, onCount: (n: number) => void, onWelcome?: (spots: { x: number; y: number; z: number; mode: Mode }[]) => void) {
   const others = new Map<number, Other>();
   const layer = document.getElementById('bubbles')!;
-  let ws: WebSocket | null = null, want = false, room = 1, retry = 0, retryT = 0, myId = 0, lastSend = 0, lastSent = '';
+  let ws: WebSocket | null = null, want = false, room: string | number = 1, hiddenT = 0, retry = 0, retryT = 0, myId = 0, lastSend = 0, lastSent = '';
   const myBubble = bubbleEl(); let myBubbleT = 0;
 
   function bubbleEl() { const b = document.createElement('div'); b.className = 'bubble'; layer.appendChild(b); return b; }
-  function add(id: number, robe: number, sash: number, st: number[] | null) {
+  function add(id: number, robe: number, sash: number, st: number[] | null, na = 0, nb = 0) {
     if (others.has(id)) return;
     const fig = figure({ robe, sash }); scene.add(fig.root);
     const blob = new THREE.Mesh(blobGeo, blobMat); blob.rotation.x = -Math.PI / 2; scene.add(blob);
-    const o: Other = { id, blob, fig, st: { pos: new THREE.Vector3(), yaw: 0, mode: 'walk', act: 'look', vel: 0, phase: 0, sitK: 0, napK: 0, eatT: 0, emote: null, emoteT: 0 }, to: new THREE.Vector3(), toYaw: 0, seen: performance.now(), boat: null, bubble: bubbleEl(), bubbleT: 0 };
+    const tag = document.createElement('div'); tag.className = 'nametag'; tag.textContent = nickName(na, nb); layer.appendChild(tag);
+    const o: Other = { id, nick: nickName(na, nb), tag, blob, fig, st: { pos: new THREE.Vector3(), yaw: 0, mode: 'walk', act: 'look', vel: 0, phase: 0, sitK: 0, napK: 0, eatT: 0, emote: null, emoteT: 0 }, to: new THREE.Vector3(), toYaw: 0, seen: performance.now(), boat: null, bubble: bubbleEl(), bubbleT: 0 };
     fig.root.visible = false; others.set(id, o);
     if (st) place(o, st, true);
     onCount(others.size);
   }
   function remove(id: number) {
     const o = others.get(id); if (!o) return;
-    scene.remove(o.fig.root); scene.remove(o.blob); if (o.boat) scene.remove(o.boat); o.bubble.remove(); others.delete(id); onCount(others.size);
+    scene.remove(o.fig.root); scene.remove(o.blob); o.tag.remove(); if (o.boat) scene.remove(o.boat); o.bubble.remove(); others.delete(id); onCount(others.size);
   }
   function place(o: Other, st: number[], snap = false) {
     const [x, y, z, yaw, m, a] = st;
@@ -44,31 +48,42 @@ export function buildNet(scene: THREE.Scene, look: Look, onCount: (n: number) =>
 
   function connect() {
     if (!SERVER || ws) return;
-    const url = SERVER.replace(/^http/, 'ws').replace(/\/$/, '') + `/ws?room=${room}&robe=${look.robe}&sash=${look.sash}`;
+    const url = SERVER.replace(/^http/, 'ws').replace(/\/$/, '') + `/ws?room=${room}&robe=${look.robe}&sash=${look.sash}&na=${look.na}&nb=${look.nb}`;
     let s: WebSocket; try { s = new WebSocket(url); } catch { schedule(); return; }
     ws = s;
     s.onmessage = e => {
       let m: any; try { m = JSON.parse(e.data); } catch { return; }
-      if (m.t === 'full') { room = room % 20 + 1; return; }               // the close that follows reconnects to the next highland
+      if (m.t === 'full') { if (typeof room === 'number') room = room % 20 + 1; else { onFull?.(); room = 1; } return; }   // the close that follows reconnects (a full friends' room falls back to the public one)
       if (m.t === 'welcome') {
-        myId = m.id; retry = 0; for (const o of m.others) add(o.id, o.robe, o.sash, o.st); lastSent = '';
+        myId = m.id; retry = 0; for (const o of m.others) add(o.id, o.robe, o.sash, o.st, o.na, o.nb); lastSent = '';
         onWelcome?.(m.others.filter((o: any) => Array.isArray(o.st)).map((o: any) => ({ x: o.st[0], y: o.st[1], z: o.st[2], mode: MODES[o.st[4]] || 'walk' })));
       }
-      else if (m.t === 'join') add(m.id, m.robe, m.sash, null);
+      else if (m.t === 'join') add(m.id, m.robe, m.sash, null, m.na, m.nb);
       else if (m.t === 'leave') remove(m.id);
       else if (m.t === 'p') { const o = others.get(m.id); if (o) place(o, m.st); }
       else if (m.t === 'e') { const o = others.get(m.id); if (o) { o.st.emote = EMOTES[m.k] || 'bow'; o.st.emoteT = EMOTE_TIME; o.seen = performance.now(); } }
       else if (m.t === 's') { const o = others.get(m.id); if (o) { say(o, m.k); o.bubbleT = 4.5; o.seen = performance.now(); } }
     };
-    s.onclose = () => { if (ws === s) ws = null; for (const id of [...others.keys()]) remove(id); myId = 0; if (want) schedule(); };
+    s.onclose = () => { if (ws === s) { ws = null; for (const id of [...others.keys()]) remove(id); myId = 0; } if (want && !document.hidden) schedule(); };
     s.onerror = () => { /* onclose follows */ };
   }
+  // a page left in the background lets go of its seat after a minute (saves the shared server's quota), and
+  // comes back when it is looked at again
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) hiddenT = window.setTimeout(() => { if (ws) { const s = ws; ws = null; s.close(); for (const id of [...others.keys()]) remove(id); myId = 0; } }, 60000);
+    else { clearTimeout(hiddenT); if (want && !ws) { retry = 0; retryT = 0; connect(); } }
+  });
   function schedule() { retry++; retryT = performance.now() + Math.min(30000, 1200 * retry); }
   const send = (o: object) => { if (ws && ws.readyState === 1 && myId) ws.send(JSON.stringify(o)); };
 
   return {
     get connected() { return !!(ws && ws.readyState === 1 && myId); },
     get count() { return others.size; },
+    get room() { return room; },
+    /** move to a public highland (number) or a friends' one ('f-code'), reconnecting if connected */
+    setRoom(r: string | number) { if (r === room) return; room = r; if (ws) { const s = ws; ws = null; s.close(); for (const id of [...others.keys()]) remove(id); myId = 0; onCount(0); } if (want) { retry = 0; retryT = 0; connect(); } },
+    /** a new nickname is sent by reconnecting (it travels with the join) */
+    renick() { if (ws) { const s = ws; ws = null; s.close(); for (const id of [...others.keys()]) remove(id); myId = 0; if (want) { retry = 0; retryT = 0; connect(); } } },
     setEnabled(v: boolean) {
       want = v && netAvailable;
       if (want) { retry = 0; retryT = 0; connect(); }
@@ -85,7 +100,7 @@ export function buildNet(scene: THREE.Scene, look: Look, onCount: (n: number) =>
       // my own state: a few times a second while moving, a quiet heartbeat while still
       const now = performance.now(), msg = { t: 'p', x: +me.pos.x.toFixed(2), y: +me.pos.y.toFixed(2), z: +me.pos.z.toFixed(2), yaw: +me.yaw.toFixed(3), m: MODES.indexOf(me.mode), a: ACTS.indexOf(me.act) };
       const key = `${msg.x},${msg.z},${msg.yaw},${msg.m},${msg.a}`;
-      if ((key !== lastSent && now - lastSend > 180) || now - lastSend > 2500) { send(msg); lastSend = now; lastSent = key; }
+      if ((key !== lastSent && now - lastSend > 250) || now - lastSend > 4000) { send(msg); lastSend = now; lastSent = key; }
       // everyone else glides toward where they last said they were
       const v = new THREE.Vector3();
       for (const o of others.values()) {
@@ -104,6 +119,9 @@ export function buildNet(scene: THREE.Scene, look: Look, onCount: (n: number) =>
         // a phrase hangs above the head for a few seconds
         o.bubbleT = Math.max(0, o.bubbleT - dt); if (!o.bubbleT) o.bubble.classList.remove('on');
         place2d(o.bubble, v.copy(st.pos).setY(st.pos.y + 2.1 - st.sitK * .5), camera, w, h);
+        // the nickname, faint, only for people close by
+        const dist = st.pos.distanceTo(camera.position); o.tag.classList.toggle('on', o.fig.root.visible && dist < 30 && !o.bubbleT);
+        place2d(o.tag, v.copy(st.pos).setY(st.pos.y + 1.95 - st.sitK * .5), camera, w, h);
       }
       myBubbleT = Math.max(0, myBubbleT - dt); if (!myBubbleT) myBubble.classList.remove('on');
       place2d(myBubble, v.copy(me.pos).setY(me.pos.y + 2.1 - (me.mode === 'walk' ? 0 : .5)), camera, w, h);
