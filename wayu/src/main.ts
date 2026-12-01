@@ -7,18 +7,19 @@ import { buildWorld, blockers } from './world';
 import { buildFlora } from './flora';
 import { buildSky, Weather } from './sky';
 import { buildWalker, figure, Act, ACTS, ROBES, SASHES } from './walker';
-import { buildNet, netAvailable, PHRASES, EMOTES, whenFriendRoomFull } from './net';
+import { buildNet, buildWatch, netAvailable, PHRASES, EMOTES, whenFriendRoomFull, Visit, Who } from './net';
 import { buildBeacons } from './beacon';
 import { showAd } from './ads';
-import { TYPES, WType, NICK_A, NICK_B, nickName } from './types';
+import { TYPES, WType, NICK_A, NICK_B, nickName, compat, Meet } from './types';
 import { readInvite, inviteLink, runQuiz, showResult, composeCard, share, savePicture, sceneLine, callName, cleanName, Invite, Pair } from './quiz';
 import { buildLife } from './life';
 import { buildFx } from './fx';
 import { buildFood } from './food';
 import { buildPost } from './post';
 import { pickPoem } from './poems';
-import { U } from './mats';
+import { U, tex } from './mats';
 import { initAudio, ambience, sfx, setSound, setMusic, setZither, setVolume, soundOn, musicIsOn } from './audio';
+import { glowArt } from './paint';
 import { floorY, walkable, edgeR, rx, rw, POOL, PAVS, SPOT, GROVE, HUT, LAKE, MEADOW, FLOWER, FIELD, BRIDGE, FORD, WATER_Y } from './terrain';
 import { Season } from './paint';
 import { $, clamp, damp, angDiff, smooth, setTextureScale } from './util';
@@ -64,11 +65,20 @@ function rememberFriend(v: Invite) {
 const nameOf = (na: number, nb: number, ty: number) => known.find(k => k.na === na && k.nb === nb && (k.ty === ty || k.ty < 0 || ty < 0))?.name || '';
 const net = buildNet(scene, LOOK, n => { const el = document.getElementById('others'); if (el) el.textContent = n ? `곁에 ${n}명` : ''; }, spots => arriveNear(spots), nameOf);
 const beacons = buildBeacons(scene);
-/** arriving on a highland where others already are: start a few steps from one of them (anyone), facing them */
-let arriveUntil = 0, arrivedNear = false; const arriveFrom = new THREE.Vector3();
-function arriveNear(spots: { x: number; y: number; z: number }[]) {
+/** arriving on a highland where others already are: start a few steps from one of them, facing them */
+let arriveUntil = 0; const arriveFrom = new THREE.Vector3();
+function arriveNear(spots: { x: number; y: number; z: number; na: number; nb: number; ty: number }[]) {
   if (performance.now() > arriveUntil || !spots.length || walker.s.mode !== 'walk' || walker.s.pos.distanceTo(arriveFrom) > 1.5) return;
   arriveUntil = 0;
+  // a friend I know by name first, else anyone
+  const friends = spots.filter(o => isFriendWho(o.na, o.nb, o.ty)), pick = friends.length ? friends : spots;
+  const o = placeNear(pick);
+  if (o) toast('伴', inFriend || friends.length ? `${labelOf(o)} 님 곁에서 걸음을 시작한다` : '누군가의 곁에서 걸음을 시작한다', 2800);
+}
+/** stand a few steps from one of these people, facing them; returns whom */
+function placeNear<T extends { x: number; z: number }>(spots: T[]): T | null {
+  if (walker.s.mode === 'sit') standUp();
+  if (walker.s.mode !== 'walk') return null;
   const order = spots.slice().sort(() => Math.random() - .5);
   for (const o of order) for (const r of [3, 4, 5, 6.5, 8, 10, 12]) {
     const a0 = Math.random() * Math.PI * 2;
@@ -77,10 +87,10 @@ function arriveNear(spots: { x: number; y: number; z: number }[]) {
       if (!walkable(x, z) || !walker.free(x, z)) continue;
       walker.s.pos.set(x, floorY(x, z), z); walker.s.yaw = Math.atan2(o.x - x, o.z - z); walker.s.vel = 0;
       cam.tYaw = cam.yaw = walker.s.yaw + Math.PI; camBlend = 0;
-      arrivedNear = true; toast('', save.friend ? '벗의 곁에서 걸음을 시작한다' : '누군가의 곁에서 걸음을 시작한다', 2800);
-      return;
+      return o;
     }
   }
+  return null;
 }
 const life = buildLife(scene);
 const fx = buildFx(scene);
@@ -98,12 +108,19 @@ cv.addEventListener('webglcontextrestored', () => location.reload(), false);
 
 // ------------------------------------------------------------ remembered between visits: where you were, and how you like it
 const KEY = 'wayu.v2';
-const save: { pos: { x: number; z: number; yaw: number } | null; season: Season; weather: Weather; hour: number; flow: number; line: number; music: boolean; sound: boolean; seen: boolean; together: boolean; volume: number; quality: Quality; look: 'grab' | 'look'; type: number; code: string; friend: string; name: string } =
-  { pos: null, season: 'spring', weather: 'clear', hour: 7.2, flow: 1, line: 1, music: true, sound: true, seen: false, together: true, volume: .6, quality, look: 'grab', type: -1, code: '', friend: '', name: '' };
+const save: { pos: { x: number; z: number; yaw: number } | null; season: Season; weather: Weather; hour: number; flow: number; line: number; music: boolean; sound: boolean; seen: boolean; together: boolean; volume: number; quality: Quality; look: 'grab' | 'look'; type: number; code: string; friend: string; name: string; friends: string[]; visits: Visit[]; seenLog: number } =
+  { pos: null, season: 'spring', weather: 'clear', hour: 7.2, flow: 1, line: 1, music: true, sound: true, seen: false, together: true, volume: .6, quality, look: 'grab', type: -1, code: '', friend: '', name: '', friends: [], visits: [], seenLog: 0 };
 try { Object.assign(save, JSON.parse(localStorage.getItem(KEY) || '{}')); } catch { /* private mode or nothing saved */ }
 // my own friends' code (the room my invitation links lead to)
 if (!/^[a-z0-9]{6}$/.test(save.code)) save.code = Array.from({ length: 6 }, () => 'abcdefghjkmnpqrstuvwxyz23456789'[Math.floor(Math.random() * 31)]).join('');
-if (!/^[a-z0-9]{4,8}$/.test(save.friend)) save.friend = '';
+// friends' highlands whose links I opened (latest first), and who came by through mine
+if (!Array.isArray(save.friends)) save.friends = [];
+if (/^[a-z0-9]{4,8}$/.test(save.friend) && save.friend !== save.code) save.friends.unshift(save.friend);   // the older single friend
+save.friend = '';
+save.friends = [...new Set(save.friends.filter(c => typeof c === 'string' && /^[a-z0-9]{4,8}$/.test(c) && c !== save.code))].slice(0, 3);
+if (!Array.isArray(save.visits)) save.visits = [];
+save.visits = save.visits.filter(v => v && [v.na, v.nb, v.ty, v.first, v.t].every(Number.isFinite)).slice(0, 40);
+if (!Number.isFinite(save.seenLog)) save.seenLog = 0;
 if (!TYPES[save.type]) save.type = -1;
 save.name = cleanName(typeof save.name === 'string' ? save.name : '');
 function store() {
@@ -128,7 +145,7 @@ function go(s: Screen) {
   if (s === 'result') showAd('adResult');
   if (s === 'walk') {
     arriveUntil = performance.now() + 8000; arriveFrom.copy(walker.s.pos);
-    net.setRoom(save.friend ? 'f-' + save.friend : 1);
+    net.setRoom(inFriend ? 'f-' + inFriend : 1);
     net.setEnabled(save.together);
     // start the walk clean: nothing held down, no joystick, and focus off the button that was just pressed
     keys.clear(); releaseAll();
@@ -217,7 +234,7 @@ cv.addEventListener('wheel', e => { e.preventDefault(); cam.tDist = clamp(cam.tD
 function toast(k: string, t: string, ms = 3200) { $('#toastK').textContent = k; $('#toastT').textContent = t; $('#toast').classList.add('on'); clearTimeout(toastTO); toastTO = window.setTimeout(() => $('#toast').classList.remove('on'), ms); }
 function seg(id: string, attr: string, val: string) { document.querySelectorAll<HTMLButtonElement>(`#${id} button`).forEach(b => b.setAttribute('aria-pressed', String(b.dataset[attr] === val))); }
 function syncPanel() {
-  seg('flowSeg', 'flow', String(flow)); seg('seasonSeg', 'season', season); seg('weatherSeg', 'weather', weather); seg('musicSeg', 'music', musicIsOn() ? '1' : '0'); seg('lineSeg', 'line', String(save.line)); seg('togetherSeg', 'together', save.together ? '1' : '0'); seg('qualitySeg', 'quality', quality); seg('lookSeg', 'look', save.look); seg('roomSeg', 'room', save.friend ? 'friend' : 'pub'); ($('#friendRoomBtn') as HTMLButtonElement).disabled = !save.friend;
+  seg('flowSeg', 'flow', String(flow)); seg('seasonSeg', 'season', season); seg('weatherSeg', 'weather', weather); seg('musicSeg', 'music', musicIsOn() ? '1' : '0'); seg('lineSeg', 'line', String(save.line)); seg('togetherSeg', 'together', save.together ? '1' : '0'); seg('qualitySeg', 'quality', quality); seg('lookSeg', 'look', save.look); seg('roomSeg', 'room', inFriend ? 'friend' : 'pub');
   ($('#hour') as HTMLInputElement).value = String(hour);
   ($('#vol') as HTMLInputElement).value = String(Math.round(save.volume * 100)); $('#volOut').textContent = String(Math.round(save.volume * 100));
 }
@@ -235,8 +252,8 @@ $('#timePanel').addEventListener('click', e => {
   if (b.dataset.reset) { if (confirm('저장된 자리와 설정을 지우고 처음부터 시작할까요?')) { try { localStorage.removeItem(KEY); localStorage.removeItem('wayu.look'); } catch { /* blocked */ } location.reload(); } return; }
   if (b.dataset.look) save.look = b.dataset.look as 'grab' | 'look';
   if (b.dataset.quality) { setQuality(b.dataset.quality as Quality); toast('', quality === 'saver' ? '절전 모드: 배터리를 아낍니다' : '고화질', 1800); }
-  if (b.dataset.room) { if (b.dataset.room === 'pub') { save.friend = ''; net.setRoom(1); toast('', '모두의 고원으로 왔다', 1800); } else if (save.friend) { net.setRoom('f-' + save.friend); toast('', '벗의 고원으로 왔다', 1800); } }
-  if (b.dataset.together) { save.together = b.dataset.together === '1'; net.setEnabled(save.together); toast('', save.together ? '함께 걷는다' : '홀로 걷는다', 1800); }
+  if (b.dataset.room) { if (b.dataset.room === 'pub') { if (inFriend) leaveFriend('모두의 고원으로 왔다'); } else if (!inFriend) joinFriend(save.friends[0] || save.code); }
+  if (b.dataset.together) { save.together = b.dataset.together === '1'; net.setEnabled(save.together); watch.setOn(save.together); toast('', save.together ? '함께 걷는다' : '홀로 걷는다', 1800); }
   store(); syncPanel();
 });
 $('#hour').addEventListener('input', e => { hour = +(e.target as HTMLInputElement).value; });
@@ -254,14 +271,17 @@ document.addEventListener('click', e => {
   else if (a === 'greet') toggleGreet();
   else if (a === 'emote') { greet(+b.dataset.k!); toggleGreet(false); }
   else if (a === 'phrase') { net.phrase(+b.dataset.k!); toggleGreet(false); }
-  else if (a === 'quiz') { if (invite && TYPES[save.type]) showMine(); else beginQuiz(); }
+  else if (a === 'quiz') { if (TYPES[save.type]) showMine(); else beginQuiz(); }
+  else if (a === 'friends') { toggleGreet(false); openFriends(); }
+  else if (a === 'friendsClose') $('#friendsPanel').hidden = true;
+  else if (a === 'toFriend') { toggleGreet(false); toFriend(); }
   else if (a === 'retake') beginQuiz();
   else if (a === 'enter') enterFromResult();
   else if (a === 'shareType') inviteFriends(true);
-  else if (a === 'invite') { toggleGreet(false); inviteFriends(false); }
+  else if (a === 'invite') { toggleGreet(false); $('#friendsPanel').hidden = true; inviteFriends(false); }
   else if (a === 'saveCard') cardWanted = 'save';
   else if (a === 'renick') { LOOK.na = Math.floor(Math.random() * NICK_A.length); LOOK.nb = Math.floor(Math.random() * NICK_B.length); try { localStorage.setItem('wayu.look', JSON.stringify({ robe: LOOK.robe, sash: LOOK.sash, na: LOOK.na, nb: LOOK.nb })); } catch { /* blocked */ } $('#myNick').textContent = nickName(LOOK.na, LOOK.nb);
- net.renick(); }
+ net.renick(); watch.refresh(); }
 });
 $('#sIntro').addEventListener('click', () => nextIntro());
 
@@ -271,8 +291,8 @@ let introI = 0, introTO = 0;
 function start() {
   if (screen !== 'title') return;
   startSound();
-  if (invite) { save.friend = invite.code; save.together = true; history.replaceState(null, '', location.pathname); }
-  if (save.seen) { go('walk'); toast('', invite ? '벗의 고원에 왔다' : '다시 왔다', 2200); return; }
+  if (invite) { bumpFriend(invite.code); pendingJoin = invite.code; save.together = true; history.replaceState(null, '', location.pathname); }
+  if (save.seen) { go('walk'); if (!invite) toast('', '다시 왔다', 2200); return; }
   save.seen = true; store(); go('intro'); introI = -1; nextIntro();
 }
 function nextIntro() {
@@ -336,7 +356,7 @@ function hidePoem() { clearTimeout(poemTO); $('#poem').classList.remove('on'); }
 
 // ------------------------------------------------------------ greetings: 읍, a wave, a nod, and a few fixed phrases
 function greet(k: number) { if (screen !== 'walk') return; walker.greet(EMOTES[k]); net.greet(k); }
-function toggleGreet(v?: boolean) { const p = $('#greet'); p.hidden = v === undefined ? !p.hidden : !v; }
+function toggleGreet(v?: boolean) { const p = $('#greet'); p.hidden = v === undefined ? !p.hidden : !v; if (!p.hidden) { syncName(); $('#friendsPanel').hidden = true; } }
 {
   const box = $('#greetPhrases');
   PHRASES.forEach((t, k) => { const b = document.createElement('button'); b.type = 'button'; b.dataset.act = 'phrase'; b.dataset.k = String(k); b.textContent = t; box.appendChild(b); });
@@ -496,6 +516,7 @@ function tick() {
   if (walking) for (const e of ev) if (e === 'crane-fly') { sfx.flutter(); setTimeout(() => sfx.crane(), 500); }
   guard(() => food.update(dt, tNow));
   guard(() => net.update(dt, tNow, walker.s, camera, innerWidth, innerHeight, screen === 'walk'));
+  guard(() => together(dt));
   // pavilions where someone sits (anyone, me included) light a lantern and send up tea smoke
   guard(() => beacons.update(dt, tNow, walker.s.mode === 'sit' ? [...net.sitters(), walker.s.pos] : net.sitters(), sky.st.light, nightK, U.wind.value));
 
@@ -532,18 +553,21 @@ function photo() {
   sfx.shutter();
   const c = document.createElement('canvas'); c.width = cv.width; c.height = cv.height; const g = c.getContext('2d')!;
   g.drawImage(cv, 0, 0);
-  void fontsFor(`${SEASON_K[season]}${hourName(hour)}${placeName}臥遊`).then(() => finishPhoto(c, g));
+  const withWho = companion ? `${companion.nick}님과함께` : '';
+  void fontsFor(`${SEASON_K[season]}${hourName(hour)}${placeName}臥遊${withWho}`).then(() => finishPhoto(c, g, withWho));
 }
-function finishPhoto(c: HTMLCanvasElement, g: CanvasRenderingContext2D) {
+function finishPhoto(c: HTMLCanvasElement, g: CanvasRenderingContext2D, withWho = '') {
   const s = c.height / 900, x = c.width - 70 * s, title = `${SEASON_K[season]} ${hourName(hour)}${placeName ? ' ' + placeName : ''}`.replace(/ /g, '');
   g.fillStyle = 'rgba(27,24,32,.82)'; g.font = `${46 * s}px "Nanum Brush Script", serif`; g.textAlign = 'center';
   [...title].forEach((ch, i) => g.fillText(ch, x, 90 * s + i * 46 * s));
+  // sitting with a friend: a second, smaller column beside the title, "OO님과 함께"
+  if (withWho) { g.font = `${34 * s}px "Nanum Brush Script", serif`; [...withWho].forEach((ch, i) => g.fillText(ch, x - 50 * s, 104 * s + i * 34 * s)); }
   const sy = 90 * s + title.length * 46 * s + 10 * s;
   g.fillStyle = '#b3262b'; g.fillRect(x - 22 * s, sy, 44 * s, 76 * s);
   g.fillStyle = '#f2ead6'; g.font = `700 ${30 * s}px "Gowun Batang", serif`; g.fillText('臥', x, sy + 32 * s); g.fillText('遊', x, sy + 66 * s);
   const a = document.createElement('a'); a.download = `와유-${SEASON_K[season]}-${Date.now()}.png`; a.href = c.toDataURL('image/png'); a.click();
   $('#app').animate([{ background: 'rgba(255,255,255,.6)' }, { background: 'transparent' }], { duration: 400 });
-  toast('畵', '그림으로 남겼다', 1800);
+  toast('畵', withWho ? '함께 그림으로 남겼다' : '그림으로 남겼다', 1800);
 }
 
 /** the usual starting place: on the lake path, facing north up the stream */
@@ -556,7 +580,184 @@ const invite: Invite | null = readInvite();
 if (invite) { rememberFriend(invite); net.relabel(); }
 let resultType: WType | null = null, resultSpot: { x: number; z: number } | null = null, resultPair: Pair | null = null;
 let cardWanted: 'save' | 'share' | null = null, shareAfterCard: { url: string; text: string } | null = null;
-whenFriendRoomFull(() => { save.friend = ''; toast('', '벗의 고원이 가득 차서 모두의 고원으로 왔다', 3000); });
+whenFriendRoomFull(() => { inFriend = ''; toast('', '벗의 고원이 가득 차서 모두의 고원으로 왔다', 3000); });
+
+// ------------------------------------------------------------ friends: whose highlands I hold links to, who is there now, who came by
+// I walk on the public highland; the friends' highlands (mine, and those whose links I opened) are only listened to.
+// When a friend is about, a notice offers to go to them; whoever opens a link while its friend is about goes straight there.
+let inFriend = '', pendingJoin = '', aloneT = 0;
+const presence = new Map<string, Who[]>(), notified = new Set<string>();
+const keyOf = (x: { na: number; nb: number; ty: number }) => `${x.na}.${x.nb}.${x.ty}`;
+const same = (a: { na: number; nb: number; ty: number }, b: { na: number; nb: number; ty: number }) => a.na === b.na && a.nb === b.nb && a.ty === b.ty;
+function labelOf(x: { na: number; nb: number; ty: number }) { return nameOf(x.na, x.nb, x.ty) || nickName(x.na, x.nb); }
+function isFriendWho(na: number, nb: number, ty: number) {
+  const x = { na, nb, ty };
+  return !!nameOf(na, nb, ty) || save.visits.some(v => same(v, x)) || [...presence.values()].some(l => l.some(w => same(w, x)));
+}
+net.setOwn(save.code); net.friendIf(isFriendWho);
+const watch = buildWatch(LOOK, onHere, onLog);
+watch.set([save.code, ...save.friends], save.code);
+function bumpFriend(code: string) {
+  if (!/^[a-z0-9]{4,8}$/.test(code) || code === save.code) return;
+  save.friends = [code, ...save.friends.filter(c => c !== code)].slice(0, 3); store();
+  watch.set([save.code, ...save.friends], save.code);
+}
+const hostName = (code: string) => invite && invite.code === code ? callName(invite) : '벗';
+function onHere(code: string, who: Who[], mine: number) {
+  if (!mine) return;   // a closed socket says nothing about who is there
+  const others = who.filter(x => x.id !== mine && !(x.w === 0 && inFriend === code && x.id === net.myId) && !same(x, LOOK as { na: number; nb: number; ty: number }));
+  const list = [...new Map(others.map(x => [keyOf(x), x])).values()];   // walking there and holding the link: once
+  const before = presence.get(code) || [];
+  presence.set(code, list);
+  if (pendingJoin === code && screen === 'walk') {
+    pendingJoin = '';
+    if (list.length) joinFriend(code, true);
+    else toast('', `${hostName(code)} 님은 지금 고원에 없어요 · 오면 알려 드릴게요`, 4200);
+    return;
+  }
+  if (inFriend === code || screen !== 'walk') return;
+  const fresh = list.filter(x => !before.some(b => same(b, x)));
+  // a moment later, for those still about and not already walking right here with me
+  if (fresh.length) setTimeout(() => {
+    const still = fresh.filter(x => (presence.get(code) || []).some(y => same(x, y)) && !net.list().some(o => same(o, x)));
+    if (!still.length || screen !== 'walk' || inFriend === code) return;
+    still.forEach(x => notified.add(keyOf(x)));
+    notice(`🏮 ${labelOf(still[0])} 님${still.length > 1 ? ` 외 ${still.length - 1}명` : ''}이 고원에 있어요`, '곁으로 가기', () => goToFriend(code), 40000, 2); sfx.bell();
+  }, 1500);
+  if (!$('#friendsPanel').hidden) renderFriends();
+}
+function onLog(code: string, visits: Visit[]) {
+  if (code !== save.code) return;
+  const ok = visits.filter(v => v && [v.na, v.nb, v.ty, v.first, v.t].every(Number.isFinite) && !same(v, LOOK as { na: number; nb: number; ty: number }));
+  const map = new Map(save.visits.map(v => [keyOf(v), v])); for (const v of ok) map.set(keyOf(v), v);
+  save.visits = [...map.values()].sort((a, b) => b.t - a.t).slice(0, 40);
+  const newOnes = ok.filter(v => v.first > save.seenLog).sort((a, b) => b.first - a.first);
+  if (newOnes.length) {
+    save.seenLog = Math.max(...ok.map(v => v.first));
+    // (those who already got an "is here" notice are not told twice)
+    setTimeout(() => {
+      const fresh = newOnes.filter(v => !notified.has(keyOf(v))), near = fresh.some(v => net.list().some(o => same(o, v)));
+      if (fresh.length) notice(`📜 ${labelOf(fresh[0])} 님${fresh.length > 1 ? ` 외 ${fresh.length - 1}명` : ''}이 다녀갔어요${near ? ' · 지금 곁에 있어요' : ''}`, '벗 목록', openFriends, 25000, 1);
+    }, 2500);
+  }
+  store();
+}
+net.whenLog(onLog);
+net.whenJoin(o => {
+  if (screen !== 'walk' || !(inFriend || isFriendWho(o.na, o.nb, o.ty))) return;
+  toast('伴', `${o.nick} 님이 왔다`, 2600); sfx.bell();
+});
+/** to a friend on one of my friends' highlands: if they are right here already, just walk over; else go there */
+function goToFriend(code: string) {
+  if (screen !== 'walk') return;
+  const want = presence.get(code) || [];
+  const here = net.list().filter(o => want.some(w => same(w, o)));
+  if (here.length) { const o = placeNear(here.map(h => ({ x: h.pos.x, z: h.pos.z, ...h }))); if (o) toast('伴', `${o.nick} 님 곁으로`, 2200); return; }
+  joinFriend(code);
+}
+function joinFriend(code: string, quiet = false) {
+  if (!netAvailable) { toast('', '함께 걷기를 쓸 수 없어요', 2200); return; }
+  inFriend = code; aloneT = 0; bumpFriend(code);
+  if (walker.s.mode === 'sit') standUp();
+  arriveUntil = performance.now() + 8000; arriveFrom.copy(walker.s.pos);
+  save.together = true; net.setEnabled(true); net.setRoom('f-' + code); watch.setOn(true); syncPanel();
+  if (!quiet) toast('伴', '벗의 고원으로', 2000);
+}
+function leaveFriend(msg = '') { inFriend = ''; aloneT = 0; net.setRoom(1); syncPanel(); if (msg) toast('', msg, 3200); }
+/** 벗 곁으로: the nearest friend on this highland, else one who is about on a friends' highland */
+function toFriend() {
+  const mine = net.list().filter(o => inFriend || isFriendWho(o.na, o.nb, o.ty));
+  if (mine.length) { mine.sort((a, b) => a.pos.distanceTo(walker.s.pos) - b.pos.distanceTo(walker.s.pos)); const o = placeNear([{ x: mine[0].pos.x, z: mine[0].pos.z, ...mine[0] }]); if (o) toast('伴', `${o.nick} 님 곁으로`, 2200); return; }
+  for (const [code, list] of presence) if (list.length) { goToFriend(code); return; }
+  toast('', '지금 고원에 있는 벗이 없어요', 2400);
+}
+
+// ---- a notice with one thing to do (a friend is about, someone came by, sitting together)
+// one at a time: a lesser notice waits for the one showing (a friend about outranks who came by)
+let noticeAct: (() => void) | null = null, noticeTO = 0, noticePrio = 0;
+const noticeQ: [string, string, () => void, number, number][] = [];
+function notice(text: string, label: string, act: () => void, ms = 12000, prio = 1) {
+  if (noticeAct && prio < noticePrio) { noticeQ.push([text, label, act, ms, prio]); return; }
+  $('#noticeT').textContent = text; $('#noticeGo').textContent = label; noticeAct = act; noticePrio = prio;
+  const n = $('#notice'); n.hidden = false; requestAnimationFrame(() => n.classList.add('on'));
+  clearTimeout(noticeTO); noticeTO = window.setTimeout(hideNotice, ms);
+}
+function hideNotice() {
+  const n = $('#notice'); n.classList.remove('on'); noticeAct = null; noticePrio = 0; clearTimeout(noticeTO);
+  setTimeout(() => { if (!n.classList.contains('on')) n.hidden = true; const q = noticeQ.shift(); if (q) notice(...q); }, 700);
+}
+$('#noticeGo').addEventListener('click', () => { const f = noticeAct; hideNotice(); f?.(); });
+$('#noticeX').addEventListener('click', hideNotice);
+
+// ---- 벗 목록: friends from links I opened and those who came through mine, with how we suit and where we meet
+function openFriends() { if (screen !== 'walk') return; $('#timePanel').hidden = true; renderFriends(); $('#friendsPanel').hidden = false; }
+function renderFriends() {
+  const me = TYPES[save.type];
+  $('#fMe').textContent = `나 · ${nickName(LOOK.na, LOOK.nb)}${save.name ? ` (벗에게는 ${save.name})` : ''}${me ? ` · ${me.name}` : ''}`;
+  const rows = new Map<string, { na: number; nb: number; ty: number; t: number }>();
+  for (const k of known) rows.set(keyOf(k), { na: k.na, nb: k.nb, ty: k.ty, t: 0 });
+  for (const v of save.visits) rows.set(keyOf(v), { na: v.na, nb: v.nb, ty: v.ty, t: v.t });
+  const here = net.list(), aboutCode = (x: { na: number; nb: number; ty: number }) => [...presence].find(([, l]) => l.some(w => same(w, x)))?.[0];
+  const online = (x: { na: number; nb: number; ty: number }) => here.some(o => same(o, x)) || !!aboutCode(x);
+  const list = [...rows.values()].sort((a, b) => Number(online(b)) - Number(online(a)) || b.t - a.t);
+  const box = $('#fList'); box.innerHTML = '';
+  if (!list.length) { const p = document.createElement('p'); p.className = 'fempty'; p.textContent = '아직 벗이 없어요. 링크를 보내 벗을 불러 보세요. 링크로 다녀간 벗이 여기 모여요.'; box.appendChild(p); return; }
+  const el = (parent: HTMLElement, tag: string, cls: string, text = '') => { const e = document.createElement(tag); e.className = cls; e.textContent = text; parent.appendChild(e); return e; };
+  for (const r of list) {
+    const row = el(box, 'div', 'frow'), ft = TYPES[r.ty];
+    const who = el(row, 'div', 'fwho'); el(who, 'b', '', labelOf(r)); if (ft) el(who, 'small', '', ft.name);
+    if (online(r)) el(who, 'em', 'fon', '● 고원에 있어요'); else if (r.t) el(who, 'em', '', agoK(r.t) + ' 다녀감');
+    let meet: Meet | null = null;
+    if (me && ft) {
+      const c = compat(me, ft); meet = c.meet;
+      const pr = el(row, 'div', 'fpair'); el(pr, 'span', 'stars', '●'.repeat(c.tier + 1) + '○'.repeat(4 - c.tier)); el(pr, 'b', '', c.title);
+      el(row, 'p', 'fwhy', c.why);
+      el(row, 'p', 'fmeet', `둘이 만나는 풍경 · ${c.meet.name}`);
+    } else el(row, 'p', 'fwhy', !ft ? '아직 유형을 모르는 벗이에요' : '내 유형을 알아보면 궁합과 둘이 만나는 풍경이 나와요');
+    const bt = el(row, 'div', 'fbtns');
+    if (online(r)) { const b = el(bt, 'button', 'go3', '곁으로 가기') as HTMLButtonElement; b.type = 'button'; b.onclick = () => { $('#friendsPanel').hidden = true; const o = here.find(h => same(h, r)); if (o) { placeNear([{ x: o.pos.x, z: o.pos.z }]); toast('伴', `${labelOf(r)} 님 곁으로`, 2200); } else { const c = aboutCode(r); if (c) goToFriend(c); } }; }
+    if (meet) { const m = meet, b = el(bt, 'button', 'ghost2', '이 풍경 걷기') as HTMLButtonElement; b.type = 'button'; b.onclick = () => { $('#friendsPanel').hidden = true; walkMeet(m, labelOf(r)); }; }
+  }
+}
+const agoK = (t: number) => { const m = (Date.now() - t) / 6e4; return m < 60 ? '방금' : m < 60 * 24 ? `${Math.round(m / 60)}시간 전` : `${Math.round(m / 1440)}일 전`; };
+/** walk in the landscape two friends make, at its place */
+function walkMeet(m: Meet, who: string) {
+  if (walker.s.mode !== 'walk') { if (walker.s.mode === 'sit') standUp(); else return; }
+  setSeason(m.season); setWeather(m.weather); hour = m.hour;
+  const sp = placeSpot(m.place); walker.s.pos.set(sp.x, floorY(sp.x, sp.z), sp.z);
+  const pv = PAVS.find(p => p.name === m.place); walker.s.yaw = pv ? Math.atan2(pv.x - sp.x, pv.z - sp.z) : Math.atan2(sp.x, sp.z);
+  cam.tYaw = cam.yaw = walker.s.yaw + Math.PI; camBlend = 0;
+  toast(m.name, `${who} 님과 나의 풍경`, 3200);
+}
+
+// ---- sitting together: in the same pavilion, a tea set between, the other's zither heard, a picture of the two
+let companion: { id: number; nick: string; pos: THREE.Vector3; act: Act } | null = null;
+const teaSet = (() => {
+  const g = new THREE.Group(), lam = (c: number) => new THREE.MeshLambertMaterial({ color: c });
+  const tray = new THREE.Mesh(new THREE.CylinderGeometry(.3, .3, .035, 20), lam(0x4a3222)); tray.position.y = .02; g.add(tray);
+  const pot = new THREE.Mesh(new THREE.SphereGeometry(.09, 12, 9), lam(0x8a6a4a)); pot.scale.set(1, .85, 1); pot.position.set(0, .11, 0); g.add(pot);
+  for (const x of [-.17, .17]) { const c = new THREE.Mesh(new THREE.CylinderGeometry(.045, .035, .055, 12), lam(0xe8e0d0)); c.position.set(x, .065, .05); g.add(c); }
+  const steam = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex(glowArt(255, 255, 255)), transparent: true, depthWrite: false, opacity: .25 })); steam.position.y = .35; steam.scale.setScalar(.3); g.add(steam);
+  g.visible = false; scene.add(g); return { g, steam };
+})();
+function together(dt: number) {
+  const me = walker.s, list = screen === 'walk' ? net.list() : [];
+  let c: typeof companion = null;
+  if (me.mode === 'sit') for (const o of list) if (o.mode === 'sit' && o.pos.distanceTo(me.pos) < 4.5) { c = o; break; }
+  if ((c?.id ?? 0) !== (companion?.id ?? 0) && c) {
+    toast('伴', `${c.nick} 님과 한 정자에 앉았다`, 2800);
+    const who = c.nick; setTimeout(() => { if (companion && companion.nick === who) notice('함께 앉은 모습을 그림으로 남길까요?', '함께 그림', () => { pendingPhoto = true; }, 10000); }, 3200);
+  }
+  companion = c;
+  // a zither played close by is heard by everyone near, not only the one playing
+  if (screen === 'walk') setZither((me.mode === 'sit' && me.act === 'zither') || list.some(o => o.mode === 'sit' && o.act === 'zither' && o.pos.distanceTo(me.pos) < 12));
+  // tea for two
+  teaSet.g.visible = !!c && (me.act === 'tea' || c.act === 'tea');
+  if (teaSet.g.visible && c) { teaSet.g.position.set((me.pos.x + c.pos.x) / 2, Math.min(me.pos.y, c.pos.y) + .01, (me.pos.z + c.pos.z) / 2); const k = (tNow * .4) % 1; teaSet.steam.position.y = .25 + k * .5; (teaSet.steam.material as THREE.SpriteMaterial).opacity = Math.sin(k * Math.PI) * .3; }
+  // alone on a friends' highland for a while: back to everyone (I still hear when a friend comes)
+  if (inFriend && net.connected && screen === 'walk') { if (net.count === 0) { aloneT += dt; if (aloneT > 180) leaveFriend('벗들이 떠나 모두의 고원으로 돌아왔다 · 벗이 오면 알려 드릴게요'); } else aloneT = 0; }
+  watch.setOn(screen === 'walk' && save.together); watch.update();
+}
 /** where a type (or a pair) likes to be: a pavilion by name, or one of a few named places; nudged onto walkable ground */
 const typeSpot = (t: WType) => placeSpot(t.place);
 function placeSpot(place: string) {
@@ -577,18 +778,22 @@ function beginQuiz() {
   if (walker.s.mode === 'sit') standUp();
   go('quiz'); runQuiz(t => {
     resultType = t; save.type = t.id; store();
-    showTypeScene(t); net.renick();
+    showTypeScene(t); net.renick(); watch.refresh(); back = null; syncTypeBtn();
     resultPair = showResult(t, invite); syncName();
     go('result');
   });
 }
 /** someone who already knows their type opens a friend's link: straight to the two of them, no questions again */
+let back: { x: number; z: number; yaw: number; season: Season; weather: Weather; hour: number } | null = null;
 function showMine() {
   const t = TYPES[save.type]; if (!t) { beginQuiz(); return; }
-  $('#timePanel').hidden = true; toggleGreet(false);
+  $('#timePanel').hidden = true; toggleGreet(false); $('#friendsPanel').hidden = true;
   if (walker.s.mode === 'sit') standUp();
+  // looked up while walking: the way back is to where I was, as it was
+  back = screen === 'walk' && walker.s.mode === 'walk' ? { x: walker.s.pos.x, z: walker.s.pos.z, yaw: walker.s.yaw, season, weather, hour } : null;
   resultType = t; showTypeScene(t);
   resultPair = showResult(t, invite); syncName();
+  if (back && !invite) $('#enterBtn').textContent = '고원으로 돌아가기';
   go('result');
 }
 /** the type's landscape with the walker standing in it in the type's clothes (behind the result card) */
@@ -603,7 +808,13 @@ let previewShot = false;   // development only: no lift, for the link-preview pi
 /** go walking after the test: in the type's own landscape, beside the friend who sent the link if they are here */
 function enterFromResult() {
   const t = resultType; if (!t) return;
-  if (invite) { save.friend = invite.code; save.together = true; }
+  if (back && !invite) {
+    const b = back; back = null;
+    setSeason(b.season); setWeather(b.weather); hour = b.hour;
+    walker.s.mode = 'walk'; walker.s.pos.set(b.x, floorY(b.x, b.z), b.z); walker.s.yaw = b.yaw; cam.tYaw = cam.yaw = b.yaw + Math.PI; camBlend = 0;
+    go('walk'); return;
+  }
+  if (invite) { bumpFriend(invite.code); pendingJoin = invite.code; save.together = true; }
   // with a friend's link: the landscape the two of them make together; otherwise the type's own
   const meet = resultPair?.meet, scene = meet || t;
   setSeason(scene.season); setWeather(scene.weather); hour = scene.hour;
@@ -614,14 +825,14 @@ function enterFromResult() {
   startSound(); store();
   history.replaceState(null, '', location.pathname);
   go('walk');
-  if (meet && resultPair) toast('伴', `${resultPair.with} 님과 나의 풍경`, 3200); else toast(t.seal, `${t.name}의 풍경`, 3200);
-  arrivedNear = false;
-  setTimeout(() => { if (screen === 'walk') toast('', `${meet ? meet.name : sceneLine(t)}${invite && !arrivedNear ? ' · 벗이 오면 곁에 나타납니다' : ''}`, 4200); }, 3400);
+  // one quiet line: whose landscape, and what it is
+  if (meet && resultPair) toast(meet.name, `${resultPair.with} 님과 나의 풍경`, 3600); else toast(sceneLine(t), `${t.name}의 풍경`, 3600);
 }
 /** share an invitation; from the result card it carries the picture too. Sharing also moves me to my own friends'
  *  highland so whoever opens the link finds me there. */
-/** the friends' highland my links lead to: the one I came to through a link, or am already in, or else my own */
-const myRoom = () => invite ? invite.code : save.friend || save.code;
+/** the friends' highland my links lead to: the one I came to through a link, or the one I am in with friends right
+ *  now, or else my own */
+const myRoom = () => invite ? invite.code : inFriend && net.count > 0 ? inFriend : save.code;
 function inviteFriends(withCard: boolean) {
   const url = inviteLink(myRoom(), save.type >= 0 ? save.type : null, LOOK.na, LOOK.nb, save.name);
   const me = TYPES[save.type];
@@ -632,7 +843,8 @@ function inviteFriends(withCard: boolean) {
 function afterShare(r: string) {
   if (r === 'cancelled') return;
   if (r === 'copied') toast('', '링크를 복사했다. 벗에게 붙여 보내자', 2600);
-  if (netAvailable) { const room = myRoom(), moved = save.friend !== room; save.friend = room; save.together = true; store(); if (screen === 'walk' && moved) { net.setRoom('f-' + room); net.setEnabled(true); toast('', '벗의 고원에서 기다린다', 2600); } }
+  // no need to wait anywhere: I hear about it wherever I walk when someone comes through the link
+  if (netAvailable) { save.together = true; bumpFriend(myRoom()); store(); watch.setOn(true); if (r === 'shared') toast('', '벗이 오면 알려 드릴게요', 2600); }
 }
 /** called right after a frame is drawn, so the canvas holds the landscape */
 /** Web fonts arrive in slices of characters, and a canvas does not wait for a missing slice: it quietly draws that
@@ -688,11 +900,27 @@ function startSound() {
 }
 $('#myNick').textContent = nickName(LOOK.na, LOOK.nb);
 /** the name friends will see on their card (only in my links, never sent to the meeting place) */
-const nameBox = $('#myName') as HTMLInputElement;
-function syncName() { nameBox.value = save.name; }
-nameBox.addEventListener('input', () => { save.name = cleanName(nameBox.value); });
-nameBox.addEventListener('change', () => { save.name = cleanName(nameBox.value); nameBox.value = save.name; store(); });
-nameBox.addEventListener('keydown', e => { if (e.key === 'Enter') nameBox.blur(); });
+const nameBoxes = [...document.querySelectorAll<HTMLInputElement>('input.nameIn')];
+function syncName() { for (const b of nameBoxes) if (b !== document.activeElement) b.value = save.name; }
+for (const nameBox of nameBoxes) {
+  nameBox.addEventListener('input', () => { save.name = cleanName(nameBox.value); });
+  nameBox.addEventListener('change', () => { save.name = cleanName(nameBox.value); nameBox.value = save.name; store(); syncName(); });
+  nameBox.addEventListener('keydown', e => { if (e.key === 'Enter') nameBox.blur(); });
+}
+syncName();
+/** the menu's type button: see my result if I have one (no questions again) */
+function syncTypeBtn() { $('#typeBtn').textContent = TYPES[save.type] ? '내 유형 보기' : '나의 산수 유형'; if (!invite) $('#quizBtn').textContent = TYPES[save.type] ? '나의 산수 유형 보기' : '나의 산수 유형 알아보기'; }
+syncTypeBtn();
+// opened inside a messenger: its browser keeps its own records, apart from the phone's browser
+{
+  const ua = navigator.userAgent, kakao = /KAKAOTALK/i.test(ua), other = /Instagram|FBAN|FBAV|Line\/|NAVER\(inapp|everytimeApp|DaumApps/i.test(ua);
+  if (kakao || other) {
+    $('#inapp').hidden = false;
+    $('#inappT').textContent = kakao ? '카카오톡 안에서 열렸어요. 브라우저로 열면 기록이 이어지고 그림 저장도 잘 돼요.' : '앱 안의 브라우저로 열렸어요. 오른쪽 위 메뉴의 "브라우저로 열기"를 누르면 기록이 이어져요.';
+    const go2 = $('#inappGo') as HTMLButtonElement; go2.hidden = !kakao;
+    go2.onclick = () => { location.href = 'kakaotalk://web/openExternal?url=' + encodeURIComponent(location.href); };
+  }
+}
 
 if (invite) {
   $('#invite').hidden = false; $('#inviteName').textContent = callName(invite);

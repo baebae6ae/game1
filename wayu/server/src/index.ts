@@ -2,19 +2,26 @@
 // (읍, a wave, a nod), a handful of fixed phrases and a nickname made of two words from fixed lists. Nothing
 // free-form is ever relayed: every message is checked field by field, numbers are clamped, phrases, greetings and
 // nickname words are small indexes, each connection is rate-limited and each address may hold only a few seats.
-// No accounts, nothing stored: a room only lives in memory while people are in it.
-// Rooms are the public highlands 1..20, or a friends' highland named by a short code shared in an invitation link.
+// No accounts. Rooms are the public highlands 1..20, or a friends' highland named by a short code shared in an
+// invitation link. A friends' highland can also be watched without taking a seat: those who hold its link (while they
+// walk elsewhere) hear who is there, so friends can find each other at any hour. It keeps one small thing: a list
+// of who has dropped by (their nickname word numbers, type number and when; at most 40, gone after 45 days), shown
+// to the friend who sent the link.
 import { DurableObject } from 'cloudflare:workers';
 
 const ROOM_CAP = 30;            // walkers per highland; the client moves on to the next one when it is full
 const ROOMS = 20;
 const PHRASES = 8, EMOTES = 3, LOOKS = 6, NICK_A = 16, NICK_B = 16, TYPES = 12, PER_IP = 3;
+const WATCH_CAP = 60, WATCH_PER_IP = 8;      // watchers of a friends' highland (they hold no seat and send nothing)
+const LOG_MAX = 40, LOG_DAYS = 45;
 // where the game is served: GitHub Pages, the Cloudflare Pages project (wayu.pages.dev and its preview addresses),
 // the game's own domain, and local development.
 const ALLOWED_ORIGINS = [/^https:\/\/(www\.)?wayuwalk\.com$/, /^https:\/\/baebae6ae\.github\.io$/, /^https:\/\/([a-z0-9-]+\.)?wayu(-[a-z0-9]+)?\.pages\.dev$/, /^http:\/\/localhost(:\d+)?$/, /^http:\/\/127\.0\.0\.1(:\d+)?$/];
 
 type Env = { ROOM: DurableObjectNamespace<WayuRoom> };
 type Peer = { id: number; ip: string; robe: number; sash: number; na: number; nb: number; ty: number; st: number[] | null; tPos: number; tTalk: number; tGreet: number; budget: number; tBudget: number };
+type Watcher = { w: 1; id: number; ip: string; na: number; nb: number; ty: number };
+type Visit = { na: number; nb: number; ty: number; first: number; t: number };
 
 export default {
   async fetch(req: Request, env: Env): Promise<Response> {
@@ -33,36 +40,77 @@ export default {
 const num = (v: unknown, lo: number, hi: number) => typeof v === 'number' && Number.isFinite(v) ? Math.min(hi, Math.max(lo, v)) : null;
 const int = (v: unknown, n: number) => Number.isInteger(v) && (v as number) >= 0 && (v as number) < n ? (v as number) : null;
 
+const full = () => { const p = new WebSocketPair(); p[1].accept(); p[1].send(JSON.stringify({ t: 'full' })); p[1].close(4000, 'full'); return new Response(null, { status: 101, webSocket: p[0] }); };
+
 export class WayuRoom extends DurableObject<Env> {
   async fetch(req: Request): Promise<Response> {
-    const live = this.ctx.getWebSockets();
-    const ip = req.headers.get('CF-Connecting-IP') || '?';
-    const fromIp = live.filter(w => (w.deserializeAttachment() as Peer).ip === ip).length;
-    if (live.length >= ROOM_CAP || fromIp >= PER_IP) {
-      // say so plainly, so the walker can try the next highland
-      const p = new WebSocketPair(); p[1].accept(); p[1].send(JSON.stringify({ t: 'full' })); p[1].close(4000, 'full');
-      return new Response(null, { status: 101, webSocket: p[0] });
-    }
-    const url = new URL(req.url);
+    const url = new URL(req.url), ip = req.headers.get('CF-Connecting-IP') || '?';
+    const friends = /^f-[a-z0-9]{4,8}$/.test(url.searchParams.get('room') || '');
     const q = (k: string, n: number) => int(Number(url.searchParams.get(k)), n) ?? 0;
-    const robe = q('robe', LOOKS), sash = q('sash', LOOKS), na = q('na', NICK_A), nb = q('nb', NICK_B);
-    const ty = int(Number(url.searchParams.get('ty')), TYPES) ?? -1;   // which 산수 유형's costume (-1: plain)
+    const na = q('na', NICK_A), nb = q('nb', NICK_B), ty = int(Number(url.searchParams.get('ty')), TYPES) ?? -1;   // which 산수 유형 (-1: none yet)
+    const visit = friends && url.searchParams.get('v') === '1', own = friends && url.searchParams.get('own') === '1';
+    const pair = new WebSocketPair(), [client, server] = [pair[0], pair[1]];
+
+    if (friends && url.searchParams.get('watch') === '1') {
+      // someone holding this highland's link, walking elsewhere: they hear who is here, nothing more
+      const ws = this.ctx.getWebSockets('watch');
+      if (ws.length >= WATCH_CAP || ws.filter(w => (w.deserializeAttachment() as Watcher).ip === ip).length >= WATCH_PER_IP) return full();
+      const used = new Set(ws.map(w => (w.deserializeAttachment() as Watcher).id));
+      let id = 1001; while (used.has(id)) id++;
+      this.ctx.acceptWebSocket(server, ['watch']);
+      server.serializeAttachment({ w: 1, id, ip, na, nb, ty } satisfies Watcher);
+      server.send(JSON.stringify({ t: 'hi', id }));
+      if (visit) await this.visited(na, nb, ty);
+      if (own) server.send(JSON.stringify({ t: 'log', visits: await this.log() }));
+      this.here();
+      return new Response(null, { status: 101, webSocket: client });
+    }
+
+    const live = this.ctx.getWebSockets('peer');
+    const fromIp = live.filter(w => (w.deserializeAttachment() as Peer).ip === ip).length;
+    if (live.length >= ROOM_CAP || fromIp >= PER_IP) return full();   // say so plainly, so the walker can try the next highland
+    const robe = q('robe', LOOKS), sash = q('sash', LOOKS);
     const used = new Set(live.map(w => (w.deserializeAttachment() as Peer).id));
     let id = 1; while (used.has(id)) id++;
-    const pair = new WebSocketPair(), [client, server] = [pair[0], pair[1]];
-    this.ctx.acceptWebSocket(server);
+    this.ctx.acceptWebSocket(server, ['peer']);
     const me: Peer = { id, ip, robe, sash, na, nb, ty, st: null, tPos: 0, tTalk: 0, tGreet: 0, budget: 40, tBudget: Date.now() };
     server.serializeAttachment(me);
     // tell the newcomer who is already here, and everyone else that someone arrived
     const others = live.map(w => w.deserializeAttachment() as Peer).map(p => ({ id: p.id, robe: p.robe, sash: p.sash, na: p.na, nb: p.nb, ty: p.ty ?? -1, st: p.st }));
     server.send(JSON.stringify({ t: 'welcome', id, others }));
     this.broadcast({ t: 'join', id, robe, sash, na, nb, ty }, server);
+    if (visit) await this.visited(na, nb, ty);
+    if (own) server.send(JSON.stringify({ t: 'log', visits: await this.log() }));
+    if (friends) this.here();
     return new Response(null, { status: 101, webSocket: client });
+  }
+
+  /** who is on this highland or holding its link right now, for the watchers */
+  private here(gone?: WebSocket) {
+    const watchers = this.ctx.getWebSockets('watch').filter(w => w !== gone); if (!watchers.length) return;
+    const who = [
+      ...this.ctx.getWebSockets('peer').filter(w => w !== gone).map(w => w.deserializeAttachment() as Peer).filter(Boolean).map(p => ({ id: p.id, na: p.na, nb: p.nb, ty: p.ty, w: 0 })),
+      ...watchers.map(w => w.deserializeAttachment() as Watcher).filter(Boolean).map(p => ({ id: p.id, na: p.na, nb: p.nb, ty: p.ty, w: 1 })),
+    ];
+    const s = JSON.stringify({ t: 'here', who });
+    for (const w of watchers) { try { w.send(s); } catch { /* gone */ } }
+  }
+  private async log(): Promise<Visit[]> {
+    const cut = Date.now() - LOG_DAYS * 864e5;
+    return ((await this.ctx.storage.get<Visit[]>('log')) || []).filter(v => v.t > cut);
+  }
+  /** remember that someone holding the link came by (written at most every ten minutes per visitor) */
+  private async visited(na: number, nb: number, ty: number) {
+    const now = Date.now(), log = await this.log(), old = log.find(v => v.na === na && v.nb === nb && v.ty === ty);
+    if (old && now - old.t < 6e5) return;
+    const next = [{ na, nb, ty, first: old ? old.first : now, t: now }, ...log.filter(v => v !== old)].slice(0, LOG_MAX);
+    await this.ctx.storage.put('log', next);
   }
 
   async webSocketMessage(ws: WebSocket, raw: string | ArrayBuffer) {
     if (typeof raw !== 'string' || raw.length > 200) return;
     const me = ws.deserializeAttachment() as Peer, now = Date.now();
+    if (!me || (me as unknown as Watcher).w) return;   // watchers only listen
     // a simple token bucket: about 8 messages a second, short bursts allowed
     me.budget = Math.min(40, me.budget + (now - me.tBudget) / 125); me.tBudget = now;
     if (me.budget < 1) { ws.serializeAttachment(me); return; }
@@ -90,12 +138,13 @@ export class WayuRoom extends DurableObject<Env> {
   async webSocketError(ws: WebSocket) { this.leave(ws); }
 
   private leave(ws: WebSocket) {
-    const me = ws.deserializeAttachment() as Peer | null;
+    const me = ws.deserializeAttachment() as (Peer & { w?: 1 }) | null;
     try { ws.close(1000, 'bye'); } catch { /* already closed */ }
-    if (me) this.broadcast({ t: 'leave', id: me.id }, ws);
+    if (me && !me.w) this.broadcast({ t: 'leave', id: me.id }, ws);
+    this.here(ws);
   }
   private broadcast(msg: object, except?: WebSocket) {
     const s = JSON.stringify(msg);
-    for (const w of this.ctx.getWebSockets()) if (w !== except) { try { w.send(s); } catch { /* gone */ } }
+    for (const w of this.ctx.getWebSockets('peer')) if (w !== except) { try { w.send(s); } catch { /* gone */ } }
   }
 }

@@ -253,6 +253,8 @@ const sfxRaw = {
   page() { if (!AC) return; const t = AC.currentTime, n = AC.createBufferSource(), f = AC.createBiquadFilter(), g = AC.createGain(); n.buffer = noiseBuf; f.type = 'highpass'; f.frequency.value = 1800; g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(.09, t + .12); g.gain.linearRampToValueAtTime(0, t + .45); n.connect(f); f.connect(g); g.connect(sfxBus); n.start(t, Math.random() * 3); n.stop(t + .5); },
   /** a brush stroke on paper */
   brush() { if (!AC) return; const t = AC.currentTime, n = AC.createBufferSource(), f = AC.createBiquadFilter(), g = AC.createGain(); n.buffer = noiseBuf; f.type = 'bandpass'; f.frequency.value = 3000; f.Q.value = .8; g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(.05, t + .05); g.gain.linearRampToValueAtTime(0, t + .35); n.connect(f); f.connect(g); g.connect(sfxBus); n.start(t, Math.random() * 3); n.stop(t + .4); },
+  /** a friend has come: a small wind bell under the eaves, two soft strikes */
+  bell() { if (!AC) return; const t = AC.currentTime; for (const [d, f] of [[0, 1568], [.42, 2093]] as const) for (const [m, a] of [[1, .05], [2.76, .012], [5.4, .005]] as const) { const o = AC.createOscillator(), g = AC.createGain(); o.frequency.value = f * m; env(g, t + d, .003, a, 2.4 / m); o.connect(g); g.connect(sfxBus); o.start(t + d); o.stop(t + d + 2.6); } },
   shutter() { if (!AC) return; const t = AC.currentTime; for (const d of [0, .07]) { const n = AC.createBufferSource(), f = AC.createBiquadFilter(), g = AC.createGain(); n.buffer = noiseBuf; f.type = 'highpass'; f.frequency.value = 2000; env(g, t + d, .002, .15, .05); n.connect(f); f.connect(g); g.connect(sfxBus); n.start(t + d); n.stop(t + d + .08); } },
 };
 

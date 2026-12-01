@@ -15,15 +15,16 @@ let onFull: (() => void) | undefined;
 export const whenFriendRoomFull = (f: () => void) => { onFull = f; };
 export const netAvailable = !!SERVER;
 
-type Other = { id: number; nick: string; na: number; nb: number; ty: number; tag: HTMLElement; blob: THREE.Mesh; fig: Figure; st: PoseState; to: THREE.Vector3; toYaw: number; seen: number; boat: THREE.Group | null; bubble: HTMLElement; bubbleT: number };
+type Other = { id: number; nick: string; na: number; nb: number; ty: number; tag: HTMLElement; edge: HTMLElement; blob: THREE.Mesh; fig: Figure; st: PoseState; to: THREE.Vector3; toYaw: number; seen: number; boat: THREE.Group | null; bubble: HTMLElement; bubbleT: number };
 
 /** onWelcome hears, once per connection, where everyone already on this highland is (for starting near someone) */
 /** nameOf gives the name a friend chose, for friends whose link I opened (names never travel through the server:
  *  the link carried it, along with the nickname words and type it is matched by) */
-export function buildNet(scene: THREE.Scene, look: Look & { na: number; nb: number; ty?: number }, onCount: (n: number) => void, onWelcome?: (spots: { x: number; y: number; z: number; mode: Mode }[]) => void, nameOf?: (na: number, nb: number, ty: number) => string) {
+export function buildNet(scene: THREE.Scene, look: Look & { na: number; nb: number; ty?: number }, onCount: (n: number) => void, onWelcome?: (spots: { x: number; y: number; z: number; mode: Mode; na: number; nb: number; ty: number }[]) => void, nameOf?: (na: number, nb: number, ty: number) => string) {
   const others = new Map<number, Other>();
   const layer = document.getElementById('bubbles')!;
   let ws: WebSocket | null = null, want = false, room: string | number = 1, hiddenT = 0, retry = 0, retryT = 0, myId = 0, lastSend = 0, lastSent = '';
+  let ownCode = '', onJoin: ((o: Other) => void) | undefined, onLog: ((code: string, v: Visit[]) => void) | undefined, isFriend: ((na: number, nb: number, ty: number) => boolean) | undefined;
   const myBubble = bubbleEl(); let myBubbleT = 0;
   // my own label, so I know what the others see me as (whenever I am walking)
   const myTag = document.createElement('div'); myTag.className = 'nametag me'; layer.appendChild(myTag);
@@ -35,14 +36,17 @@ export function buildNet(scene: THREE.Scene, look: Look & { na: number; nb: numb
     const fig = figure({ robe, sash, ty: Number.isInteger(ty) ? ty : -1 }); scene.add(fig.root);
     const blob = new THREE.Mesh(blobGeo, blobMat); blob.rotation.x = -Math.PI / 2; scene.add(blob);
     const nick = label(na, nb, ty), tag = document.createElement('div'); tag.className = 'nametag'; tag.textContent = nick; layer.appendChild(tag);
-    const o: Other = { id, nick, na, nb, ty, tag, blob, fig, st: { pos: new THREE.Vector3(), yaw: 0, mode: 'walk', act: 'look', vel: 0, phase: 0, sitK: 0, napK: 0, eatT: 0, emote: null, emoteT: 0 }, to: new THREE.Vector3(), toYaw: 0, seen: performance.now(), boat: null, bubble: bubbleEl(), bubbleT: 0 };
+    // a little lantern at the edge of the screen pointing the way to a friend who is out of sight
+    const edge = document.createElement('div'); edge.className = 'edge'; edge.innerHTML = '<i>▲</i><span></span>'; edge.querySelector('span')!.textContent = nick; layer.appendChild(edge);
+    const o: Other = { id, nick, na, nb, ty, tag, edge, blob, fig, st: { pos: new THREE.Vector3(), yaw: 0, mode: 'walk', act: 'look', vel: 0, phase: 0, sitK: 0, napK: 0, eatT: 0, emote: null, emoteT: 0 }, to: new THREE.Vector3(), toYaw: 0, seen: performance.now(), boat: null, bubble: bubbleEl(), bubbleT: 0 };
     fig.root.visible = false; others.set(id, o);
     if (st) place(o, st, true);
+    if (!st) onJoin?.(o);
     onCount(others.size);
   }
   function remove(id: number) {
     const o = others.get(id); if (!o) return;
-    scene.remove(o.fig.root); scene.remove(o.blob); o.tag.remove(); if (o.boat) scene.remove(o.boat); o.bubble.remove(); others.delete(id); onCount(others.size);
+    scene.remove(o.fig.root); scene.remove(o.blob); o.tag.remove(); o.edge.remove(); if (o.boat) scene.remove(o.boat); o.bubble.remove(); others.delete(id); onCount(others.size);
   }
   function place(o: Other, st: number[], snap = false) {
     const [x, y, z, yaw, m, a] = st;
@@ -53,7 +57,8 @@ export function buildNet(scene: THREE.Scene, look: Look & { na: number; nb: numb
 
   function connect() {
     if (!SERVER || ws) return;
-    const url = SERVER.replace(/^http/, 'ws').replace(/\/$/, '') + `/ws?room=${room}&robe=${look.robe}&sash=${look.sash}&na=${look.na}&nb=${look.nb}&ty=${look.ty ?? -1}`;
+    const fr = typeof room === 'string' ? room.slice(2) : '', vis = fr ? (fr === ownCode ? '&own=1' : '&v=1') : '';
+    const url = SERVER.replace(/^http/, 'ws').replace(/\/$/, '') + `/ws?room=${room}&robe=${look.robe}&sash=${look.sash}&na=${look.na}&nb=${look.nb}&ty=${look.ty ?? -1}${vis}`;
     let s: WebSocket; try { s = new WebSocket(url); } catch { schedule(); return; }
     ws = s;
     s.onmessage = e => {
@@ -61,9 +66,10 @@ export function buildNet(scene: THREE.Scene, look: Look & { na: number; nb: numb
       if (m.t === 'full') { if (typeof room === 'number') room = room % 20 + 1; else { onFull?.(); room = 1; } return; }   // the close that follows reconnects (a full friends' room falls back to the public one)
       if (m.t === 'welcome') {
         myId = m.id; retry = 0; for (const o of m.others) add(o.id, o.robe, o.sash, o.st, o.na, o.nb, o.ty); lastSent = '';
-        onWelcome?.(m.others.filter((o: any) => Array.isArray(o.st)).map((o: any) => ({ x: o.st[0], y: o.st[1], z: o.st[2], mode: MODES[o.st[4]] || 'walk' })));
+        onWelcome?.(m.others.filter((o: any) => Array.isArray(o.st)).map((o: any) => ({ x: o.st[0], y: o.st[1], z: o.st[2], mode: MODES[o.st[4]] || 'walk', na: o.na, nb: o.nb, ty: o.ty ?? -1 })));
       }
       else if (m.t === 'join') add(m.id, m.robe, m.sash, null, m.na, m.nb, m.ty);
+      else if (m.t === 'log' && Array.isArray(m.visits) && fr) onLog?.(fr, m.visits);
       else if (m.t === 'leave') remove(m.id);
       else if (m.t === 'p') { const o = others.get(m.id); if (o) place(o, m.st); }
       else if (m.t === 'e') { const o = others.get(m.id); if (o) { o.st.emote = EMOTES[m.k] || 'bow'; o.st.emoteT = EMOTE_TIME; o.seen = performance.now(); } }
@@ -83,6 +89,15 @@ export function buildNet(scene: THREE.Scene, look: Look & { na: number; nb: numb
 
   return {
     get connected() { return !!(ws && ws.readyState === 1 && myId); },
+    get myId() { return myId; },
+    /** my own friends' code: my links lead there (it is told apart from friends' highlands I visit) */
+    setOwn(code: string) { ownCode = code; },
+    whenJoin(f: (o: { id: number; nick: string; na: number; nb: number; ty: number }) => void) { onJoin = f; },
+    whenLog(f: (code: string, v: Visit[]) => void) { onLog = f; },
+    /** whose way to point to with an edge lantern when they are out of sight */
+    friendIf(f: (na: number, nb: number, ty: number) => boolean) { isFriend = f; },
+    /** everyone here, for sitting together, the friends list and going to a friend */
+    list: () => [...others.values()].filter(o => o.fig.root.visible).map(o => ({ id: o.id, nick: o.nick, na: o.na, nb: o.nb, ty: o.ty, pos: o.st.pos, mode: o.st.mode, act: o.st.act })),
     get count() { return others.size; },
     get room() { return room; },
     /** move to a public highland (number) or a friends' one ('f-code'), reconnecting if connected */
@@ -129,6 +144,8 @@ export function buildNet(scene: THREE.Scene, look: Look & { na: number; nb: numb
         // the nickname, faint, only for people close by
         const dist = st.pos.distanceTo(camera.position); o.tag.classList.toggle('on', o.fig.root.visible && dist < 30 && !o.bubbleT);
         place2d(o.tag, v.copy(st.pos).setY(st.pos.y + 1.95 - st.sitK * .5), camera, w, h);
+        const friend = showMine && o.fig.root.visible && (typeof room === 'string' || !!isFriend?.(o.na, o.nb, o.ty));
+        edgeOf(o.edge, friend ? v.copy(st.pos).setY(st.pos.y + 1.2) : null, dist, camera, w, h);
       }
       myBubbleT = Math.max(0, myBubbleT - dt); if (!myBubbleT) myBubble.classList.remove('on');
       const mine = '나 · ' + nickName(look.na, look.nb); if (myTag.textContent !== mine) myTag.textContent = mine;
@@ -139,6 +156,19 @@ export function buildNet(scene: THREE.Scene, look: Look & { na: number; nb: numb
   };
 }
 const pv = new THREE.Vector3();
+/** a friend off screen (or far): a small lantern on the screen's edge, its point turned toward them */
+function edgeOf(el: HTMLElement, at: THREE.Vector3 | null, dist: number, camera: THREE.Camera, w: number, h: number) {
+  if (!at) { el.classList.remove('on'); return; }
+  pv.copy(at).project(camera);
+  let x = pv.x, y = pv.y; const behind = pv.z > 1;
+  if (behind) { x = -x; y = -y; }
+  const inView = !behind && Math.abs(x) < .92 && Math.abs(y) < .88;
+  if (inView && dist < 40) { el.classList.remove('on'); return; }
+  if (!inView) { const k = Math.max(Math.abs(x) / .86, Math.abs(y) / .78, 1e-3); x /= k; y /= k; if (behind && Math.abs(x) < .3 && Math.abs(y) < .3) { y = -.78; } }
+  el.classList.add('on');
+  el.style.transform = `translate(${(x * .5 + .5) * w}px,${(-y * .5 + .5) * h}px) translate(-50%,-50%)`;
+  (el.firstElementChild as HTMLElement).style.transform = `rotate(${Math.atan2(x, y)}rad)`;
+}
 const blobGeo = new THREE.CircleGeometry(.45, 20), blobMat = new THREE.MeshBasicMaterial({ color: 0x1b1820, transparent: true, opacity: .18, depthWrite: false });
 function place2d(el: HTMLElement, at: THREE.Vector3, camera: THREE.Camera, w: number, h: number) {
   if (!el.classList.contains('on')) return;
@@ -148,3 +178,45 @@ function place2d(el: HTMLElement, at: THREE.Vector3, camera: THREE.Camera, w: nu
   if (vis) el.style.transform = `translate(${(pv.x * .5 + .5) * w}px,${(-pv.y * .5 + .5) * h}px) translate(-50%,-100%)`;
 }
 export type Net = ReturnType<typeof buildNet>;
+
+export type Visit = { na: number; nb: number; ty: number; first: number; t: number };
+export type Who = { id: number; na: number; nb: number; ty: number; w: number };
+/** Listening to friends' highlands without walking there: for each code, who is on it or holding its link right now
+ *  (onHere), and for my own, who has dropped by (onLog). Sockets open only while the page is looked at. */
+export function buildWatch(look: { na: number; nb: number; ty?: number }, onHere: (code: string, who: Who[], mine: number) => void, onLog: (code: string, v: Visit[]) => void) {
+  type W = { ws: WebSocket | null; id: number; retry: number; retryT: number };
+  const socks = new Map<string, W>();
+  let codes: string[] = [], own = '', on = false;
+  function open(code: string, w: W) {
+    if (!SERVER || w.ws || document.hidden) return;
+    const url = SERVER.replace(/^http/, 'ws').replace(/\/$/, '') + `/ws?room=f-${code}&watch=1&na=${look.na}&nb=${look.nb}&ty=${look.ty ?? -1}${code === own ? '&own=1' : '&v=1'}`;
+    let s: WebSocket; try { s = new WebSocket(url); } catch { w.retry++; w.retryT = performance.now() + Math.min(60000, 3000 * w.retry); return; }
+    w.ws = s;
+    s.onmessage = e => {
+      let m: any; try { m = JSON.parse(e.data); } catch { return; }
+      if (m.t === 'hi') { w.id = m.id; w.retry = 0; }
+      else if (m.t === 'here' && Array.isArray(m.who)) onHere(code, m.who, w.id);
+      else if (m.t === 'log' && Array.isArray(m.visits)) onLog(code, m.visits);
+    };
+    s.onclose = () => { if (w.ws === s) { w.ws = null; w.id = 0; onHere(code, [], 0); } w.retry++; w.retryT = performance.now() + Math.min(60000, 3000 * w.retry); };
+    s.onerror = () => { /* onclose follows */ };
+  }
+  function close(w: W) { if (w.ws) { const s = w.ws; w.ws = null; w.id = 0; try { s.close(); } catch { /* gone */ } } }
+  let hiddenT = 0;
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) hiddenT = window.setTimeout(() => socks.forEach(close), 60000);
+    else clearTimeout(hiddenT);
+  });
+  return {
+    /** which highlands to listen to (mine first) */
+    set(next: string[], ownCode: string) {
+      own = ownCode; codes = [...new Set(next.filter(c => /^[a-z0-9]{4,8}$/.test(c)))];
+      for (const [c, w] of socks) if (!codes.includes(c)) { close(w); socks.delete(c); onHere(c, [], 0); }
+      for (const c of codes) if (!socks.has(c)) socks.set(c, { ws: null, id: 0, retry: 0, retryT: 0 });
+    },
+    setOn(v: boolean) { on = v && !!SERVER; if (!on) socks.forEach(close); },
+    /** a new nickname or type is told by listening again */
+    refresh() { socks.forEach(close); socks.forEach(w => { w.retry = 0; w.retryT = 0; }); },
+    update() { if (!on || document.hidden) return; const now = performance.now(); for (const [c, w] of socks) if (!w.ws && now > w.retryT) open(c, w); },
+  };
+}

@@ -62,7 +62,16 @@
     <div class="greet" id="greet" hidden>
       <div class="emotes"><button type="button" data-act="emote" data-k="0">읍하기</button><button type="button" data-act="emote" data-k="1">손 흔들기</button><button type="button" data-act="emote" data-k="2">고개 숙이기</button></div>
       <div class="phrases" id="greetPhrases"></div>
-      <div class="me"><span>내 이름 · <b id="myNick"></b></span><button type="button" data-act="renick">다시 뽑기</button></div>
+      <div class="me"><span>모두에게 보이는 이름 · <b id="myNick"></b></span><button type="button" data-act="renick">다시 뽑기</button></div>
+      <label class="myname"><span>벗에게 불릴 이름</span><input class="nameIn" type="text" maxlength="16" autocomplete="nickname" enterkeyhint="done" placeholder="선택 · 8자까지"></label>
+      <div class="fbar"><button type="button" data-act="toFriend">벗 곁으로</button><button type="button" data-act="friends">벗 목록</button></div>
+      <button type="button" class="invBtn" data-act="invite">벗 부르기 · 링크 보내기</button>
+    </div>
+    <div class="notice" id="notice" hidden><span id="noticeT"></span><button type="button" id="noticeGo"></button><button type="button" class="x" id="noticeX" aria-label="닫기">×</button></div>
+    <div class="fpanel" id="friendsPanel" hidden>
+      <div class="fhead"><b>벗 목록</b><button type="button" class="x" data-act="friendsClose" aria-label="닫기">×</button></div>
+      <p class="fme" id="fMe"></p>
+      <div class="flist" id="fList"></div>
       <button type="button" class="invBtn" data-act="invite">벗 부르기 · 링크 보내기</button>
     </div>
     <div class="poem" id="poem"><small>시조 한 수</small><p id="poemT"></p><cite id="poemSrc"></cite></div>
@@ -80,6 +89,7 @@
       <button type="button" class="go" data-act="start" id="startBtn">그림 속으로</button>
       <button type="button" class="go2" data-act="quiz" id="quizBtn">나의 산수 유형 알아보기</button>
     </div>
+    <p class="inapp" id="inapp" hidden><span id="inappT"></span><button type="button" id="inappGo">브라우저로 열기</button></p>
     <p class="hint">소리를 켜고, 천천히 걸어 보세요.</p>
     <div class="adbox" id="adTitle" hidden></div>
     <p class="links"><a href="./about/">소개</a> · <a href="./privacy/">개인정보처리방침</a></p>
@@ -101,7 +111,7 @@
       <ul class="tags" id="resKeys"></ul>
       <div class="where" id="resWhere"></div>
       <div class="compat" id="resCompat"></div>
-      <label class="myname"><span>벗에게 불릴 이름</span><input id="myName" type="text" maxlength="16" autocomplete="nickname" enterkeyhint="done" placeholder="선택 · 8자까지"></label>
+      <label class="myname"><span>벗에게 불릴 이름</span><input id="myName" class="nameIn" type="text" maxlength="16" autocomplete="nickname" enterkeyhint="done" placeholder="선택 · 8자까지"></label>
       <div class="rbtns">
         <button type="button" class="go" data-act="enter" id="enterBtn">고원으로 들어가기</button>
         <button type="button" class="go2" data-act="shareType">벗에게 보내기</button>
