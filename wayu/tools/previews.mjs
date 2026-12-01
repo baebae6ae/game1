@@ -3,7 +3,7 @@
 // same invitation (?m=…&t=…&n=…). The pictures in public/og/ are rendered from the game itself.
 // SITE must be the address the game is served at (change it when moving to your own domain).
 import { readFileSync, writeFileSync, mkdirSync, existsSync } from 'node:fs';
-const SITE = 'https://baebae6ae.github.io/game1/wayu/';
+const SITE = 'https://wayuwalk.com/';
 const root = new URL('../public/', import.meta.url).pathname;
 const esc = s => s.replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;');
 for (let i = 0; i < 12; i++) {

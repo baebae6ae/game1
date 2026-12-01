@@ -37,10 +37,11 @@ jobs:
           accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
           workingDirectory: wayu/server
           wranglerVersion: '4.169.1'
-      # 와유 (wayu/) builds into dist/wayu/ after the action game, so it is served at …/wayu/
+      # 와유 (wayu/) builds into dist/wayu/; it is served from Cloudflare Pages at wayuwalk.com, its meeting place at
+      # api.wayuwalk.com (a fixed address, so a failed server deploy above leaves the running one in use)
       - run: npx vite build --config wayu/vite.config.ts
         env:
-          VITE_WAYU_SERVER: ${{ steps.wayu_server.outputs.deployment-url }}
+          VITE_WAYU_SERVER: https://api.wayuwalk.com
       # 와유 is also published on Cloudflare Pages (project "wayu"), where its own domain will point.
       # The project is created on the first run; both steps may fail harmlessly (e.g. the token lacks Pages access).
       - name: Create the 와유 Cloudflare Pages project (first run only)
@@ -60,6 +61,8 @@ jobs:
           accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
           wranglerVersion: '4.169.1'
           command: pages deploy dist/wayu --project-name=wayu --branch=main --commit-dirty=true
+      # on GitHub Pages, …/game1/wayu/ only forwards to wayuwalk.com (old invitation links keep working)
+      - run: node wayu/tools/redirects.mjs
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:
