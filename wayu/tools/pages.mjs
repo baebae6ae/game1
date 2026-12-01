@@ -2,7 +2,7 @@
 // They are ordinary HTML so search engines and ad reviewers can read them. Run after changing the types or the policy.
 // CONTACT: the address shown for questions about privacy (fill it in; leave empty to omit the line).
 import { writeFileSync, readFileSync } from 'node:fs';
-const CONTACT = '';
+const CONTACT = 'contact@wayuwalk.com';
 const SITE = 'https://wayuwalk.com/';
 const root = new URL('../public/', import.meta.url).pathname;
 const types = Array.from({ length: 12 }, (_, i) => JSON.parse(readFileSync(new URL(`./og-data/t${i}.json`, import.meta.url), 'utf8')));
@@ -49,7 +49,7 @@ writeFileSync(`${root}about/index.html`, shell('와유 소개 · 누워서 노�
 <h2>조작</h2>
 <p>휴대폰에서는 화면 왼쪽 아래를 끌어 걷고, 나머지 화면을 끌어 둘러봅니다. 컴퓨터에서는 WASD나 방향키로 걷고(Shift로 뛰기), 마우스로 둘러봅니다. E로 앉거나 먹거나 배에 오르고, 앉은 뒤 1~6으로 놀거리를 고릅니다. P를 누르면 지금 풍경을 낙관 찍힌 그림으로 저장합니다.</p>
 <p class="mute"><small>와유의 모든 풍경과 소리는 브라우저 안에서 직접 그리고 만들어 냅니다.</small></p>
-`));
+${CONTACT ? `<p class="mute"><small>문의: <a href="mailto:${CONTACT}">${CONTACT}</a></small></p>\n` : ''}`));
 writeFileSync(`${root}privacy/index.html`, shell('와유 개인정보처리방침', '와유(wayuwalk.com)의 개인정보처리방침', `
 <h1>개인정보처리방침</h1>
 <p class="sub">와유(wayuwalk.com, 이하 '와유')는 이용자의 개인정보를 소중히 여깁니다. 와유는 회원 가입이나 로그인 없이 이용할 수 있으며, 이름·연락처·생년월일 같은 개인정보를 수집하지 않습니다.</p>
