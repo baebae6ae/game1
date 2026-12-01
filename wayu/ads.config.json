@@ -1,6 +1,6 @@
 {
   "_": "Google AdSense: fill in after the site is approved. client looks like ca-pub-1234567890123456; the slots are the ad unit ids (data-ad-slot) of two display ad units. With client empty no ad code is loaded at all.",
   "client": "ca-pub-8765600752671043",
-  "titleSlot": "",
-  "resultSlot": ""
+  "titleSlot": "2197527036",
+  "resultSlot": "1421512316"
 }
