@@ -15,22 +15,27 @@ let onFull: (() => void) | undefined;
 export const whenFriendRoomFull = (f: () => void) => { onFull = f; };
 export const netAvailable = !!SERVER;
 
-type Other = { id: number; nick: string; tag: HTMLElement; blob: THREE.Mesh; fig: Figure; st: PoseState; to: THREE.Vector3; toYaw: number; seen: number; boat: THREE.Group | null; bubble: HTMLElement; bubbleT: number };
+type Other = { id: number; nick: string; na: number; nb: number; ty: number; tag: HTMLElement; blob: THREE.Mesh; fig: Figure; st: PoseState; to: THREE.Vector3; toYaw: number; seen: number; boat: THREE.Group | null; bubble: HTMLElement; bubbleT: number };
 
 /** onWelcome hears, once per connection, where everyone already on this highland is (for starting near someone) */
-export function buildNet(scene: THREE.Scene, look: Look & { na: number; nb: number; ty?: number }, onCount: (n: number) => void, onWelcome?: (spots: { x: number; y: number; z: number; mode: Mode }[]) => void) {
+/** nameOf gives the name a friend chose, for friends whose link I opened (names never travel through the server:
+ *  the link carried it, along with the nickname words and type it is matched by) */
+export function buildNet(scene: THREE.Scene, look: Look & { na: number; nb: number; ty?: number }, onCount: (n: number) => void, onWelcome?: (spots: { x: number; y: number; z: number; mode: Mode }[]) => void, nameOf?: (na: number, nb: number, ty: number) => string) {
   const others = new Map<number, Other>();
   const layer = document.getElementById('bubbles')!;
   let ws: WebSocket | null = null, want = false, room: string | number = 1, hiddenT = 0, retry = 0, retryT = 0, myId = 0, lastSend = 0, lastSent = '';
   const myBubble = bubbleEl(); let myBubbleT = 0;
+  // my own label, so I know what the others see me as (only while someone is here)
+  const myTag = document.createElement('div'); myTag.className = 'nametag me'; layer.appendChild(myTag);
+  const label = (na: number, nb: number, ty: number) => nameOf?.(na, nb, ty) || nickName(na, nb);
 
   function bubbleEl() { const b = document.createElement('div'); b.className = 'bubble'; layer.appendChild(b); return b; }
   function add(id: number, robe: number, sash: number, st: number[] | null, na = 0, nb = 0, ty = -1) {
     if (others.has(id)) return;
     const fig = figure({ robe, sash, ty: Number.isInteger(ty) ? ty : -1 }); scene.add(fig.root);
     const blob = new THREE.Mesh(blobGeo, blobMat); blob.rotation.x = -Math.PI / 2; scene.add(blob);
-    const tag = document.createElement('div'); tag.className = 'nametag'; tag.textContent = nickName(na, nb); layer.appendChild(tag);
-    const o: Other = { id, nick: nickName(na, nb), tag, blob, fig, st: { pos: new THREE.Vector3(), yaw: 0, mode: 'walk', act: 'look', vel: 0, phase: 0, sitK: 0, napK: 0, eatT: 0, emote: null, emoteT: 0 }, to: new THREE.Vector3(), toYaw: 0, seen: performance.now(), boat: null, bubble: bubbleEl(), bubbleT: 0 };
+    const nick = label(na, nb, ty), tag = document.createElement('div'); tag.className = 'nametag'; tag.textContent = nick; layer.appendChild(tag);
+    const o: Other = { id, nick, na, nb, ty, tag, blob, fig, st: { pos: new THREE.Vector3(), yaw: 0, mode: 'walk', act: 'look', vel: 0, phase: 0, sitK: 0, napK: 0, eatT: 0, emote: null, emoteT: 0 }, to: new THREE.Vector3(), toYaw: 0, seen: performance.now(), boat: null, bubble: bubbleEl(), bubbleT: 0 };
     fig.root.visible = false; others.set(id, o);
     if (st) place(o, st, true);
     onCount(others.size);
@@ -89,6 +94,8 @@ export function buildNet(scene: THREE.Scene, look: Look & { na: number; nb: numb
       if (want) { retry = 0; retryT = 0; connect(); }
       else if (ws) { const s = ws; ws = null; s.close(); for (const id of [...others.keys()]) remove(id); myId = 0; onCount(0); }
     },
+    /** names may have become known (a friend's link was opened) */
+    relabel() { for (const o of others.values()) { o.nick = label(o.na, o.nb, o.ty); o.tag.textContent = o.nick; } },
     /** where the others are (for picking a free seat in a pavilion) */
     positions: () => [...others.values()].map(o => o.to),
     /** where people are sitting right now (pavilions light up for them) */
@@ -124,6 +131,9 @@ export function buildNet(scene: THREE.Scene, look: Look & { na: number; nb: numb
         place2d(o.tag, v.copy(st.pos).setY(st.pos.y + 1.95 - st.sitK * .5), camera, w, h);
       }
       myBubbleT = Math.max(0, myBubbleT - dt); if (!myBubbleT) myBubble.classList.remove('on');
+      const mine = '나 · ' + nickName(look.na, look.nb); if (myTag.textContent !== mine) myTag.textContent = mine;
+      myTag.classList.toggle('on', others.size > 0 && !myBubbleT && me.mode !== 'boat');
+      place2d(myTag, v.copy(me.pos).setY(me.pos.y + 1.95 - (me.mode === 'walk' ? 0 : .5)), camera, w, h);
       place2d(myBubble, v.copy(me.pos).setY(me.pos.y + 2.1 - (me.mode === 'walk' ? 0 : .5)), camera, w, h);
     },
   };

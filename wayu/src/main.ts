@@ -52,7 +52,17 @@ const LOOK: { robe: number; sash: number; na: number; nb: number; ty: number } =
   try { const t = JSON.parse(localStorage.getItem('wayu.v2') || '{}').type; if (Number.isInteger(t) && t >= 0 && t < TYPES.length) out.ty = t; } catch { /* none yet */ }
   try { localStorage.setItem('wayu.look', JSON.stringify({ robe: out.robe, sash: out.sash, na: out.na, nb: out.nb })); } catch { /* storage blocked */ } return out; })();
 const walker = buildWalker(scene, LOOK);
-const net = buildNet(scene, LOOK, n => { const el = document.getElementById('others'); if (el) el.textContent = n ? `곁에 ${n}명` : ''; }, spots => arriveNear(spots));
+// friends whose links I opened, with the names they chose: shown over them when we walk together (kept on this device)
+type Known = { na: number; nb: number; ty: number; name: string };
+let known: Known[] = [];
+try { const k = JSON.parse(localStorage.getItem('wayu.friends') || '[]'); if (Array.isArray(k)) known = k.filter(x => x && Number.isInteger(x.na) && Number.isInteger(x.nb) && Number.isInteger(x.ty) && typeof x.name === 'string').map(x => ({ ...x, name: cleanName(x.name) })).filter(x => x.name).slice(0, 30); } catch { /* nothing kept */ }
+function rememberFriend(v: Invite) {
+  if (!v.name) return; const ty = v.type ? v.type.id : -1;
+  known = [{ na: v.na, nb: v.nb, ty, name: v.name }, ...known.filter(k => !(k.na === v.na && k.nb === v.nb && k.ty === ty))].slice(0, 30);
+  try { localStorage.setItem('wayu.friends', JSON.stringify(known)); } catch { /* blocked */ }
+}
+const nameOf = (na: number, nb: number, ty: number) => known.find(k => k.na === na && k.nb === nb && (k.ty === ty || k.ty < 0 || ty < 0))?.name || '';
+const net = buildNet(scene, LOOK, n => { const el = document.getElementById('others'); if (el) el.textContent = n ? `곁에 ${n}명` : ''; }, spots => arriveNear(spots), nameOf);
 const beacons = buildBeacons(scene);
 /** arriving on a highland where others already are: start a few steps from one of them (anyone), facing them */
 let arriveUntil = 0, arrivedNear = false; const arriveFrom = new THREE.Vector3();
@@ -543,6 +553,7 @@ function homeSpot() {
 }
 // ------------------------------------------------------------ 나의 산수 유형, invitations, walking with friends
 const invite: Invite | null = readInvite();
+if (invite) { rememberFriend(invite); net.relabel(); }
 let resultType: WType | null = null, resultSpot: { x: number; z: number } | null = null, resultPair: Pair | null = null;
 let cardWanted: 'save' | 'share' | null = null, shareAfterCard: { url: string; text: string } | null = null;
 whenFriendRoomFull(() => { save.friend = ''; toast('', '벗의 고원이 가득 차서 모두의 고원으로 왔다', 3000); });

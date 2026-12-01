@@ -159,6 +159,7 @@ kbd{font-family:var(--f-body);font-size:11px;color:var(--ink);background:var(--p
 /* nicknames over heads, and the invite controls */
 .nametag{position:absolute;left:0;top:0;font-family:var(--f-brush);font-size:18px;line-height:1;white-space:nowrap;color:rgba(27,24,32,.75);text-shadow:0 0 6px var(--paper),0 0 2px var(--paper);opacity:0;transition:opacity .6s;visibility:hidden;pointer-events:none}
 .nametag.on{opacity:1}
+.nametag.me{color:var(--seal);font-size:17px;background:rgba(235,227,209,.72);border-radius:9px;padding:2px 8px 0}
 .greet .me{display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:13px;color:var(--ink2);border-top:1px solid var(--line);padding-top:6px}
 .greet .me b{font-family:var(--f-brush);font-weight:400;font-size:20px;color:var(--ink)}
 .greet .invBtn{background:var(--seal);color:var(--paper);border-color:var(--seal);font-size:14px;padding:6px 10px}
