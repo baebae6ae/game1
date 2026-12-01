@@ -1,5 +1,10 @@
 import { defineConfig } from 'vite';
 import { fileURLToPath } from 'node:url';
+import { readFileSync } from 'node:fs';
+
+// the AdSense client id from ads.config.json, for the site-verification tag in index.html (%VITE_ADSENSE_CLIENT%)
+const ads = JSON.parse(readFileSync(new URL('./ads.config.json', import.meta.url), 'utf8'));
+process.env.VITE_ADSENSE_CLIENT = ads.client || '';
 
 // 와유 — a separate page from the action game. It keeps its own root and config so the game's build is untouched.
 // Output goes to dist/wayu/, so after the game's own build both can be served from one site (…/wayu/).

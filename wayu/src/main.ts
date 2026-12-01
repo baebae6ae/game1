@@ -9,6 +9,7 @@ import { buildSky, Weather } from './sky';
 import { buildWalker, figure, Act, ACTS, ROBES, SASHES } from './walker';
 import { buildNet, netAvailable, PHRASES, EMOTES, whenFriendRoomFull } from './net';
 import { buildBeacons } from './beacon';
+import { showAd } from './ads';
 import { TYPES, WType, NICK_A, NICK_B, nickName } from './types';
 import { readInvite, inviteLink, runQuiz, showResult, composeCard, share, savePicture, sceneLine, Invite } from './quiz';
 import { buildLife } from './life';
@@ -112,6 +113,8 @@ let camBlend = 0, tNow = 0, sittingFor = 0, placeName = '', pendingPhoto = false
 const cam = { yaw: 0, pitch: .3, dist: 9, tYaw: 0, tPitch: .3, tDist: 9, target: new THREE.Vector3(), lastTouch: -99, orbit: 0 };
 function go(s: Screen) {
   screen = s; app.dataset.screen = s;
+  if (s === 'title') showAd('adTitle');
+  if (s === 'result') showAd('adResult');
   if (s === 'walk') {
     arriveUntil = performance.now() + 8000; arriveFrom.copy(walker.s.pos);
     net.setRoom(save.friend ? 'f-' + save.friend : 1);
@@ -387,6 +390,7 @@ addEventListener('unhandledrejection', e => report((e as PromiseRejectionEvent).
 let lastDraw = 0;
 function frame(now: number) {
   requestAnimationFrame(frame);
+showAd('adTitle');
   // in battery-saving mode draw at most 30 times a second, 20 while sitting still
   if (quality === 'saver') { const gap = 1000 / (walker.s.mode === 'sit' ? 20 : 30) - 2; if (now - lastDraw < gap) return; lastDraw = now; }
   guard(tick);
@@ -640,6 +644,7 @@ if (save.seen && !invite) $('#startBtn').textContent = '다시 거닐기';
 camera.position.set(0, 60, 160); syncPanel();
 $('#soundBtn').setAttribute('aria-pressed', String(save.sound));
 requestAnimationFrame(frame);
+showAd('adTitle');
 
 // ------------------------------------------------------------ quality
 function setQuality(q: Quality) {

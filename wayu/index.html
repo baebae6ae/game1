@@ -6,6 +6,7 @@
 <title>와유</title>
 <meta name="description" content="수묵 산수화 속, 구름 위 고원을 천천히 거니는 3D 산책. 꽃 구경하고, 정자에 앉아 차 마시고, 길에서 군밤 주워 먹기.">
 <meta name="theme-color" content="#ebe3d1">
+<meta name="google-adsense-account" content="%VITE_ADSENSE_CLIENT%">
 <!-- link previews (KakaoTalk, messengers, social): change the addresses when moving to your own domain -->
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="와유 臥遊">
@@ -41,6 +42,7 @@
       <div class="row"><span class="lbl">기록</span><div class="seg"><button data-reset="1">기록 지우고 처음부터</button></div></div>
       <div class="row"><span class="lbl">시점</span><div class="seg" id="lookSeg"><button data-look="grab">풍경 끌기</button><button data-look="look">고개 돌리기</button></div></div>
       <div class="row"><span class="lbl">화질</span><div class="seg" id="qualitySeg"><button data-quality="saver">절전</button><button data-quality="high">고화질</button></div></div>
+      <div class="row"><span class="lbl">안내</span><div class="seg"><a class="lnk" href="./about/" target="_blank">소개</a><a class="lnk" href="./privacy/" target="_blank">개인정보처리방침</a></div></div>
       <div class="row" id="roomRow"><span class="lbl">고원</span><div class="seg" id="roomSeg"><button data-room="pub">모두의 고원</button><button data-room="friend" id="friendRoomBtn">벗의 고원</button></div></div>
       <div class="row"><span class="lbl">유형</span><div class="seg"><button data-act="quiz" id="typeBtn">나의 산수 유형</button></div></div>
       <div class="row" id="togetherRow"><span class="lbl">함께</span><div class="seg" id="togetherSeg"><button data-together="1">함께 걷기</button><button data-together="0">홀로 걷기</button></div></div>
@@ -79,6 +81,8 @@
       <button type="button" class="go2" data-act="quiz" id="quizBtn">나의 산수 유형 알아보기</button>
     </div>
     <p class="hint">소리를 켜고, 천천히 걸어 보세요.</p>
+    <div class="adbox" id="adTitle" hidden></div>
+    <p class="links"><a href="./about/">소개</a> · <a href="./privacy/">개인정보처리방침</a></p>
   </div>
   <div class="screen s-quiz" id="sQuiz">
     <div class="qbox">
@@ -103,6 +107,7 @@
         <button type="button" class="ghost" data-act="saveCard">결과 그림 저장</button>
         <button type="button" class="ghost" data-act="retake">다시 하기</button>
       </div>
+      <div class="adbox" id="adResult" hidden></div>
     </div>
   </div>
   <div class="screen s-intro" id="sIntro"><p id="introLine"></p><span class="hint">클릭 · Enter</span></div>

@@ -159,3 +159,9 @@ kbd{font-family:var(--f-body);font-size:11px;color:var(--ink);background:var(--p
 
 /* development: hide every overlay while taking the link-preview pictures */
 .previewShot .screen,.previewShot .hud,.previewShot .bubbles,.previewShot .toast{display:none!important}
+
+/* ads (only on the title and under the result card) and the small links to 소개 / 개인정보처리방침 */
+.adbox{width:320px;max-width:100%;min-height:100px;margin:4px auto 0;text-align:center;overflow:hidden}
+.s-title .links{margin:0;font-size:12px;color:var(--mute);text-shadow:0 0 8px var(--paper)}
+.s-title .links a{color:var(--ink2)}
+.seg .lnk{font-size:13px;color:var(--ink2);padding:2px 6px}
