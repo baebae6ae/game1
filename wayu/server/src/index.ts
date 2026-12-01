@@ -10,8 +10,8 @@ const ROOM_CAP = 30;            // walkers per highland; the client moves on to 
 const ROOMS = 20;
 const PHRASES = 8, EMOTES = 3, LOOKS = 6, NICK_A = 16, NICK_B = 16, TYPES = 12, PER_IP = 3;
 // where the game is served: GitHub Pages, the Cloudflare Pages project (wayu.pages.dev and its preview addresses),
-// and local development. Add the custom domain here once it is connected.
-const ALLOWED_ORIGINS = [/^https:\/\/baebae6ae\.github\.io$/, /^https:\/\/([a-z0-9-]+\.)?wayu(-[a-z0-9]+)?\.pages\.dev$/, /^http:\/\/localhost(:\d+)?$/, /^http:\/\/127\.0\.0\.1(:\d+)?$/];
+// the game's own domain, and local development.
+const ALLOWED_ORIGINS = [/^https:\/\/(www\.)?wayuwalk\.com$/, /^https:\/\/baebae6ae\.github\.io$/, /^https:\/\/([a-z0-9-]+\.)?wayu(-[a-z0-9]+)?\.pages\.dev$/, /^http:\/\/localhost(:\d+)?$/, /^http:\/\/127\.0\.0\.1(:\d+)?$/];
 
 type Env = { ROOM: DurableObjectNamespace<WayuRoom> };
 type Peer = { id: number; ip: string; robe: number; sash: number; na: number; nb: number; ty: number; st: number[] | null; tPos: number; tTalk: number; tGreet: number; budget: number; tBudget: number };
