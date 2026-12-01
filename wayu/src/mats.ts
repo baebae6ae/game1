@@ -14,8 +14,11 @@ export const U = {
   cullSmall: { value: 170 },
 };
 
+/** once a painting has been sent to the graphics card, its canvas is no longer needed: shrink it to nothing so the
+ *  same picture is not held twice (repainting a season sets a new canvas, which is sent and dropped in turn) */
+const dropAfterUpload = (t: THREE.Texture) => { t.onUpdate = () => { const img = t.image as HTMLCanvasElement; if (img && img.width > 1 && 'getContext' in img) { img.width = 1; img.height = 1; } }; };
 export function tex(c: HTMLCanvasElement, repeat = false) {
-  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4;
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; dropAfterUpload(t);
   if (repeat) t.wrapS = t.wrapT = THREE.RepeatWrapping;
   return t;
 }

@@ -20,7 +20,7 @@ const leaf = () => { const c = new THREE.CircleGeometry(.24, 12); c.rotateX(-Mat
 
 const FOODS: Record<Season, Food[]> = {
   spring: [
-    { name: '찐 감자', obj: '을', line: '포슬포슬한 감자, 손이 따뜻해진다.', col: 0xc9a46a, hot: true, make: () => g([leaf(), 0x5f7f4a], [S(.09, 1.3, .9, 1), 0xc9a46a, -.06, .07], [S(.08, 1.2, .85, 1), 0xb8925a, .08, .06, .04]) },
+    { name: '찐 감자', obj: '를', line: '포슬포슬한 감자, 손이 따뜻해진다.', col: 0xc9a46a, hot: true, make: () => g([leaf(), 0x5f7f4a], [S(.09, 1.3, .9, 1), 0xc9a46a, -.06, .07], [S(.08, 1.2, .85, 1), 0xb8925a, .08, .06, .04]) },
     { name: '쑥떡', obj: '을', line: '쑥 향이 입안 가득 퍼진다.', col: 0x6f8a4a, make: () => g([leaf(), 0x7f9f5a], [S(.1, 1.3, .5, 1), 0x6f8a4a, 0, .05], [S(.09, 1.3, .5, 1), 0x7a9654, .05, .1, .03]) },
     { name: '진달래 화전', obj: '을', line: '꽃잎 얹은 화전, 봄이 입안에 핀다.', col: 0xe8d8b0, make: () => g([new THREE.CylinderGeometry(.14, .14, .03, 16), 0xe8d8b0, 0, .02], [S(.035, 1, .3, 1), 0xd0457a, 0, .045], [S(.03, 1, .3, 1), 0xd0457a, .04, .045, .03]) },
   ],

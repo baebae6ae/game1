@@ -57,7 +57,7 @@ export function woodArt(col = '#6b4430') {
 // ------------------------------------------------------------ distant scenery
 /** 청록 peaks in the manner of 일월오봉도 for the far ring; rows tile left-right without a seam */
 export function peaksArt(seed: number, n: number, top: string, bot: string, cloud: boolean, w = 4096, h = 640) {
-  const [c, g] = canvas(w, h); srand(seed);
+  const [c, g] = canvas(w, h, .5);   // the far rings: half size whatever the quality, they are seen through haze srand(seed);
   const peaks: [number, number, number][] = [];
   for (let i = 0; i < n; i++) peaks.push([(i + .5) / n * w + rr(-60, 60), h * .18 + rnd() * h * .3, w / n * (.75 + rnd() * .6)]);
   peaks.sort((a, b) => b[1] - a[1]);
@@ -281,7 +281,7 @@ export function lotusArt(seed: number, season: Season) {
 
 /** ink-wash hills as in 잔영's backdrops: soft dark washes that fade downward, with short vertical brush marks on the ridges */
 export function inkHillsArt(seed: number, alpha: number, w = 4096, h = 512) {
-  const [c, g] = canvas(w, h); srand(seed);
+  const [c, g] = canvas(w, h, .5); srand(seed);
   const pts: [number, number][] = [];
   for (let x = 0; x <= w; x += 8) {
     const t = x / w * TAU; let y = Math.sin(t * 3 + seed) * .55 + Math.sin(t * 7 + seed * 1.7) * .28 + Math.sin(t * 15 + seed * 3.1) * .12 + Math.sin(t * 31 + seed) * .05;

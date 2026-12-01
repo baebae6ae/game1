@@ -20,7 +20,7 @@ import { U } from './mats';
 import { initAudio, ambience, sfx, setSound, setMusic, setZither, setVolume, soundOn, musicIsOn } from './audio';
 import { floorY, walkable, edgeR, rx, rw, POOL, PAVS, SPOT, GROVE, HUT, LAKE, MEADOW, FLOWER, FIELD, BRIDGE, FORD, WATER_Y } from './terrain';
 import { Season } from './paint';
-import { $, clamp, damp, angDiff, smooth } from './util';
+import { $, clamp, damp, angDiff, smooth, setTextureScale } from './util';
 
 // ------------------------------------------------------------ renderer and scene
 const app = $('#app'), cv = $<HTMLCanvasElement>('#gl');
@@ -34,10 +34,12 @@ renderer.shadowMap.enabled = quality === 'high'; renderer.shadowMap.type = THREE
 const scene = new THREE.Scene();
 const camera = new THREE.PerspectiveCamera(48, 16 / 9, .1, 2400);
 const post = buildPost(renderer, quality === 'saver' ? 2 : 4);
+// the paper grain of the ink pass stays full size; the landscape is painted smaller (see util.canvas)
+setTextureScale(quality === 'saver' ? .5 : .75);
 const sky = buildSky(scene);
 if (coarse) sky.dir.shadow.mapSize.set(1024, 1024);
 const world = buildWorld(scene);
-const flora = buildFlora(scene);
+const flora = buildFlora(scene, quality === 'saver' ? .6 : 1);
 // how this walker looks to others: picked once and kept
 // how this walker looks to others, with a nickname of two words from fixed lists: picked once and kept
 const LOOK: { robe: number; sash: number; na: number; nb: number; ty: number } = (() => {
@@ -244,7 +246,8 @@ document.addEventListener('click', e => {
   else if (a === 'shareType') inviteFriends(true);
   else if (a === 'invite') { toggleGreet(false); inviteFriends(false); }
   else if (a === 'saveCard') cardWanted = 'save';
-  else if (a === 'renick') { LOOK.na = Math.floor(Math.random() * NICK_A.length); LOOK.nb = Math.floor(Math.random() * NICK_B.length); try { localStorage.setItem('wayu.look', JSON.stringify({ robe: LOOK.robe, sash: LOOK.sash, na: LOOK.na, nb: LOOK.nb })); } catch { /* blocked */ } $('#myNick').textContent = nickName(LOOK.na, LOOK.nb); net.renick(); }
+  else if (a === 'renick') { LOOK.na = Math.floor(Math.random() * NICK_A.length); LOOK.nb = Math.floor(Math.random() * NICK_B.length); try { localStorage.setItem('wayu.look', JSON.stringify({ robe: LOOK.robe, sash: LOOK.sash, na: LOOK.na, nb: LOOK.nb })); } catch { /* blocked */ } $('#myNick').textContent = nickName(LOOK.na, LOOK.nb);
+ net.renick(); }
 });
 $('#sIntro').addEventListener('click', () => nextIntro());
 
@@ -389,7 +392,7 @@ function frame(now: number) {
   guard(tick);
   guard(() => post.render(scene, camera));
   if (pendingPhoto) { pendingPhoto = false; guard(photo); }
-  if (cardWanted) { const w = cardWanted; cardWanted = null; guard(() => cardReady(w)); }
+  if (cardWanted) { const w = cardWanted; cardWanted = null; guard(() => { void cardReady(w); }); }
 }
 let tickCount = 0, lastIx = 0, lastIz = 0;
 function tick() {
@@ -514,6 +517,9 @@ function photo() {
   sfx.shutter();
   const c = document.createElement('canvas'); c.width = cv.width; c.height = cv.height; const g = c.getContext('2d')!;
   g.drawImage(cv, 0, 0);
+  void fontsFor(`${SEASON_K[season]}${hourName(hour)}${placeName}臥遊`).then(() => finishPhoto(c, g));
+}
+function finishPhoto(c: HTMLCanvasElement, g: CanvasRenderingContext2D) {
   const s = c.height / 900, x = c.width - 70 * s, title = `${SEASON_K[season]} ${hourName(hour)}${placeName ? ' ' + placeName : ''}`.replace(/ /g, '');
   g.fillStyle = 'rgba(27,24,32,.82)'; g.font = `${46 * s}px "Nanum Brush Script", serif`; g.textAlign = 'center';
   [...title].forEach((ch, i) => g.fillText(ch, x, 90 * s + i * 46 * s));
@@ -599,9 +605,15 @@ function afterShare(r: string) {
   if (!invite && netAvailable) { save.friend = save.code; save.together = true; store(); if (screen === 'walk') { net.setRoom('f-' + save.code); net.setEnabled(true); toast('', '벗의 고원에서 기다린다', 2600); } }
 }
 /** called right after a frame is drawn, so the canvas holds the landscape */
-function cardReady(what: 'save' | 'share') {
+/** Web fonts arrive in slices of characters, and a canvas does not wait for a missing slice: it quietly draws that
+ *  character in another font (a stray '풍'). Fetch just the characters a picture will use, then draw. */
+async function fontsFor(text: string) {
+  try { await Promise.all(['48px "Nanum Brush Script"', '48px "Gowun Batang"', '700 48px "Gowun Batang"'].map(f => document.fonts.load(f, text))); } catch { /* draw anyway */ }
+}
+async function cardReady(what: 'save' | 'share') {
   if (!resultType) return;
   const shot = document.createElement('canvas'); shot.width = cv.width; shot.height = cv.height; shot.getContext('2d')!.drawImage(cv, 0, 0);
+  const t = resultType; await fontsFor(t.name + t.line + t.seal + sceneLine(t) + t.keys.join('#') + '나의 산수 유형와유臥遊 너는 어떤 풍경이야?·님과 나●○' + (resultPair ? resultPair.with + resultPair.title : ''));
   const card = composeCard(resultType, shot, resultPair);
   if (what === 'save') { savePicture(card); toast('畵', '결과 그림을 저장했다', 1800); }
   else if (shareAfterCard) { const s2 = shareAfterCard; shareAfterCard = null; void share(s2.url, s2.text, card).then(r => afterShare(r)); }
@@ -611,6 +623,7 @@ function startSound() {
   if (!heard) setTimeout(() => toast('音', '소리를 켤 수 없어 조용히 걷습니다. 브라우저를 다시 열면 소리가 돌아와요.', 4200), 2600);
 }
 $('#myNick').textContent = nickName(LOOK.na, LOOK.nb);
+
 if (invite) {
   $('#invite').hidden = false; $('#inviteName').textContent = nickName(invite.na, invite.nb);
   $('.titleBtns').classList.add('invited'); $('#startBtn').textContent = '유형 없이 바로 함께 거닐기';

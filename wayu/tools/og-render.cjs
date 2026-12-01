@@ -19,7 +19,10 @@ const OUT = path.join(__dirname, '../public/og/'), DATA = path.join(__dirname, '
     const shot = (await p.screenshot({ type: 'png' })).toString('base64');
     const info = await p.evaluate(i => i >= 0 ? { name: window.__wayu.types[i].name, seal: window.__wayu.types[i].seal, line: window.__wayu.types[i].line, scene: window.__wayu.sceneLine(window.__wayu.types[i]) } : null, id);
     const jpg = await p.evaluate(async ([b64, info]) => {
-      const img = new Image(); img.src = 'data:image/png;base64,' + b64; await img.decode(); await document.fonts.ready;
+      const img = new Image(); img.src = 'data:image/png;base64,' + b64; await img.decode();
+      const all = '와유臥遊누워서 노니는 산수너는 어떤 풍경이야?수묵화 속을 함께 거니는 산책나의 산수 유형 알아보고 함께 거닐기' + (info ? info.name + info.line + info.scene + info.seal : '');
+      for (const f of ['210px "Nanum Brush Script"', '700 44px "Gowun Batang"', '40px "Gowun Batang"']) await document.fonts.load(f, all);
+      await document.fonts.ready;
       const W = 1200, H = 630, c = document.createElement('canvas'); c.width = W; c.height = H; const g = c.getContext('2d');
       g.drawImage(img, 0, 0, W, H);
       // a wash of paper on the left for the words

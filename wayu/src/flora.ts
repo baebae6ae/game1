@@ -11,7 +11,8 @@ import { srand, rnd, rr, TAU } from './util';
 
 type Kind = { paint: (season: Season) => HTMLCanvasElement; sway: number; small?: boolean; items: { x: number; y: number; z: number; w: number; h: number }[] };
 
-export function buildFlora(scene: THREE.Scene) {
+/** density: how many grass tufts, flowers and reeds to plant (1 = all; battery-saving mode plants fewer) */
+export function buildFlora(scene: THREE.Scene, density = 1) {
   const kinds: Kind[] = [];
   const kind = (paint: Kind['paint'], sway: number, small = false) => { const k: Kind = { paint, sway, small, items: [] }; kinds.push(k); return k; };
   const pines = [0, 1, 2, 3].map(i => kind(s => pineArt(i * 41 + 3, s), .25));
@@ -76,11 +77,11 @@ export function buildFlora(scene: THREE.Scene) {
   }
   // flower fields: thick on the flower hill and in the far meadow, scattered along the path edges
   const flowers = (k: Kind[], cx: number, cz: number, R: number, n: number) => { for (let i = 0; i < n; i++) { const a = rnd() * TAU, r = R * Math.sqrt(rnd()), x = cx + Math.cos(a) * r, z = cz + Math.sin(a) * r; if (!walkable(x, z) || pathD(x, z) < 1.4 || nearPav(x, z, 3.4)) continue; put(pick(k), x, z, rr(.9, 1.4), rr(.8, 1.3)); } };
-  flowers(flA, FLOWER.x, FLOWER.z, FLOWER.r, 4800);
-  flowers(flB, FIELD.x, FIELD.z, FIELD.r, 3000);
-  for (let i = 0; i < 900; i++) { const p = pick(PATHS), j = 1 + Math.floor(rnd() * (p.length - 1)), t = rnd(), [ax, az] = p[j - 1], [bx, bz] = p[j], side = rnd() < .5 ? -1 : 1, L = Math.hypot(bx - ax, bz - az) || 1; const x = ax + (bx - ax) * t - (bz - az) / L * side * rr(1.8, 3), z = az + (bz - az) * t + (bx - ax) / L * side * rr(1.8, 3); if (!walkable(x, z) || pathD(x, z) < 1.4) continue; put(pick(rnd() < .5 ? flA : flB), x, z, rr(.8, 1.1), rr(.7, 1)); }
+  flowers(flA, FLOWER.x, FLOWER.z, FLOWER.r, Math.round(4800 * density));
+  flowers(flB, FIELD.x, FIELD.z, FIELD.r, Math.round(3000 * density));
+  for (let i = 0; i < 900 * density; i++) { const p = pick(PATHS), j = 1 + Math.floor(rnd() * (p.length - 1)), t = rnd(), [ax, az] = p[j - 1], [bx, bz] = p[j], side = rnd() < .5 ? -1 : 1, L = Math.hypot(bx - ax, bz - az) || 1; const x = ax + (bx - ax) * t - (bz - az) / L * side * rr(1.8, 3), z = az + (bz - az) * t + (bx - ax) / L * side * rr(1.8, 3); if (!walkable(x, z) || pathD(x, z) < 1.4) continue; put(pick(rnd() < .5 ? flA : flB), x, z, rr(.8, 1.1), rr(.7, 1)); }
   // grass and shrubs across the meadows
-  for (let i = 0; i < 6000; i++) {
+  for (let i = 0; i < 6000 * density; i++) {
     const a = rnd() * TAU, r = Math.sqrt(rnd()) * 165, x = Math.cos(a) * r, z = Math.sin(a) * r;
     if (!walkable(x, z) || pathD(x, z) < 1.3 || nearPav(x, z, 3.4) || near(x, z, rx(BRIDGE.z), BRIDGE.z, 1.5)) continue;
     const meadow = near(x, z, MEADOW.x, MEADOW.z, 16);
@@ -88,7 +89,7 @@ export function buildFlora(scene: THREE.Scene) {
     else put(pick(grass), x, z, rr(.7, 1.2) * (meadow ? 1.2 : 1), rr(.6, 1.1) * (meadow ? 1.25 : 1));
   }
   // reeds at the water's edge, lotus in the lake's shallows
-  for (let i = 0; i < 4000; i++) {
+  for (let i = 0; i < 4000 * density; i++) {
     const z = rr(-90, 100), x = (z < 55 ? rx(z) : LAKE.x) + rr(-40, 40), y = groundY(x, z);
     if (!wet(x, z) || y < WATER_Y - .25 || y > WATER_Y + .6 || near(x, z, SPOT.boat.x, SPOT.boat.z, 4) || near(x, z, rx(BRIDGE.z), BRIDGE.z, 3) || Math.abs(z - FORD.z) < 1.4) continue;
     put(pick(reeds), x, z, rr(.9, 1.4), rr(1.2, 2));
