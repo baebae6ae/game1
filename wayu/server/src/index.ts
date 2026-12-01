@@ -8,11 +8,11 @@ import { DurableObject } from 'cloudflare:workers';
 
 const ROOM_CAP = 30;            // walkers per highland; the client moves on to the next one when it is full
 const ROOMS = 20;
-const PHRASES = 8, EMOTES = 3, LOOKS = 6, NICK_A = 16, NICK_B = 16, PER_IP = 3;
+const PHRASES = 8, EMOTES = 3, LOOKS = 6, NICK_A = 16, NICK_B = 16, TYPES = 12, PER_IP = 3;
 const ALLOWED_ORIGINS = [/^https:\/\/baebae6ae\.github\.io$/, /^http:\/\/localhost(:\d+)?$/, /^http:\/\/127\.0\.0\.1(:\d+)?$/];
 
 type Env = { ROOM: DurableObjectNamespace<WayuRoom> };
-type Peer = { id: number; ip: string; robe: number; sash: number; na: number; nb: number; st: number[] | null; tPos: number; tTalk: number; tGreet: number; budget: number; tBudget: number };
+type Peer = { id: number; ip: string; robe: number; sash: number; na: number; nb: number; ty: number; st: number[] | null; tPos: number; tTalk: number; tGreet: number; budget: number; tBudget: number };
 
 export default {
   async fetch(req: Request, env: Env): Promise<Response> {
@@ -44,16 +44,17 @@ export class WayuRoom extends DurableObject<Env> {
     const url = new URL(req.url);
     const q = (k: string, n: number) => int(Number(url.searchParams.get(k)), n) ?? 0;
     const robe = q('robe', LOOKS), sash = q('sash', LOOKS), na = q('na', NICK_A), nb = q('nb', NICK_B);
+    const ty = int(Number(url.searchParams.get('ty')), TYPES) ?? -1;   // which 산수 유형's costume (-1: plain)
     const used = new Set(live.map(w => (w.deserializeAttachment() as Peer).id));
     let id = 1; while (used.has(id)) id++;
     const pair = new WebSocketPair(), [client, server] = [pair[0], pair[1]];
     this.ctx.acceptWebSocket(server);
-    const me: Peer = { id, ip, robe, sash, na, nb, st: null, tPos: 0, tTalk: 0, tGreet: 0, budget: 40, tBudget: Date.now() };
+    const me: Peer = { id, ip, robe, sash, na, nb, ty, st: null, tPos: 0, tTalk: 0, tGreet: 0, budget: 40, tBudget: Date.now() };
     server.serializeAttachment(me);
     // tell the newcomer who is already here, and everyone else that someone arrived
-    const others = live.map(w => w.deserializeAttachment() as Peer).map(p => ({ id: p.id, robe: p.robe, sash: p.sash, na: p.na, nb: p.nb, st: p.st }));
+    const others = live.map(w => w.deserializeAttachment() as Peer).map(p => ({ id: p.id, robe: p.robe, sash: p.sash, na: p.na, nb: p.nb, ty: p.ty ?? -1, st: p.st }));
     server.send(JSON.stringify({ t: 'welcome', id, others }));
-    this.broadcast({ t: 'join', id, robe, sash, na, nb }, server);
+    this.broadcast({ t: 'join', id, robe, sash, na, nb, ty }, server);
     return new Response(null, { status: 101, webSocket: client });
   }
 

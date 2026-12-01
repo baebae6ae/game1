@@ -53,24 +53,41 @@ export function decide(answers: number[]) {
   return TYPES[best];
 }
 
-/** how well two types walk together: 0..4 with a few words, and where they might sit */
+/** how well two types walk together. Every pair is at least a good match (tier 2..4 of 0..4); each tier has several
+ *  kind phrasings, chosen by the pair so the same two types always read the same way. */
+const PAIR_WORDS: { title: string; text: string }[][] = [
+  [],
+  [],
+  [ // tier 2 · 보통 이상
+    { title: '차 한 잔 나눌 벗', text: '같이 있으면 마음이 편안해져요. 말이 없어도 어색하지 않은 사이예요.' },
+    { title: '산책길이 즐거운 사이', text: '서로 다른 걸 좋아해서 함께 걸으면 늘 새로운 길이 열려요.' },
+    { title: '서로를 물들이는 벗', text: '닮지 않은 듯 닮은 둘. 만날수록 서로의 좋은 점이 스며들어요.' },
+    { title: '은은하게 오래 가는 사이', text: '요란하지 않지만 오래 곁에 두고 싶은, 은은한 인연이에요.' },
+  ],
+  [ // tier 3
+    { title: '한 정자에 앉을 벗', text: '서로의 빈 곳을 채워 주는 짝이에요. 같이 걸으면 먼 길도 짧게 느껴져요.' },
+    { title: '같은 노을을 보는 사이', text: '좋아하는 순간이 닮았어요. 아무 말 없이 같은 곳을 바라보기만 해도 좋아요.' },
+    { title: '서로의 쉼터', text: '지칠 때 가장 먼저 생각나는 사이예요. 곁에 있으면 숨이 고르게 쉬어져요.' },
+    { title: '웃음이 많은 벗', text: '만나면 시간 가는 줄 모르는 사이예요. 사소한 이야기도 즐거워져요.' },
+  ],
+  [ // tier 4
+    { title: '오래 함께 거닐 벗', text: '좋아하는 때와 곳이 꼭 맞아요. 오래오래 함께 거닐 사이예요.' },
+    { title: '천생연분 길동무', text: '발걸음 속도까지 꼭 맞는 길동무예요. 어디를 가도 함께라면 좋은 풍경이 돼요.' },
+    { title: '마음이 통하는 지음(知音)', text: '거문고 소리만 듣고도 마음을 안다는 그런 벗이에요. 말하지 않아도 알아요.' },
+    { title: '서로의 봄', text: '서로에게 봄 같은 사람이에요. 함께 있으면 꽃이 피듯 마음이 환해져요.' },
+  ],
+];
 export function compat(a: WType, b: WType) {
-  if (a.id === b.id) return { tier: 4, title: '거울 같은 벗', text: `둘 다 「${a.name}」. 말하지 않아도 같은 풍경을 보고 있어요. 같은 자리에서 같은 시간에 만나요.` };
+  if (a.id === b.id) return { tier: 4, title: '거울 같은 벗', text: `둘 다 「${a.name}」. 말하지 않아도 같은 풍경을 보고 있어요. 같은 자리, 같은 시간에 만나요.` };
   let s = 0;
   if (a.time === b.time) s++;
   if (a.elem === b.elem) s++;
   if (a.calm !== b.calm) s++;                     // a quiet one and a lively one balance each other
   if (a.season === b.season) s++;
+  const tier = s >= 2 ? 4 : s === 1 ? 3 : 2 + ((a.id + b.id) % 2);   // never below 2: even the most different pairs read well
+  const words = PAIR_WORDS[tier], pick = words[(Math.min(a.id, b.id) * 7 + Math.max(a.id, b.id) * 3) % words.length];
   const where = a.elem === b.elem ? a.place : (a.calm ? a.place : b.place);
-  const T = [
-    { title: '서로 다른 계절의 벗', text: '보는 풍경이 많이 달라요. 그래서 서로에게 새로운 길을 보여 줄 수 있어요.' },
-    { title: '산 너머를 그리는 사이', text: '닮은 듯 다른 둘. 가끔 만나 이야기하면 오래 기억에 남아요.' },
-    { title: '차 한 잔 나눌 벗', text: '같이 있으면 편안해요. 말이 없어도 어색하지 않은 사이예요.' },
-    { title: '한 정자에 앉을 벗', text: '서로의 빈 곳을 채워 주는 짝이에요. 같이 걸으면 길이 짧게 느껴져요.' },
-    { title: '오래 함께 거닐 벗', text: '좋아하는 때와 곳이 꼭 맞아요. 오래 함께 거닐 사이예요.' },
-  ];
-  const t = T[Math.min(4, s)];
-  return { tier: Math.min(4, s), title: t.title, text: `${t.text} 둘이 만난다면 「${where}」에서.` };
+  return { tier, title: pick.title, text: `${pick.text} 둘이 만난다면 「${where}」에서.` };
 }
 /** the types that walk best with this one (for a result without a friend) */
 export const bestWith = (a: WType) => TYPES.filter(b => b.id !== a.id).map(b => ({ b, c: compat(a, b) })).sort((x, y) => y.c.tier - x.c.tier).slice(0, 2).map(x => x.b);

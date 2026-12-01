@@ -4,6 +4,7 @@ import * as THREE from 'three';
 import { floorY, walkable, floatable, WATER_Y, SPOT, groundY } from './terrain';
 import { blockers, boatMesh } from './world';
 import { damp, angDiff, clamp, TAU } from './util';
+import { dress } from './costume';
 
 const lam = (c: number, o: THREE.MeshLambertMaterialParameters = {}) => new THREE.MeshLambertMaterial({ color: c, ...o });
 function mesh(g: THREE.BufferGeometry, m: THREE.Material, parent: THREE.Object3D, x = 0, y = 0, z = 0) { const o = new THREE.Mesh(g, m); o.position.set(x, y, z); o.castShadow = true; parent.add(o); return o; }
@@ -11,7 +12,8 @@ function mesh(g: THREE.BufferGeometry, m: THREE.Material, parent: THREE.Object3D
 /** robe and sash colours a walker can wear (others on the highland each pick one) */
 export const ROBES = [0xeeeae0, 0xd9e4e0, 0xe6dcc6, 0xdde2ea, 0xe8dade, 0xdfe6d2];
 export const SASHES = [0x6d7f9a, 0x8a4a3c, 0x4f6f5a, 0x6a5a7a, 0x9a7a3a, 0x3f4a5a];
-export type Look = { robe: number; sash: number };
+/** ty: the 산수 유형 (0..11) whose costume to wear, or -1 / undefined for the plain white 도포 and 갓 */
+export type Look = { robe: number; sash: number; ty?: number };
 
 export function figure(look: Look = { robe: 0, sash: 0 }) {
   const root = new THREE.Group(), body = new THREE.Group(), head = new THREE.Group(); root.add(body); body.add(head);
@@ -32,9 +34,8 @@ export function figure(look: Look = { robe: 0, sash: 0 }) {
   head.position.y = 1.36;
   mesh(new THREE.CylinderGeometry(.06, .07, .08, 8), skin, head, 0, .03, 0);
   mesh(new THREE.SphereGeometry(.13, 14, 10), skin, head, 0, .17, 0).scale.set(1, 1.08, 1);
-  mesh(new THREE.ConeGeometry(.05, .12, 6), lam(0x2a2626), head, 0, .03, .1).rotation.x = Math.PI;   // beard
-  mesh(new THREE.CylinderGeometry(.4, .4, .012, 28), hat, head, 0, .27, 0);
-  mesh(new THREE.CylinderGeometry(.1, .12, .19, 16), hat, head, 0, .36, 0);
+  const beard = mesh(new THREE.ConeGeometry(.05, .12, 6), lam(0x2a2626), head, 0, .03, .1); beard.rotation.x = Math.PI;
+  const gat = [mesh(new THREE.CylinderGeometry(.4, .4, .012, 28), hat, head, 0, .27, 0), mesh(new THREE.CylinderGeometry(.1, .12, .19, 16), hat, head, 0, .36, 0)];
   const staff = new THREE.Group(); staff.position.set(.38, .72, .12); body.add(staff);
   mesh(new THREE.CylinderGeometry(.018, .024, 1.55, 6), wood, staff, 0, 0, 0);
   mesh(new THREE.SphereGeometry(.04, 6, 5), wood, staff, 0, .78, 0);
@@ -53,6 +54,7 @@ export function figure(look: Look = { robe: 0, sash: 0 }) {
   mesh(new THREE.CylinderGeometry(.22, .22, .04, 16), lam(0x6a3a26), tray); mesh(new THREE.SphereGeometry(.09, 10, 8), lam(0xd9d2c4), tray, 0, .1, 0).scale.set(1, .9, 1);
   mesh(new THREE.CylinderGeometry(.015, .02, .1, 6), lam(0xd9d2c4), tray, .09, .13, 0).rotation.z = -1;
   for (const p of [zither, book, paper, tray]) p.visible = false;
+  if (look.ty !== undefined && look.ty >= 0) dress({ head, body, staff, hand, robeMat: robe, sashMat: sash, gat, beard }, look.ty);
   return { root, body, head, armL, armR, staff, cup, brush, food, zither, book, paper, tray };
 }
 export type Act = 'look' | 'tea' | 'zither' | 'poem' | 'book' | 'nap';
@@ -102,7 +104,7 @@ export function pose(f: Figure, s: PoseState, dt: number, t: number) {
 }
 
 export function buildWalker(scene: THREE.Scene, look: Look) {
-  const f = figure(look); scene.add(f.root);
+  let f = figure(look); scene.add(f.root);
   const blob = new THREE.Mesh(new THREE.CircleGeometry(.45, 20), new THREE.MeshBasicMaterial({ color: 0x1b1820, transparent: true, opacity: .18, depthWrite: false })); blob.rotation.x = -Math.PI / 2; scene.add(blob);
   const boat = boatMesh(); scene.add(boat);
   const home = { x: SPOT.boat.x, z: SPOT.boat.z };
@@ -122,7 +124,7 @@ export function buildWalker(scene: THREE.Scene, look: Look) {
     return [x, z];
   }
   return {
-    s, boat, root: f.root,
+    s, boat, get root() { return f.root; },
     /** move with a camera-relative input (ix right, iz forward), returns footstep info */
     update(dt: number, ix: number, iz: number, run: boolean, camYaw: number, t: number) {
       out.stepped = false;
@@ -163,6 +165,8 @@ export function buildWalker(scene: THREE.Scene, look: Look) {
       return out;
     },
     sit(a: Act = 'look') { if (s.mode === 'walk' || s.mode === 'sit') { s.mode = 'sit'; s.act = a; } },
+    /** change clothes (after the 산수 유형 test): the figure is rebuilt in place */
+    setLook(l: Look) { const old = f; f = figure(l); scene.add(f.root); f.root.position.copy(old.root.position); f.root.rotation.copy(old.root.rotation); scene.remove(old.root); },
     greet(e: Emote) { s.emote = e; s.emoteT = EMOTE_TIME; },
     eat(col: number) { (f.food.material as THREE.MeshLambertMaterial).color.setHex(col); s.eatT = 2.4; },
     stand() { if (s.mode === 'sit') s.mode = 'walk'; },

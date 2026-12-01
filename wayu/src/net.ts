@@ -18,16 +18,16 @@ export const netAvailable = !!SERVER;
 type Other = { id: number; nick: string; tag: HTMLElement; blob: THREE.Mesh; fig: Figure; st: PoseState; to: THREE.Vector3; toYaw: number; seen: number; boat: THREE.Group | null; bubble: HTMLElement; bubbleT: number };
 
 /** onWelcome hears, once per connection, where everyone already on this highland is (for starting near someone) */
-export function buildNet(scene: THREE.Scene, look: Look & { na: number; nb: number }, onCount: (n: number) => void, onWelcome?: (spots: { x: number; y: number; z: number; mode: Mode }[]) => void) {
+export function buildNet(scene: THREE.Scene, look: Look & { na: number; nb: number; ty?: number }, onCount: (n: number) => void, onWelcome?: (spots: { x: number; y: number; z: number; mode: Mode }[]) => void) {
   const others = new Map<number, Other>();
   const layer = document.getElementById('bubbles')!;
   let ws: WebSocket | null = null, want = false, room: string | number = 1, hiddenT = 0, retry = 0, retryT = 0, myId = 0, lastSend = 0, lastSent = '';
   const myBubble = bubbleEl(); let myBubbleT = 0;
 
   function bubbleEl() { const b = document.createElement('div'); b.className = 'bubble'; layer.appendChild(b); return b; }
-  function add(id: number, robe: number, sash: number, st: number[] | null, na = 0, nb = 0) {
+  function add(id: number, robe: number, sash: number, st: number[] | null, na = 0, nb = 0, ty = -1) {
     if (others.has(id)) return;
-    const fig = figure({ robe, sash }); scene.add(fig.root);
+    const fig = figure({ robe, sash, ty: Number.isInteger(ty) ? ty : -1 }); scene.add(fig.root);
     const blob = new THREE.Mesh(blobGeo, blobMat); blob.rotation.x = -Math.PI / 2; scene.add(blob);
     const tag = document.createElement('div'); tag.className = 'nametag'; tag.textContent = nickName(na, nb); layer.appendChild(tag);
     const o: Other = { id, nick: nickName(na, nb), tag, blob, fig, st: { pos: new THREE.Vector3(), yaw: 0, mode: 'walk', act: 'look', vel: 0, phase: 0, sitK: 0, napK: 0, eatT: 0, emote: null, emoteT: 0 }, to: new THREE.Vector3(), toYaw: 0, seen: performance.now(), boat: null, bubble: bubbleEl(), bubbleT: 0 };
@@ -48,17 +48,17 @@ export function buildNet(scene: THREE.Scene, look: Look & { na: number; nb: numb
 
   function connect() {
     if (!SERVER || ws) return;
-    const url = SERVER.replace(/^http/, 'ws').replace(/\/$/, '') + `/ws?room=${room}&robe=${look.robe}&sash=${look.sash}&na=${look.na}&nb=${look.nb}`;
+    const url = SERVER.replace(/^http/, 'ws').replace(/\/$/, '') + `/ws?room=${room}&robe=${look.robe}&sash=${look.sash}&na=${look.na}&nb=${look.nb}&ty=${look.ty ?? -1}`;
     let s: WebSocket; try { s = new WebSocket(url); } catch { schedule(); return; }
     ws = s;
     s.onmessage = e => {
       let m: any; try { m = JSON.parse(e.data); } catch { return; }
       if (m.t === 'full') { if (typeof room === 'number') room = room % 20 + 1; else { onFull?.(); room = 1; } return; }   // the close that follows reconnects (a full friends' room falls back to the public one)
       if (m.t === 'welcome') {
-        myId = m.id; retry = 0; for (const o of m.others) add(o.id, o.robe, o.sash, o.st, o.na, o.nb); lastSent = '';
+        myId = m.id; retry = 0; for (const o of m.others) add(o.id, o.robe, o.sash, o.st, o.na, o.nb, o.ty); lastSent = '';
         onWelcome?.(m.others.filter((o: any) => Array.isArray(o.st)).map((o: any) => ({ x: o.st[0], y: o.st[1], z: o.st[2], mode: MODES[o.st[4]] || 'walk' })));
       }
-      else if (m.t === 'join') add(m.id, m.robe, m.sash, null, m.na, m.nb);
+      else if (m.t === 'join') add(m.id, m.robe, m.sash, null, m.na, m.nb, m.ty);
       else if (m.t === 'leave') remove(m.id);
       else if (m.t === 'p') { const o = others.get(m.id); if (o) place(o, m.st); }
       else if (m.t === 'e') { const o = others.get(m.id); if (o) { o.st.emote = EMOTES[m.k] || 'bow'; o.st.emoteT = EMOTE_TIME; o.seen = performance.now(); } }

@@ -6,7 +6,7 @@ import * as THREE from 'three';
 import { buildWorld, blockers } from './world';
 import { buildFlora } from './flora';
 import { buildSky, Weather } from './sky';
-import { buildWalker, Act, ACTS, ROBES, SASHES } from './walker';
+import { buildWalker, figure, Act, ACTS, ROBES, SASHES } from './walker';
 import { buildNet, netAvailable, PHRASES, EMOTES, whenFriendRoomFull } from './net';
 import { buildBeacons } from './beacon';
 import { TYPES, WType, NICK_A, NICK_B, nickName } from './types';
@@ -40,12 +40,14 @@ const world = buildWorld(scene);
 const flora = buildFlora(scene);
 // how this walker looks to others: picked once and kept
 // how this walker looks to others, with a nickname of two words from fixed lists: picked once and kept
-const LOOK: { robe: number; sash: number; na: number; nb: number } = (() => {
+const LOOK: { robe: number; sash: number; na: number; nb: number; ty: number } = (() => {
   const r = (n: number) => Math.floor(Math.random() * n);
   let l: any = null; try { l = JSON.parse(localStorage.getItem('wayu.look') || 'null'); } catch { /* none yet */ }
   const ok = (v: unknown, n: number) => Number.isInteger(v) && (v as number) >= 0 && (v as number) < n;
-  const out = { robe: ok(l?.robe, ROBES.length) ? l.robe : r(ROBES.length), sash: ok(l?.sash, SASHES.length) ? l.sash : r(SASHES.length), na: ok(l?.na, NICK_A.length) ? l.na : r(NICK_A.length), nb: ok(l?.nb, NICK_B.length) ? l.nb : r(NICK_B.length) };
-  try { localStorage.setItem('wayu.look', JSON.stringify(out)); } catch { /* storage blocked */ } return out; })();
+  const out = { robe: ok(l?.robe, ROBES.length) ? l.robe : r(ROBES.length), sash: ok(l?.sash, SASHES.length) ? l.sash : r(SASHES.length), na: ok(l?.na, NICK_A.length) ? l.na : r(NICK_A.length), nb: ok(l?.nb, NICK_B.length) ? l.nb : r(NICK_B.length), ty: -1 };
+  // the costume follows the saved 산수 유형
+  try { const t = JSON.parse(localStorage.getItem('wayu.v2') || '{}').type; if (Number.isInteger(t) && t >= 0 && t < TYPES.length) out.ty = t; } catch { /* none yet */ }
+  try { localStorage.setItem('wayu.look', JSON.stringify({ robe: out.robe, sash: out.sash, na: out.na, nb: out.nb })); } catch { /* storage blocked */ } return out; })();
 const walker = buildWalker(scene, LOOK);
 const net = buildNet(scene, LOOK, n => { const el = document.getElementById('others'); if (el) el.textContent = n ? `곁에 ${n}명` : ''; }, spots => arriveNear(spots));
 const beacons = buildBeacons(scene);
@@ -242,7 +244,7 @@ document.addEventListener('click', e => {
   else if (a === 'shareType') inviteFriends(true);
   else if (a === 'invite') { toggleGreet(false); inviteFriends(false); }
   else if (a === 'saveCard') cardWanted = 'save';
-  else if (a === 'renick') { LOOK.na = Math.floor(Math.random() * NICK_A.length); LOOK.nb = Math.floor(Math.random() * NICK_B.length); try { localStorage.setItem('wayu.look', JSON.stringify(LOOK)); } catch { /* blocked */ } $('#myNick').textContent = nickName(LOOK.na, LOOK.nb); net.renick(); }
+  else if (a === 'renick') { LOOK.na = Math.floor(Math.random() * NICK_A.length); LOOK.nb = Math.floor(Math.random() * NICK_B.length); try { localStorage.setItem('wayu.look', JSON.stringify({ robe: LOOK.robe, sash: LOOK.sash, na: LOOK.na, nb: LOOK.nb })); } catch { /* blocked */ } $('#myNick').textContent = nickName(LOOK.na, LOOK.nb); net.renick(); }
 });
 $('#sIntro').addEventListener('click', () => nextIntro());
 
@@ -422,16 +424,22 @@ function tick() {
   // ---- camera: follows behind; drifts back behind the walker when left alone; sitting pulls out wide and turns slowly
   const idle = tNow - cam.lastTouch > 2.5;
   if (screen === 'result' && resultSpot) {
-    // the type's landscape, slowly circled
-    cam.orbit += dt * .05; cam.target.set(resultSpot.x, floorY(resultSpot.x, resultSpot.z) + 3, resultSpot.z);
-    camPos.set(resultSpot.x + Math.sin(cam.orbit) * 17, cam.target.y + 5 + Math.sin(cam.orbit * .6) * 1.5, resultSpot.z + Math.cos(cam.orbit) * 17);
+    // the walker in the type's clothes, in the type's landscape, slowly circled; the picture is lifted so they stand
+    // above the card (which covers the lower part of the screen)
+    cam.orbit += dt * .05; cam.target.set(resultSpot.x, floorY(resultSpot.x, resultSpot.z) + 1.3, resultSpot.z);
+    const R = innerWidth < innerHeight ? 7.5 : 9;
+    camPos.set(resultSpot.x + Math.sin(cam.orbit + walker.s.yaw) * R, cam.target.y + 1.6 + Math.sin(cam.orbit * .6) * .5, resultSpot.z + Math.cos(cam.orbit + walker.s.yaw) * R);
+    const lift = Math.round(innerHeight * (innerWidth < innerHeight ? .3 : .18) * DPR);
+    if (camera.view?.offsetY !== lift) camera.setViewOffset(innerWidth * DPR, innerHeight * DPR, 0, lift, innerWidth * DPR, innerHeight * DPR);
     const gy = Math.max(floorY(camPos.x, camPos.z), WATER_Y) + 1.5; if (camPos.y < gy) camPos.y = gy;
     camera.position.lerp(camPos, 1 - Math.exp(-dt * 2)); camera.lookAt(cam.target);
   } else if (screen === 'title' || screen === 'intro' || screen === 'quiz') {
+    if (camera.view) camera.clearViewOffset();
     cam.orbit += dt * .025; cam.target.set(0, 4, 10); camPos.set(Math.sin(cam.orbit) * 150, 46 + Math.sin(cam.orbit * .7) * 8, 10 + Math.cos(cam.orbit) * 150);
     camera.position.lerp(camPos, 1 - Math.exp(-dt * 1.5)); camera.lookAt(cam.target);
     cam.yaw = Math.atan2(camera.position.x - p.x, camera.position.z - p.z); cam.tYaw = cam.yaw;
   } else {
+    if (camera.view) camera.clearViewOffset();
     if (walker.s.mode === 'sit' || (walker.s.mode === 'boat' && !ix && !iz)) { if (idle) { cam.tYaw += dt * .04; cam.tDist = damp(cam.tDist, nap ? 22 : 15, .3, dt); cam.tPitch = damp(cam.tPitch, nap ? .35 : .14, .3, dt); } }
     else if (idle && (ix || iz) && Math.abs(iz) > .2) cam.tYaw += angDiff(cam.tYaw, walker.s.yaw + Math.PI) * dt * .6;
     cam.yaw = damp(cam.yaw, cam.tYaw, 6, dt); cam.pitch = damp(cam.pitch, cam.tPitch, 6, dt); cam.dist = damp(cam.dist, cam.tDist, 4, dt);
@@ -546,7 +554,12 @@ function beginQuiz() {
   if (walker.s.mode === 'sit') standUp();
   go('quiz'); runQuiz(t => {
     resultType = t; save.type = t.id; store();
+    // dress the walker for the type (seen behind the card now, and by others once walking)
+    LOOK.ty = t.id; walker.setLook(LOOK); net.renick();
     resultSpot = typeSpot(t); cam.orbit = 0;
+    // stand the walker there, in the new clothes, so the card shows who you are
+    walker.s.mode = 'walk'; walker.s.vel = 0; walker.s.pos.set(resultSpot.x, floorY(resultSpot.x, resultSpot.z), resultSpot.z);
+    { const pv = PAVS.find(q => q.name === t.place); walker.s.yaw = pv ? Math.atan2(pv.x - resultSpot.x, pv.z - resultSpot.z) : 0; }
     // the landscape of the type comes in behind the card
     setSeason(t.season); setWeather(t.weather); hour = t.hour;
     resultPair = showResult(t, invite);
@@ -625,4 +638,5 @@ function setQuality(q: Quality) {
 sky.dir.castShadow = quality === 'high'; U.cullSmall.value = quality === 'saver' ? 60 : 170;
 
 // a handle for scripted checks during development only
-if (import.meta.env.DEV) (window as any).__wayu = { renderer, walker, cam, life, food, setSeason, setWeather, setHour: (h: number) => { hour = h; }, setFlow: (f: number) => { flow = f; }, pastime, floorY, pavs: PAVS, beginQuiz, save, use, store, blockers, scene, beacons, net, setQuality, post, camera };
+if (import.meta.env.DEV) (window as any).__wayu = { renderer, walker, cam, life, food, setSeason, setWeather, setHour: (h: number) => { hour = h; }, setFlow: (f: number) => { flow = f; }, pastime, floorY, pavs: PAVS, beginQuiz, save,
+  lineup: (from = 0, n = 6) => { const p = walker.s.pos; for (let i = from; i < from + n; i++) { const f = figure({ robe: 0, sash: 0, ty: i }); const k = i - from; f.root.position.set(p.x + (k - (n - 1) / 2) * 1.25, floorY(p.x, p.z), p.z - 3.2); f.root.rotation.y = .35; scene.add(f.root); } }, use, store, blockers, scene, beacons, net, setQuality, post, camera };
