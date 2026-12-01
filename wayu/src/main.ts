@@ -429,7 +429,7 @@ function tick() {
     cam.orbit += dt * .05; cam.target.set(resultSpot.x, floorY(resultSpot.x, resultSpot.z) + 1.3, resultSpot.z);
     const R = innerWidth < innerHeight ? 7.5 : 9;
     camPos.set(resultSpot.x + Math.sin(cam.orbit + walker.s.yaw) * R, cam.target.y + 1.6 + Math.sin(cam.orbit * .6) * .5, resultSpot.z + Math.cos(cam.orbit + walker.s.yaw) * R);
-    const lift = Math.round(innerHeight * (innerWidth < innerHeight ? .3 : .18) * DPR);
+    const lift = previewShot ? 0 : Math.round(innerHeight * (innerWidth < innerHeight ? .3 : .18) * DPR);
     if (camera.view?.offsetY !== lift) camera.setViewOffset(innerWidth * DPR, innerHeight * DPR, 0, lift, innerWidth * DPR, innerHeight * DPR);
     const gy = Math.max(floorY(camPos.x, camPos.z), WATER_Y) + 1.5; if (camPos.y < gy) camPos.y = gy;
     camera.position.lerp(camPos, 1 - Math.exp(-dt * 2)); camera.lookAt(cam.target);
@@ -554,18 +554,20 @@ function beginQuiz() {
   if (walker.s.mode === 'sit') standUp();
   go('quiz'); runQuiz(t => {
     resultType = t; save.type = t.id; store();
-    // dress the walker for the type (seen behind the card now, and by others once walking)
-    LOOK.ty = t.id; walker.setLook(LOOK); net.renick();
-    resultSpot = typeSpot(t); cam.orbit = 0;
-    // stand the walker there, in the new clothes, so the card shows who you are
-    walker.s.mode = 'walk'; walker.s.vel = 0; walker.s.pos.set(resultSpot.x, floorY(resultSpot.x, resultSpot.z), resultSpot.z);
-    { const pv = PAVS.find(q => q.name === t.place); walker.s.yaw = pv ? Math.atan2(pv.x - resultSpot.x, pv.z - resultSpot.z) : 0; }
-    // the landscape of the type comes in behind the card
-    setSeason(t.season); setWeather(t.weather); hour = t.hour;
+    showTypeScene(t); net.renick();
     resultPair = showResult(t, invite);
     go('result');
   });
 }
+/** the type's landscape with the walker standing in it in the type's clothes (behind the result card) */
+function showTypeScene(t: WType) {
+  LOOK.ty = t.id; walker.setLook(LOOK);
+  resultSpot = typeSpot(t); cam.orbit = 0;
+  walker.s.mode = 'walk'; walker.s.vel = 0; walker.s.pos.set(resultSpot.x, floorY(resultSpot.x, resultSpot.z), resultSpot.z);
+  { const pv = PAVS.find(q => q.name === t.place); walker.s.yaw = pv ? Math.atan2(pv.x - resultSpot.x, pv.z - resultSpot.z) : 0; }
+  setSeason(t.season); setWeather(t.weather); hour = t.hour;
+}
+let previewShot = false;   // development only: no lift, for the link-preview pictures
 /** go walking after the test: in the type's own landscape, beside the friend who sent the link if they are here */
 function enterFromResult() {
   const t = resultType; if (!t) return;
@@ -638,5 +640,6 @@ function setQuality(q: Quality) {
 sky.dir.castShadow = quality === 'high'; U.cullSmall.value = quality === 'saver' ? 60 : 170;
 
 // a handle for scripted checks during development only
-if (import.meta.env.DEV) (window as any).__wayu = { renderer, walker, cam, life, food, setSeason, setWeather, setHour: (h: number) => { hour = h; }, setFlow: (f: number) => { flow = f; }, pastime, floorY, pavs: PAVS, beginQuiz, save,
+if (import.meta.env.DEV) (window as any).__wayu = { renderer, walker, cam, life, food, setSeason, setWeather, setHour: (h: number) => { hour = h; }, setFlow: (f: number) => { flow = f; }, pastime, floorY, pavs: PAVS, beginQuiz, save, types: TYPES, sceneLine,
+  preview: (id: number) => { previewShot = true; if (id >= 0) showTypeScene(TYPES[id]); go(id >= 0 ? 'result' : 'title'); app.classList.add('previewShot'); },
   lineup: (from = 0, n = 6) => { const p = walker.s.pos; for (let i = from; i < from + n; i++) { const f = figure({ robe: 0, sash: 0, ty: i }); const k = i - from; f.root.position.set(p.x + (k - (n - 1) / 2) * 1.25, floorY(p.x, p.z), p.z - 3.2); f.root.rotation.y = .35; scene.add(f.root); } }, use, store, blockers, scene, beacons, net, setQuality, post, camera };

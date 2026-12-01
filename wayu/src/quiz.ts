@@ -18,8 +18,10 @@ export function readInvite(): Invite | null {
   const t = parseInt(q.get('t') || '', 10), n = (q.get('n') || '').split('.').map(x => parseInt(x, 10));
   return { code, type: TYPES[t] || null, na: Number.isInteger(n[0]) && n[0] >= 0 ? n[0] : 0, nb: Number.isInteger(n[1]) && n[1] >= 0 ? n[1] : 0 };
 }
+/** With a type, the link goes through a tiny page of that type (t/<n>/) whose link preview shows the type's own
+ *  picture and title; it forwards straight on to the game with the same invitation. */
 export function inviteLink(code: string, type: number | null, na: number, nb: number) {
-  const u = new URL(location.href); u.search = ''; u.hash = '';
+  const u = new URL(type !== null && type >= 0 ? `t/${type}/` : './', new URL('./', location.href)); u.search = ''; u.hash = '';
   u.searchParams.set('m', code); if (type !== null && type >= 0) u.searchParams.set('t', String(type)); u.searchParams.set('n', `${na}.${nb}`);
   return u.toString();
 }
