@@ -108,7 +108,7 @@ cv.addEventListener('webglcontextrestored', () => location.reload(), false);
 
 // ------------------------------------------------------------ remembered between visits: where you were, and how you like it
 const KEY = 'wayu.v2';
-const save: { pos: { x: number; z: number; yaw: number } | null; moved?: boolean; season: Season; weather: Weather; hour: number; flow: number; line: number; music: boolean; sound: boolean; seen: boolean; together: boolean; volume: number; quality: Quality; look: 'grab' | 'look'; type: number; code: string; friend: string; name: string; friends: string[]; visits: Visit[]; seenLog: number } =
+const save: { pos: { x: number; z: number; yaw: number } | null; moved?: boolean; askedName?: boolean; season: Season; weather: Weather; hour: number; flow: number; line: number; music: boolean; sound: boolean; seen: boolean; together: boolean; volume: number; quality: Quality; look: 'grab' | 'look'; type: number; code: string; friend: string; name: string; friends: string[]; visits: Visit[]; seenLog: number } =
   { pos: null, season: 'spring', weather: 'clear', hour: 7.2, flow: 1, line: 1, music: true, sound: true, seen: false, together: true, volume: .6, quality, look: 'grab', type: -1, code: '', friend: '', name: '', friends: [], visits: [], seenLog: 0 };
 try { Object.assign(save, JSON.parse(localStorage.getItem(KEY) || '{}')); } catch { /* private mode or nothing saved */ }
 // my own friends' code (the room my invitation links lead to)
@@ -280,7 +280,14 @@ document.addEventListener('click', e => {
   else if (a === 'retake') beginQuiz();
   else if (a === 'enter') enterFromResult();
   else if (a === 'shareType') inviteFriends(true);
-  else if (a === 'invite') { toggleGreet(false); $('#friendsPanel').hidden = true; inviteFriends(false); }
+  else if (a === 'invite') {
+    // from the greeting panel with no name yet: offer the name field once, right before sending
+    const fromGreet = !!b.closest('#greet'); toggleGreet(false); $('#friendsPanel').hidden = true;
+    if (fromGreet && !save.name && !save.askedName) { syncName(); $('#askName').hidden = false; } else inviteFriends(false);
+  }
+  else if (a === 'askSend') { const box = $('#askName').querySelector('input') as HTMLInputElement; save.name = cleanName(box.value); save.askedName = true; store(); syncName(); $('#askName').hidden = true; inviteFriends(false); }
+  else if (a === 'askClose') { $('#askName').hidden = true; }
+  else if (a === 'toPublic') { toggleGreet(false); if (inFriend) leaveFriend('모두의 고원으로 왔다'); }
   else if (a === 'saveCard') cardWanted = 'save';
   else if (a === 'renick') { LOOK.na = Math.floor(Math.random() * NICK_A.length); LOOK.nb = Math.floor(Math.random() * NICK_B.length); try { localStorage.setItem('wayu.look', JSON.stringify({ robe: LOOK.robe, sash: LOOK.sash, na: LOOK.na, nb: LOOK.nb })); } catch { /* blocked */ } $('#myNick').textContent = nickName(LOOK.na, LOOK.nb);
  net.renick(); watch.refresh(); if (!$('#friendsPanel').hidden) renderFriends(); }
@@ -358,7 +365,7 @@ function hidePoem() { clearTimeout(poemTO); $('#poem').classList.remove('on'); }
 
 // ------------------------------------------------------------ greetings: 읍, a wave, a nod, and a few fixed phrases
 function greet(k: number) { if (screen !== 'walk') return; walker.greet(EMOTES[k]); net.greet(k); }
-function toggleGreet(v?: boolean) { const p = $('#greet'); p.hidden = v === undefined ? !p.hidden : !v; if (!p.hidden) { syncName(); $('#friendsPanel').hidden = true; } }
+function toggleGreet(v?: boolean) { const p = $('#greet'); p.hidden = v === undefined ? !p.hidden : !v; if (!p.hidden) { syncName(); $('#friendsPanel').hidden = true; ($('#toPubBtn') as HTMLButtonElement).hidden = !inFriend; } }
 {
   const box = $('#greetPhrases');
   PHRASES.forEach((t, k) => { const b = document.createElement('button'); b.type = 'button'; b.dataset.act = 'phrase'; b.dataset.k = String(k); b.textContent = t; box.appendChild(b); });

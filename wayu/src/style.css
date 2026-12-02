@@ -234,3 +234,13 @@ kbd{font-family:var(--f-body);font-size:11px;color:var(--ink);background:var(--p
 .walkHint i{width:84px;height:84px;border-radius:50%;border:1.5px dashed rgba(27,24,32,.35);background:rgba(235,227,209,.3);position:relative;animation:hintNudge 2.6s ease-in-out infinite}
 .walkHint i::after{content:'';position:absolute;left:50%;top:50%;width:30px;height:30px;margin:-15px 0 0 -15px;border-radius:50%;background:rgba(27,24,32,.28)}
 @keyframes hintNudge{0%,100%{transform:translateY(0)}50%{transform:translateY(-8px)}}
+
+.greet .pubBtn{font-size:13px;color:var(--ink2)}
+.askName{position:absolute;left:12px;right:12px;margin:0 auto;width:min(360px,calc(100vw - 24px));top:calc(max(70px,env(safe-area-inset-top,0px) + 60px));background:var(--glass);border:1px solid var(--line);border-radius:4px;padding:12px 14px;pointer-events:auto;backdrop-filter:blur(8px);display:flex;flex-direction:column;gap:8px;word-break:keep-all}
+.askName b{font-family:var(--f-brush);font-weight:400;font-size:26px;line-height:1}
+.askName p{margin:0;font-size:13px;color:var(--ink2);line-height:1.5}
+.askName input{font:16px "Gowun Batang",serif;color:var(--ink);background:rgba(255,255,255,.5);border:1px solid var(--line);border-radius:3px;padding:6px 8px}
+.askName .abtns{display:flex;gap:6px}
+.askName .abtns button{border:1px solid var(--line);background:var(--paper);border-radius:3px;padding:5px 14px;font-size:14px}
+.askName .abtns .go3{background:var(--seal);color:var(--paper);border-color:var(--seal)}
+.hud:has(#greet:not([hidden])) .walkHint,.hud:has(#friendsPanel:not([hidden])) .walkHint,.hud:has(#askName:not([hidden])) .walkHint,.hud:has(#timePanel:not([hidden])) .walkHint{opacity:0}

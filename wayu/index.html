@@ -62,7 +62,14 @@
       <div class="emotes"><button type="button" data-act="emote" data-k="0">읍하기</button><button type="button" data-act="emote" data-k="1">손 흔들기</button><button type="button" data-act="emote" data-k="2">고개 숙이기</button></div>
       <div class="phrases" id="greetPhrases"></div>
       <div class="fbar"><button type="button" data-act="toFriend">벗 곁으로</button><button type="button" data-act="friends">벗 목록</button></div>
+      <button type="button" class="pubBtn" data-act="toPublic" id="toPubBtn" hidden>모두의 고원으로 돌아가기</button>
       <button type="button" class="invBtn" data-act="invite">벗 부르기 · 링크 보내기</button>
+    </div>
+    <div class="askName" id="askName" hidden>
+      <b>벗에게 불릴 이름</b>
+      <p>링크를 받은 벗의 화면에 이 이름이 보여요. 비워 두면 내 유형 이름으로 보여요.</p>
+      <input class="nameIn" type="text" maxlength="16" autocomplete="nickname" enterkeyhint="send" placeholder="예: 민지 · 8자까지">
+      <div class="abtns"><button type="button" class="go3" data-act="askSend">보내기</button><button type="button" data-act="askClose">닫기</button></div>
     </div>
     <div class="notice" id="notice" hidden><span id="noticeT"></span><button type="button" id="noticeGo"></button><button type="button" class="x" id="noticeX" aria-label="닫기">×</button></div>
     <div class="fpanel" id="friendsPanel" hidden>
