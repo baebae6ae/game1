@@ -160,8 +160,8 @@ kbd{font-family:var(--f-body);font-size:11px;color:var(--ink);background:var(--p
 .nametag{position:absolute;left:0;top:0;font-family:var(--f-brush);font-size:18px;line-height:1;white-space:nowrap;color:rgba(27,24,32,.75);text-shadow:0 0 6px var(--paper),0 0 2px var(--paper);opacity:0;transition:opacity .6s;visibility:hidden;pointer-events:none}
 .nametag.on{opacity:1}
 .nametag.me{color:var(--seal);font-size:17px;background:rgba(235,227,209,.72);border-radius:9px;padding:2px 8px 0}
-.greet .me{display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:13px;color:var(--ink2);border-top:1px solid var(--line);padding-top:6px}
-.greet .me b{font-family:var(--f-brush);font-weight:400;font-size:20px;color:var(--ink)}
+.greet .me,.fpanel .me{display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:13px;color:var(--ink2);border-top:1px solid var(--line);padding-top:6px}
+.greet .me b,.fpanel .me b{font-family:var(--f-brush);font-weight:400;font-size:20px;color:var(--ink)}
 .greet .invBtn{background:var(--seal);color:var(--paper);border-color:var(--seal);font-size:14px;padding:6px 10px}
 
 /* development: hide every overlay while taking the link-preview pictures */
@@ -209,3 +209,28 @@ kbd{font-family:var(--f-body);font-size:11px;color:var(--ink);background:var(--p
 [data-screen="walk"].bare .edge{opacity:0}
 .inapp{margin:6px 0 0;max-width:min(420px,90vw);font-size:13px;line-height:1.5;word-break:keep-all;color:var(--ink2);background:var(--glass);border:1px dashed var(--line);border-radius:4px;padding:8px 12px;display:flex;flex-direction:column;align-items:center;gap:6px}
 .inapp button{border:0;background:var(--ink);color:var(--paper);border-radius:3px;padding:5px 12px;font-size:13px}
+
+/* small or sideways screens: panels scroll instead of running off the screen */
+.panel{max-height:calc(100% - 150px);overflow:auto;-webkit-overflow-scrolling:touch}
+.greet{max-height:calc(100% - 140px);overflow:auto;-webkit-overflow-scrolling:touch}
+.fpanel .me{border-top:0;padding-top:0}
+.fpanel .myname{border-top:0;padding-top:0}
+.fme{border-top:1px solid var(--line);padding-top:6px}
+.fpanel .me button{border:1px solid var(--line);background:var(--paper);border-radius:3px;padding:3px 8px;font-size:12px}
+/* the result card scrolls; its buttons stay in reach at the bottom */
+.rbtns{position:sticky;bottom:-16px;margin:4px -20px -16px;padding:10px 20px 12px;background:linear-gradient(rgba(235,227,209,.92),rgba(235,227,209,.98));border-top:1px solid var(--line)}
+@media (max-height:520px){
+  .s-title{justify-content:flex-start;overflow:auto;gap:8px;padding-top:10px}
+  .logo h1{font-size:76px}
+  .s-title .sub{font-size:14px}
+  .s-title .hint{display:none}
+  .rcard{max-height:78vh}
+}
+
+/* the first walk on a phone: where to put a thumb */
+.walkHint{position:absolute;left:max(18px,env(safe-area-inset-left,0px));bottom:max(150px,calc(env(safe-area-inset-bottom,0px) + 136px));display:flex;flex-direction:column;align-items:center;gap:8px;pointer-events:none;color:var(--ink2);font-size:13px;line-height:1.45;text-align:center;text-shadow:0 0 8px var(--paper),0 0 3px var(--paper);opacity:0;transition:opacity 1.2s}
+.walkHint.on{opacity:1}
+.walkHint span{background:rgba(235,227,209,.82);border-radius:10px;padding:5px 10px;color:var(--ink)}
+.walkHint i{width:84px;height:84px;border-radius:50%;border:1.5px dashed rgba(27,24,32,.35);background:rgba(235,227,209,.3);position:relative;animation:hintNudge 2.6s ease-in-out infinite}
+.walkHint i::after{content:'';position:absolute;left:50%;top:50%;width:30px;height:30px;margin:-15px 0 0 -15px;border-radius:50%;background:rgba(27,24,32,.28)}
+@keyframes hintNudge{0%,100%{transform:translateY(0)}50%{transform:translateY(-8px)}}

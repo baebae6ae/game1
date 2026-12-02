@@ -108,7 +108,7 @@ cv.addEventListener('webglcontextrestored', () => location.reload(), false);
 
 // ------------------------------------------------------------ remembered between visits: where you were, and how you like it
 const KEY = 'wayu.v2';
-const save: { pos: { x: number; z: number; yaw: number } | null; season: Season; weather: Weather; hour: number; flow: number; line: number; music: boolean; sound: boolean; seen: boolean; together: boolean; volume: number; quality: Quality; look: 'grab' | 'look'; type: number; code: string; friend: string; name: string; friends: string[]; visits: Visit[]; seenLog: number } =
+const save: { pos: { x: number; z: number; yaw: number } | null; moved?: boolean; season: Season; weather: Weather; hour: number; flow: number; line: number; music: boolean; sound: boolean; seen: boolean; together: boolean; volume: number; quality: Quality; look: 'grab' | 'look'; type: number; code: string; friend: string; name: string; friends: string[]; visits: Visit[]; seenLog: number } =
   { pos: null, season: 'spring', weather: 'clear', hour: 7.2, flow: 1, line: 1, music: true, sound: true, seen: false, together: true, volume: .6, quality, look: 'grab', type: -1, code: '', friend: '', name: '', friends: [], visits: [], seenLog: 0 };
 try { Object.assign(save, JSON.parse(localStorage.getItem(KEY) || '{}')); } catch { /* private mode or nothing saved */ }
 // my own friends' code (the room my invitation links lead to)
@@ -147,6 +147,8 @@ function go(s: Screen) {
     arriveUntil = performance.now() + 8000; arriveFrom.copy(walker.s.pos);
     net.setRoom(inFriend ? 'f-' + inFriend : 1);
     net.setEnabled(save.together);
+    // a phone's first walks: show where the thumb goes, until it has walked a little
+    if (coarse && !save.moved) { const h = $('#walkHint'); h.hidden = false; requestAnimationFrame(() => h.classList.add('on')); }
     // start the walk clean: nothing held down, no joystick, and focus off the button that was just pressed
     keys.clear(); releaseAll();
     try { (document.activeElement as HTMLElement | null)?.blur?.(); } catch { /* nothing focused */ }
@@ -234,7 +236,7 @@ cv.addEventListener('wheel', e => { e.preventDefault(); cam.tDist = clamp(cam.tD
 function toast(k: string, t: string, ms = 3200) { $('#toastK').textContent = k; $('#toastT').textContent = t; $('#toast').classList.add('on'); clearTimeout(toastTO); toastTO = window.setTimeout(() => $('#toast').classList.remove('on'), ms); }
 function seg(id: string, attr: string, val: string) { document.querySelectorAll<HTMLButtonElement>(`#${id} button`).forEach(b => b.setAttribute('aria-pressed', String(b.dataset[attr] === val))); }
 function syncPanel() {
-  seg('flowSeg', 'flow', String(flow)); seg('seasonSeg', 'season', season); seg('weatherSeg', 'weather', weather); seg('musicSeg', 'music', musicIsOn() ? '1' : '0'); seg('lineSeg', 'line', String(save.line)); seg('togetherSeg', 'together', save.together ? '1' : '0'); seg('qualitySeg', 'quality', quality); seg('lookSeg', 'look', save.look); seg('roomSeg', 'room', inFriend ? 'friend' : 'pub');
+  seg('flowSeg', 'flow', String(flow)); seg('seasonSeg', 'season', season); seg('weatherSeg', 'weather', weather); seg('musicSeg', 'music', musicIsOn() ? '1' : '0'); seg('lineSeg', 'line', String(save.line)); seg('togetherSeg', 'together', save.together ? '1' : '0'); seg('qualitySeg', 'quality', quality); seg('lookSeg', 'look', save.look);
   ($('#hour') as HTMLInputElement).value = String(hour);
   ($('#vol') as HTMLInputElement).value = String(Math.round(save.volume * 100)); $('#volOut').textContent = String(Math.round(save.volume * 100));
 }
@@ -281,7 +283,7 @@ document.addEventListener('click', e => {
   else if (a === 'invite') { toggleGreet(false); $('#friendsPanel').hidden = true; inviteFriends(false); }
   else if (a === 'saveCard') cardWanted = 'save';
   else if (a === 'renick') { LOOK.na = Math.floor(Math.random() * NICK_A.length); LOOK.nb = Math.floor(Math.random() * NICK_B.length); try { localStorage.setItem('wayu.look', JSON.stringify({ robe: LOOK.robe, sash: LOOK.sash, na: LOOK.na, nb: LOOK.nb })); } catch { /* blocked */ } $('#myNick').textContent = nickName(LOOK.na, LOOK.nb);
- net.renick(); watch.refresh(); }
+ net.renick(); watch.refresh(); if (!$('#friendsPanel').hidden) renderFriends(); }
 });
 $('#sIntro').addEventListener('click', () => nextIntro());
 
@@ -450,6 +452,7 @@ function tick() {
     if ((ix || iz) && walker.s.mode === 'sit' && sittingFor > .4) standUp();
   }
   lastIx = ix; lastIz = iz;
+  if (walking && joy.on && Math.hypot(joy.dx, joy.dy) > .3 && !save.moved) { save.moved = true; store(); const h = $('#walkHint'); h.classList.remove('on'); setTimeout(() => { h.hidden = true; }, 1300); }
   const run = keys.has('ShiftLeft') || keys.has('ShiftRight') || (joy.on && Math.hypot(joy.dx, joy.dy) > 1.05);
   const step = walker.update(dt, walker.s.mode === 'sit' ? 0 : ix, walker.s.mode === 'sit' ? 0 : iz, run, cam.yaw, tNow);
   if (step.stepped) sfx.step(step.surface, season === 'winter');
@@ -690,10 +693,10 @@ $('#noticeGo').addEventListener('click', () => { const f = noticeAct; hideNotice
 $('#noticeX').addEventListener('click', hideNotice);
 
 // ---- 벗 목록: friends from links I opened and those who came through mine, with how we suit and where we meet
-function openFriends() { if (screen !== 'walk') return; $('#timePanel').hidden = true; renderFriends(); $('#friendsPanel').hidden = false; }
+function openFriends() { if (screen !== 'walk') return; $('#timePanel').hidden = true; toggleGreet(false); syncName(); renderFriends(); $('#friendsPanel').hidden = false; }
 function renderFriends() {
   const me = TYPES[save.type];
-  $('#fMe').textContent = `나 · ${nickName(LOOK.na, LOOK.nb)}${save.name ? ` (벗에게는 ${save.name})` : ''}${me ? ` · ${me.name}` : ''}`;
+  $('#fMe').textContent = me ? `나의 산수 유형 · ${me.name}` : '나의 산수 유형을 알아보면 벗과의 궁합이 나와요';
   const rows = new Map<string, { na: number; nb: number; ty: number; t: number }>();
   for (const k of known) rows.set(keyOf(k), { na: k.na, nb: k.nb, ty: k.ty, t: 0 });
   for (const v of save.visits) rows.set(keyOf(v), { na: v.na, nb: v.nb, ty: v.ty, t: v.t });
@@ -755,7 +758,7 @@ function together(dt: number) {
   teaSet.g.visible = !!c && (me.act === 'tea' || c.act === 'tea');
   if (teaSet.g.visible && c) { teaSet.g.position.set((me.pos.x + c.pos.x) / 2, Math.min(me.pos.y, c.pos.y) + .01, (me.pos.z + c.pos.z) / 2); const k = (tNow * .4) % 1; teaSet.steam.position.y = .25 + k * .5; (teaSet.steam.material as THREE.SpriteMaterial).opacity = Math.sin(k * Math.PI) * .3; }
   // alone on a friends' highland for a while: back to everyone (I still hear when a friend comes)
-  if (inFriend && net.connected && screen === 'walk') { if (net.count === 0) { aloneT += dt; if (aloneT > 180) leaveFriend('벗들이 떠나 모두의 고원으로 돌아왔다 · 벗이 오면 알려 드릴게요'); } else aloneT = 0; }
+  if (inFriend && net.connected && screen === 'walk') { if (net.count === 0) { aloneT += dt; if (aloneT > 180) leaveFriend('벗들이 떠나 모두의 고원으로 돌아왔다'); } else aloneT = 0; }
   watch.setOn(screen === 'walk' && save.together); watch.update();
 }
 /** where a type (or a pair) likes to be: a pavilion by name, or one of a few named places; nudged onto walkable ground */

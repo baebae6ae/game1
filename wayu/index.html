@@ -43,7 +43,6 @@
       <div class="row"><span class="lbl">시점</span><div class="seg" id="lookSeg"><button data-look="grab">풍경 끌기</button><button data-look="look">고개 돌리기</button></div></div>
       <div class="row"><span class="lbl">화질</span><div class="seg" id="qualitySeg"><button data-quality="saver">절전</button><button data-quality="high">고화질</button></div></div>
       <div class="row"><span class="lbl">안내</span><div class="seg"><a class="lnk" href="./about/" target="_blank">소개</a><a class="lnk" href="./privacy/" target="_blank">개인정보처리방침</a></div></div>
-      <div class="row" id="roomRow"><span class="lbl">고원</span><div class="seg" id="roomSeg"><button data-room="pub">모두의 고원</button><button data-room="friend" id="friendRoomBtn">벗의 고원</button></div></div>
       <div class="row"><span class="lbl">유형</span><div class="seg"><button data-act="quiz" id="typeBtn">나의 산수 유형</button></div></div>
       <div class="row" id="togetherRow"><span class="lbl">함께</span><div class="seg" id="togetherSeg"><button data-together="1">함께 걷기</button><button data-together="0">홀로 걷기</button></div></div>
       <div class="row"><span class="lbl">가락</span><div class="seg" id="musicSeg"><button data-music="1">켬</button><button data-music="0">끔</button></div></div>
@@ -62,14 +61,14 @@
     <div class="greet" id="greet" hidden>
       <div class="emotes"><button type="button" data-act="emote" data-k="0">읍하기</button><button type="button" data-act="emote" data-k="1">손 흔들기</button><button type="button" data-act="emote" data-k="2">고개 숙이기</button></div>
       <div class="phrases" id="greetPhrases"></div>
-      <div class="me"><span>모두에게 보이는 이름 · <b id="myNick"></b></span><button type="button" data-act="renick">다시 뽑기</button></div>
-      <label class="myname"><span>벗에게 불릴 이름</span><input class="nameIn" type="text" maxlength="16" autocomplete="nickname" enterkeyhint="done" placeholder="선택 · 8자까지"></label>
       <div class="fbar"><button type="button" data-act="toFriend">벗 곁으로</button><button type="button" data-act="friends">벗 목록</button></div>
       <button type="button" class="invBtn" data-act="invite">벗 부르기 · 링크 보내기</button>
     </div>
     <div class="notice" id="notice" hidden><span id="noticeT"></span><button type="button" id="noticeGo"></button><button type="button" class="x" id="noticeX" aria-label="닫기">×</button></div>
     <div class="fpanel" id="friendsPanel" hidden>
       <div class="fhead"><b>벗 목록</b><button type="button" class="x" data-act="friendsClose" aria-label="닫기">×</button></div>
+      <div class="me"><span>모두에게 보이는 이름 · <b id="myNick"></b></span><button type="button" data-act="renick">다시 뽑기</button></div>
+      <label class="myname"><span>벗에게 불릴 이름</span><input class="nameIn" type="text" maxlength="16" autocomplete="nickname" enterkeyhint="done" placeholder="선택 · 8자까지"></label>
       <p class="fme" id="fMe"></p>
       <div class="flist" id="fList"></div>
       <button type="button" class="invBtn" data-act="invite">벗 부르기 · 링크 보내기</button>
@@ -77,6 +76,7 @@
     <div class="poem" id="poem"><small>시조 한 수</small><p id="poemT"></p><cite id="poemSrc"></cite></div>
     <p class="keys" id="keys">WASD·방향키 걷기 · Shift 뛰기 · 끌어서 둘러보기 · 휠 멀리/가까이 · E 앉기·먹기·배 타기 · 앉아서 1~6 · Q 인사 · R 읍 · P 그림 · H 화면 숨기기</p>
     <div class="joy" id="joy" aria-hidden="true"><i id="knob"></i></div>
+    <div class="walkHint" id="walkHint" hidden><i></i><span>이쪽을 끌면 걷고<br>오른쪽을 끌면 둘러봐요</span></div>
   </div>
 
   <div class="toast" id="toast"><small id="toastK"></small><b id="toastT"></b></div>
