@@ -2,6 +2,7 @@
 // brought you here, or the types that suit you best), the shareable picture, and the invitation link itself.
 import { QUESTIONS, TYPES, WType, Meet, decide, compat, bestWith, nickName, SEASON_K, WEATHER_K, hourK } from './types';
 import { $ } from './util';
+import { traceKind } from './traces';
 export { hourK };
 
 /** an invitation: the friends' highland to meet in, the inviter's type, nickname words and (if they gave one) name */
@@ -54,7 +55,7 @@ export function showResult(t: WType, invite: Invite | null) {
   $('#resLine').textContent = t.line;
   $('#resDesc').textContent = t.desc;
   $('#resKeys').innerHTML = t.keys.map(k => `<li>${k}</li>`).join('');
-  $('#resWhere').innerHTML = `<small>나의 풍경</small><b>${sceneLine(t)}</b><span>좋아하는 일 · ${ACT_K[t.act]}</span>`;
+  $('#resWhere').innerHTML = `<small>나의 풍경</small><b>${sceneLine(t)}</b><span>좋아하는 일 · ${ACT_K[t.act]}</span><span>내가 남기는 흔적 · ${traceKind(t.id).icon} ${traceKind(t.id).name}</span>`;
   let pair: Pair | null = null;
   const box = $('#resCompat'); box.innerHTML = '';
   const el = (tag: string, text: string, cls = '') => { const e = document.createElement(tag); e.textContent = text; if (cls) e.className = cls; box.appendChild(e); return e; };
@@ -93,6 +94,9 @@ export function composeCard(t: WType, scene: HTMLCanvasElement, pair: Pair | nul
     g.fillStyle = seal; g.font = '30px "Gowun Batang", serif'; g.fillText('●'.repeat(pair.tier + 1) + '○'.repeat(4 - pair.tier), 82 + tw + 24, PH + 432);
     g.fillStyle = '#4a4552'; g.font = '28px "Gowun Batang", serif'; g.fillText(`둘이 만나는 풍경 · ${pair.meet.name}`, 84, PH + 490, W - 170);
   }
+  // the trace this type leaves, under the seal
+  g.textAlign = 'right'; g.fillStyle = '#6d6676'; g.font = '24px "Gowun Batang", serif'; g.fillText('내가 남기는 흔적', W - 80, PH + 282);
+  g.fillStyle = ink; g.font = '38px "Nanum Brush Script", serif'; g.fillText(traceKind(t.id).name, W - 80, PH + 322); g.textAlign = 'left';
   // the seal: the type's two characters, red, in the top right of the card
   const sx = W - 190, sy = PH + 40; g.fillStyle = seal; g.fillRect(sx, sy, 110, 200);
   g.fillStyle = '#f2ead6'; g.font = '700 78px "Gowun Batang", serif'; g.textAlign = 'center'; [...t.seal].forEach((ch, i) => g.fillText(ch, sx + 55, sy + 86 + i * 92));

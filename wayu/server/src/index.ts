@@ -14,13 +14,17 @@ const ROOMS = 20;
 const PHRASES = 8, EMOTES = 3, LOOKS = 6, NICK_A = 16, NICK_B = 16, TYPES = 12, PER_IP = 3;
 const WATCH_CAP = 60, WATCH_PER_IP = 8;      // watchers of a friends' highland (they hold no seat and send nothing)
 const LOG_MAX = 40, LOG_DAYS = 45;
+// traces (자취) left on a friends' highland: who (word numbers, type), at which named place, doing what, a fixed note,
+// the season and hour, and whom it answers. Numbers only; at most 60 per highland and 4 per person, gone after 30 days.
+const PLACES = 24, NOTES = 10, ACTS = 6, TRACE_MAX = 60, TRACE_PER = 4, TRACE_DAYS = 30;
 // where the game is served: GitHub Pages, the Cloudflare Pages project (wayu.pages.dev and its preview addresses),
 // the game's own domain, and local development.
 const ALLOWED_ORIGINS = [/^https:\/\/(www\.)?wayuwalk\.com$/, /^https:\/\/baebae6ae\.github\.io$/, /^https:\/\/([a-z0-9-]+\.)?wayu(-[a-z0-9]+)?\.pages\.dev$/, /^http:\/\/localhost(:\d+)?$/, /^http:\/\/127\.0\.0\.1(:\d+)?$/];
 
 type Env = { ROOM: DurableObjectNamespace<WayuRoom> };
 type Peer = { id: number; ip: string; robe: number; sash: number; na: number; nb: number; ty: number; st: number[] | null; tPos: number; tTalk: number; tGreet: number; budget: number; tBudget: number };
-type Watcher = { w: 1; id: number; ip: string; na: number; nb: number; ty: number };
+type Watcher = { w: 1; id: number; ip: string; na: number; nb: number; ty: number; tTr?: number };
+type Trace = { na: number; nb: number; ty: number; pl: number; a: number; k: number; s: number; h: number; t: number; rn: number; rb: number; rt: number };
 type Visit = { na: number; nb: number; ty: number; first: number; t: number };
 
 export default {
@@ -62,6 +66,7 @@ export class WayuRoom extends DurableObject<Env> {
       server.send(JSON.stringify({ t: 'hi', id }));
       if (visit) await this.visited(na, nb, ty);
       if (own) server.send(JSON.stringify({ t: 'log', visits: await this.log() }));
+      server.send(JSON.stringify({ t: 'traces', list: await this.traces() }));
       this.here();
       return new Response(null, { status: 101, webSocket: client });
     }
@@ -107,10 +112,39 @@ export class WayuRoom extends DurableObject<Env> {
     await this.ctx.storage.put('log', next);
   }
 
+  private async traces(): Promise<Trace[]> {
+    const cut = Date.now() - TRACE_DAYS * 864e5;
+    return ((await this.ctx.storage.get<Trace[]>('traces')) || []).filter(v => v.t > cut);
+  }
+  /** a trace from someone holding this highland's link; their newest at a place replaces their older one there */
+  private async leaveTrace(w: Watcher, m: any) {
+    const pl = int(m.pl, PLACES), a = int(m.a, ACTS), s = int(m.s, 4), h = num(m.h, 0, 24);
+    const k = m.k === -1 ? -1 : int(m.k, NOTES);
+    const re = Array.isArray(m.re) && m.re.length === 3 && m.re[0] !== -1 ? [int(m.re[0], NICK_A), int(m.re[1], NICK_B), m.re[2] === -1 ? -1 : int(m.re[2], TYPES)] : [-1, -1, -1];
+    if (pl === null || a === null || s === null || h === null || k === null || re.some(x => x === null)) return;
+    const tr: Trace = { na: w.na, nb: w.nb, ty: w.ty, pl, a, k, s, h: Math.round(h * 10) / 10, t: Date.now(), rn: re[0]!, rb: re[1]!, rt: re[2]! };
+    const mine = (v: Trace) => v.na === tr.na && v.nb === tr.nb && v.ty === tr.ty;
+    let list = (await this.traces()).filter(v => !(mine(v) && v.pl === tr.pl));
+    const own = list.filter(mine); if (own.length >= TRACE_PER) { const drop = own.sort((x, y) => x.t - y.t)[0]; list = list.filter(v => v !== drop); }
+    list = [tr, ...list].slice(0, TRACE_MAX);
+    await this.ctx.storage.put('traces', list);
+    const msg = JSON.stringify({ t: 'trace', tr });
+    for (const x of this.ctx.getWebSockets()) { try { x.send(msg); } catch { /* gone */ } }
+  }
+
   async webSocketMessage(ws: WebSocket, raw: string | ArrayBuffer) {
     if (typeof raw !== 'string' || raw.length > 200) return;
     const me = ws.deserializeAttachment() as Peer, now = Date.now();
-    if (!me || (me as unknown as Watcher).w) return;   // watchers only listen
+    if (!me) return;
+    if ((me as unknown as Watcher).w) {
+      // watchers only listen, except to leave a trace (at most one every three seconds)
+      const w = me as unknown as Watcher;
+      let m: any; try { m = JSON.parse(raw); } catch { return; }
+      if (!m || m.t !== 'tr' || now - (w.tTr || 0) < 3000) return;
+      w.tTr = now; ws.serializeAttachment(w);
+      await this.leaveTrace(w, m);
+      return;
+    }
     // a simple token bucket: about 8 messages a second, short bursts allowed
     me.budget = Math.min(40, me.budget + (now - me.tBudget) / 125); me.tBudget = now;
     if (me.budget < 1) { ws.serializeAttachment(me); return; }

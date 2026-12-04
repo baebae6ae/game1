@@ -71,6 +71,15 @@
       <input class="nameIn" type="text" maxlength="16" autocomplete="nickname" enterkeyhint="send" placeholder="예: 민지 · 8자까지">
       <div class="abtns"><button type="button" class="go3" data-act="askSend">보내기</button><button type="button" data-act="askClose">닫기</button></div>
     </div>
+    <div class="tcard" id="traceCard" hidden>
+      <div class="thead"><span class="ticon" id="tIcon"></span><div><b id="tWho"></b><small id="tType"></small></div><button type="button" class="x" id="tClose" aria-label="닫기">×</button></div>
+      <p class="twhat" id="tWhat"></p>
+      <p class="tnote" id="tNote"></p>
+      <p class="tpair" id="tPair"></p>
+      <small class="task" id="tAsk"></small>
+      <div class="tnotes" id="tNotes"></div>
+      <button type="button" class="tplain" id="tPlain">말 없이 답례만 남기기</button>
+    </div>
     <div class="notice" id="notice" hidden><span id="noticeT"></span><button type="button" id="noticeGo"></button><button type="button" class="x" id="noticeX" aria-label="닫기">×</button></div>
     <div class="fpanel" id="friendsPanel" hidden>
       <div class="fhead"><b>벗 목록</b><button type="button" class="x" data-act="friendsClose" aria-label="닫기">×</button></div>

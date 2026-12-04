@@ -157,7 +157,7 @@ export function buildNet(scene: THREE.Scene, look: Look & { na: number; nb: numb
 }
 const pv = new THREE.Vector3();
 /** a friend off screen (or far): a small lantern on the screen's edge, its point turned toward them */
-function edgeOf(el: HTMLElement, at: THREE.Vector3 | null, dist: number, camera: THREE.Camera, w: number, h: number) {
+export function edgeOf(el: HTMLElement, at: THREE.Vector3 | null, dist: number, camera: THREE.Camera, w: number, h: number) {
   if (!at) { el.classList.remove('on'); return; }
   pv.copy(at).project(camera);
   let x = pv.x, y = pv.y; const behind = pv.z > 1;
@@ -181,12 +181,16 @@ export type Net = ReturnType<typeof buildNet>;
 
 export type Visit = { na: number; nb: number; ty: number; first: number; t: number };
 export type Who = { id: number; na: number; nb: number; ty: number; w: number };
+/** a trace (자취) left at a named place: who, doing what, a fixed note (-1 none), season, hour, and whom it answers */
+export type Trace = { na: number; nb: number; ty: number; pl: number; a: number; k: number; s: number; h: number; t: number; rn: number; rb: number; rt: number };
+/** the notes a trace may carry: fixed, like the phrases */
+export const NOTES = [...PHRASES, '다음엔 같이 앉읍시다', '여기 경치가 참 좋소'];
 /** Listening to friends' highlands without walking there: for each code, who is on it or holding its link right now
  *  (onHere), and for my own, who has dropped by (onLog). Sockets open only while the page is looked at. */
 export function buildWatch(look: { na: number; nb: number; ty?: number }, onHere: (code: string, who: Who[], mine: number) => void, onLog: (code: string, v: Visit[]) => void) {
-  type W = { ws: WebSocket | null; id: number; retry: number; retryT: number };
+  type W = { ws: WebSocket | null; id: number; retry: number; retryT: number; out: string[] };
   const socks = new Map<string, W>();
-  let codes: string[] = [], own = '', on = false;
+  let codes: string[] = [], own = '', on = false, onTraces: ((code: string, list: Trace[], fresh: boolean) => void) | undefined;
   function open(code: string, w: W) {
     if (!SERVER || w.ws || document.hidden) return;
     const url = SERVER.replace(/^http/, 'ws').replace(/\/$/, '') + `/ws?room=f-${code}&watch=1&na=${look.na}&nb=${look.nb}&ty=${look.ty ?? -1}${code === own ? '&own=1' : '&v=1'}`;
@@ -194,7 +198,9 @@ export function buildWatch(look: { na: number; nb: number; ty?: number }, onHere
     w.ws = s;
     s.onmessage = e => {
       let m: any; try { m = JSON.parse(e.data); } catch { return; }
-      if (m.t === 'hi') { w.id = m.id; w.retry = 0; }
+      if (m.t === 'hi') { w.id = m.id; w.retry = 0; for (const o of w.out.splice(0)) s.send(o); }
+      else if (m.t === 'traces' && Array.isArray(m.list)) onTraces?.(code, m.list, false);
+      else if (m.t === 'trace' && m.tr) onTraces?.(code, [m.tr], true);
       else if (m.t === 'here' && Array.isArray(m.who)) onHere(code, m.who, w.id);
       else if (m.t === 'log' && Array.isArray(m.visits)) onLog(code, m.visits);
     };
@@ -212,9 +218,12 @@ export function buildWatch(look: { na: number; nb: number; ty?: number }, onHere
     set(next: string[], ownCode: string) {
       own = ownCode; codes = [...new Set(next.filter(c => /^[a-z0-9]{4,8}$/.test(c)))];
       for (const [c, w] of socks) if (!codes.includes(c)) { close(w); socks.delete(c); onHere(c, [], 0); }
-      for (const c of codes) if (!socks.has(c)) socks.set(c, { ws: null, id: 0, retry: 0, retryT: 0 });
+      for (const c of codes) if (!socks.has(c)) socks.set(c, { ws: null, id: 0, retry: 0, retryT: 0, out: [] });
     },
     setOn(v: boolean) { on = v && !!SERVER; if (!on) socks.forEach(close); },
+    whenTraces(f: (code: string, list: Trace[], fresh: boolean) => void) { onTraces = f; },
+    /** leave a trace on every friends' highland I listen to (sent as soon as each is open) */
+    trace(o: object) { const msg = JSON.stringify({ t: 'tr', ...o }); for (const w of socks.values()) { if (w.ws && w.ws.readyState === 1 && w.id) w.ws.send(msg); else w.out = [msg]; } },
     /** a new nickname or type is told by listening again */
     refresh() { socks.forEach(close); socks.forEach(w => { w.retry = 0; w.retryT = 0; }); },
     update() { if (!on || document.hidden) return; const now = performance.now(); for (const [c, w] of socks) if (!w.ws && now > w.retryT) open(c, w); },
