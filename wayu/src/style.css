@@ -262,3 +262,35 @@ kbd{font-family:var(--f-body);font-size:11px;color:var(--ink);background:var(--p
 .tplain{align-self:flex-start;border:0;background:none;color:var(--mute);font-size:12px;text-decoration:underline;padding:2px 0}
 .edge.tr{color:#8a5a1a;border-color:rgba(138,90,26,.35)}
 .hud:has(#traceCard:not([hidden])) .walkHint{opacity:0}
+
+/* ---- one look for every window: paper glass, a thin ink rule, a soft shadow, brush titles, one red action ---- */
+.panel,.greet,.fpanel,.tcard,.askName,.notice,.rcard,.invite,.inapp{background:var(--glass);border:1px solid var(--line);border-radius:6px;box-shadow:0 4px 18px rgba(27,24,32,.12);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px)}
+.inapp{border-style:solid}
+.notice{padding:7px 7px 7px 9px}
+.fhead b,.thead b,.askName b{font-family:var(--f-brush);font-weight:400;font-size:26px;line-height:1}
+/* plain buttons */
+.greet button,.fbtns button,.askName .abtns button,.fpanel .me button,.inapp button,.fpanel .invBtn{font-family:"Gowun Batang",serif;font-size:13px;line-height:1.2;border:1px solid var(--line);background:var(--paper);color:var(--ink);border-radius:3px;padding:6px 11px;box-shadow:none}
+/* fixed phrases and notes: written with the brush */
+.greet .phrases button,.tnotes button{font-family:var(--f-brush);font-size:19px;line-height:1.1;padding:4px 10px 2px}
+/* the one thing to do: red, brush-lettered, a little lifted */
+.greet .invBtn,.fpanel .invBtn,.fbtns .go3,.askName .abtns .go3,#noticeGo{background:var(--seal);color:var(--paper);border:1px solid var(--seal);border-radius:4px 2px 6px 2px;font-family:var(--f-brush);font-size:19px;line-height:1;padding:7px 14px 5px;box-shadow:2px 2px 0 rgba(27,24,32,.2)}
+.greet button:active,.fbtns button:active,.tnotes button:active{background:var(--ink);color:var(--paper)}
+/* quiet links */
+.tplain,.rbtns .ghost{border:0;background:none;color:var(--mute);font-size:12px;text-decoration:underline;padding:4px 0;box-shadow:none}
+.notice .x,.fpanel .x,.tcard .x{border:0;background:none;color:var(--mute);font-size:22px;line-height:1;padding:0 4px}
+/* the seal mark that heads notices, traces and edge lanterns (in place of pictures) */
+.sealS{display:inline-flex;align-items:center;justify-content:center;flex:none;width:24px;height:24px;background:var(--seal);color:#f2ead6;font-style:normal;font-family:"Gowun Batang",serif;font-weight:700;font-size:14px;line-height:1;border-radius:2px 1px 3px 1px}
+.sealS.big{width:40px;height:40px;font-size:24px}
+.where .sealS{width:18px;height:18px;font-size:11px;vertical-align:-3px}
+.edge .es{display:inline-flex;align-items:center;justify-content:center;width:16px;height:16px;background:var(--seal);color:#f2ead6;font:700 10px/1 "Gowun Batang",serif;border-radius:2px;margin-right:2px}
+
+/* the result card: the type at a glance, the reading folded away */
+.pairLine{margin:0;display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 10px;border-top:1px solid var(--line);padding-top:8px}
+.pairLine small{width:100%;color:var(--mute);font-size:12px}
+.pairLine b{font-family:var(--f-brush);font-weight:400;font-size:28px;line-height:1.1}
+.pairLine .stars{color:var(--seal);letter-spacing:.2em;font-size:13px}
+.moreBtn{align-self:flex-start;border:0;background:none;color:var(--ink2);font-size:13px;padding:2px 0;text-decoration:underline;text-underline-offset:3px}
+.moreBtn::after{content:'';display:inline-block;width:5px;height:5px;margin:0 0 3px 7px;border-right:1.5px solid currentColor;border-bottom:1.5px solid currentColor;transform:rotate(45deg)}
+.moreBtn[aria-expanded="true"]::after{transform:rotate(-135deg);margin-bottom:-1px}
+.more{display:flex;flex-direction:column;gap:8px}
+.more[hidden]{display:none}

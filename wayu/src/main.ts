@@ -524,7 +524,7 @@ function tick() {
   fx.target.petals = season === 'spring' && weather !== 'rain' ? .55 : 0; fx.target.leaves = season === 'autumn' && weather !== 'snow' ? .45 : 0;
   fx.target.flies = season === 'summer' && weather !== 'rain' ? nightK : 0;
   fx.update(camera.position, dt, sky.st.fog, sky.fog.far, L);
-  post.mat.uniforms.uNight.value = nightK; post.mat.uniforms.uLine.value = [.6, 1, 1.35][save.line] ?? 1; post.mat.uniforms.uInkNear.value = [.18, .4, .62][save.line] ?? .4; post.mat.uniforms.uInkFar.value = [.55, .85, 1][save.line] ?? .85; post.mat.uniforms.uFade.value = nap ? .12 * Math.min(1, actT / 3) : 0;
+  post.mat.uniforms.uNight.value = nightK; post.mat.uniforms.uLine.value = [.6, 1, 1.35][save.line] ?? 1; post.mat.uniforms.uInkNear.value = [.18, .4, .62][save.line] ?? .4; post.mat.uniforms.uInkFar.value = [.55, .85, 1][save.line] ?? .85; post.mat.uniforms.uPaint.value = [.5, .8, 1][save.line] ?? .8; post.mat.uniforms.uFade.value = nap ? .12 * Math.min(1, actT / 3) : 0;
 
   // ---- creatures, food
   let ev: string[] = []; guard(() => { ev = life.update(dt, tNow, p, walking && walker.s.running, nightK, weather !== 'rain' && weather !== 'snow', season); });
@@ -638,7 +638,7 @@ function onHere(code: string, who: Who[], mine: number) {
     const still = fresh.filter(x => (presence.get(code) || []).some(y => same(x, y)) && !net.list().some(o => same(o, x)));
     if (!still.length || screen !== 'walk' || inFriend === code) return;
     still.forEach(x => notified.add(keyOf(x)));
-    notice(`🏮 ${labelOf(still[0])} 님${still.length > 1 ? ` 외 ${still.length - 1}명` : ''}이 고원에 있어요`, '곁으로 가기', () => goToFriend(code), 40000, 2); sfx.bell();
+    notice('燈', `${labelOf(still[0])} 님${still.length > 1 ? ` 외 ${still.length - 1}명` : ''}이 고원에 있어요`, '곁으로 가기', () => goToFriend(code), 40000, 2); sfx.bell();
   }, 1500);
   if (!$('#friendsPanel').hidden) renderFriends();
 }
@@ -653,7 +653,7 @@ function onLog(code: string, visits: Visit[]) {
     // (those who already got an "is here" notice are not told twice)
     setTimeout(() => {
       const fresh = newOnes.filter(v => !notified.has(keyOf(v))), near = fresh.some(v => net.list().some(o => same(o, v)));
-      if (fresh.length) notice(`📜 ${labelOf(fresh[0])} 님${fresh.length > 1 ? ` 외 ${fresh.length - 1}명` : ''}이 다녀갔어요${near ? ' · 지금 곁에 있어요' : ''}`, '벗 목록', openFriends, 25000, 1);
+      if (fresh.length) notice('訪', `${labelOf(fresh[0])} 님${fresh.length > 1 ? ` 외 ${fresh.length - 1}명` : ''}이 다녀갔어요${near ? ' · 지금 곁에 있어요' : ''}`, '벗 목록', openFriends, 25000, 1);
     }, 2500);
   }
   store();
@@ -691,10 +691,11 @@ function toFriend() {
 // ---- a notice with one thing to do (a friend is about, someone came by, sitting together)
 // one at a time: a lesser notice waits for the one showing (a friend about outranks who came by)
 let noticeAct: (() => void) | null = null, noticeTO = 0, noticePrio = 0;
-const noticeQ: [string, string, () => void, number, number][] = [];
-function notice(text: string, label: string, act: () => void, ms = 12000, prio = 1) {
-  if (noticeAct && prio < noticePrio) { noticeQ.push([text, label, act, ms, prio]); return; }
-  $('#noticeT').textContent = text; $('#noticeGo').textContent = label; noticeAct = act; noticePrio = prio;
+const noticeQ: [string, string, string, () => void, number, number][] = [];
+/** k: the seal character that heads it (燈 a friend is about, 訪 came by, 跡 a trace, 禮 an answer...) */
+function notice(k: string, text: string, label: string, act: () => void, ms = 12000, prio = 1) {
+  if (noticeAct && prio < noticePrio) { noticeQ.push([k, text, label, act, ms, prio]); return; }
+  $('#noticeK').textContent = k; $('#noticeT').textContent = text; $('#noticeGo').textContent = label; noticeAct = act; noticePrio = prio;
   const n = $('#notice'); n.hidden = false; requestAnimationFrame(() => n.classList.add('on'));
   clearTimeout(noticeTO); noticeTO = window.setTimeout(hideNotice, ms);
 }
@@ -733,7 +734,7 @@ function renderFriends() {
     const bt = el(row, 'div', 'fbtns');
     if (online(r)) { const b = el(bt, 'button', 'go3', '곁으로 가기') as HTMLButtonElement; b.type = 'button'; b.onclick = () => { $('#friendsPanel').hidden = true; const o = here.find(h => same(h, r)); if (o) { placeNear([{ x: o.pos.x, z: o.pos.z }]); toast('伴', `${labelOf(r)} 님 곁으로`, 2200); } else { const c = aboutCode(r); if (c) goToFriend(c); } }; }
     const theirs = [...trMap.values()].filter(t => same(t, r)).sort((a, b) => b.t - a.t)[0];
-    if (theirs) { const b = el(bt, 'button', 'ghost2', `${traceKind(theirs.ty).icon} 흔적 보러 가기`) as HTMLButtonElement; b.type = 'button'; b.onclick = () => { $('#friendsPanel').hidden = true; goToTrace(theirs); }; }
+    if (theirs) { const b = el(bt, 'button', 'ghost2', '흔적 보러 가기') as HTMLButtonElement; b.type = 'button'; b.onclick = () => { $('#friendsPanel').hidden = true; goToTrace(theirs); }; }
     if (meet) { const m = meet, b = el(bt, 'button', 'ghost2', '이 풍경 걷기') as HTMLButtonElement; b.type = 'button'; b.onclick = () => { $('#friendsPanel').hidden = true; walkMeet(m, labelOf(r)); }; }
   }
 }
@@ -764,9 +765,9 @@ function traceNotices() {
   if (!fresh.length) return;
   save.seenTraceT = Math.max(...fresh.map(t => t.t)); store();
   const answers = fresh.filter(t => t.rn >= 0 && isMe({ na: t.rn, nb: t.rb, ty: t.rt }));
-  if (answers.length) { const r = answers[0]; notice(`📜 ${labelOf(r)} 님이 ${PLACES[r.pl].name}에서 내 흔적에 답례를 남겼어요`, '보러 가기', () => goToTrace(r), 30000, 1); }
+  if (answers.length) { const r = answers[0]; notice('禮', `${labelOf(r)} 님이 ${PLACES[r.pl].name}에서 내 흔적에 답례를 남겼어요`, '보러 가기', () => goToTrace(r), 30000, 1); }
   const rest = fresh.filter(t => !answers.includes(t));
-  if (rest.length) { const t = rest[0]; notice(rest.length > 1 ? `🏮 벗의 흔적 ${rest.length}개가 고원에 남아 있어요` : `🏮 ${labelOf(t)} 님의 흔적이 ${PLACES[t.pl].name}에 남아 있어요`, '보러 가기', () => goToTrace(t), 30000, 1); }
+  if (rest.length) { const t = rest[0]; notice('跡', rest.length > 1 ? `벗의 흔적 ${rest.length}개가 고원에 남아 있어요` : `${labelOf(t)} 님의 흔적이 ${PLACES[t.pl].name}에 남아 있어요`, '보러 가기', () => goToTrace(t), 30000, 1); }
 }
 function postTrace(pl: number, a: number, k: number, re: [number, number, number] = [-1, -1, -1]) {
   if (!netAvailable || !save.together) { toast('', '함께 걷기를 켜 두어야 흔적이 벗에게 닿아요', 2800); return false; }
@@ -784,7 +785,7 @@ function leaveTrace() {
   if (!postTrace(best, a, -1)) return;
   if (!leftHere.has(best)) {
     leftHere.add(best); const kind = traceKind(LOOK.ty ?? -1), pl = best;
-    notice(`${kind.icon} ${PLACES[pl].name}에 ${eul(kind.name)} 남겼어요 · 벗이 지나가다 볼 거예요`, '쪽지 붙이기', () => openTrace(trMap.get(traceKey({ na: LOOK.na, nb: LOOK.nb, ty: LOOK.ty ?? -1, pl })) || mineAt(pl, a)), 12000, 1);
+    notice(kind.seal, `${PLACES[pl].name}에 ${eul(kind.name)} 남겼어요 · 벗이 지나가다 볼 거예요`, '쪽지 붙이기', () => openTrace(trMap.get(traceKey({ na: LOOK.na, nb: LOOK.nb, ty: LOOK.ty ?? -1, pl })) || mineAt(pl, a)), 12000, 1);
   }
 }
 const mineAt = (pl: number, a: number): Trace => ({ na: LOOK.na, nb: LOOK.nb, ty: LOOK.ty ?? -1, pl, a, k: -1, s: Math.max(0, SEASONS.indexOf(season)), h: hour, t: Date.now(), rn: -1, rb: -1, rt: -1 });
@@ -807,7 +808,7 @@ function openTrace(t: Trace) {
   cardTr = t; const mine = isMe(t);
   if (!mine && !save.trSeen.includes(trSeenKey(t))) { save.trSeen = [trSeenKey(t), ...save.trSeen].slice(0, 200); store(); traces3d.relight(trLit); }
   const kind = traceKind(t.ty), ft = TYPES[t.ty], me = TYPES[save.type];
-  $('#tIcon').textContent = kind.icon; $('#tWho').textContent = mine ? '나의 흔적' : labelOf(t);
+  $('#tIcon').textContent = kind.seal; $('#tWho').textContent = mine ? '나의 흔적' : labelOf(t);
   $('#tType').textContent = ft ? `${ft.name} · ${kind.name}` : kind.name;
   $('#tWhat').textContent = `${SEASON_K[SEASONS[t.s] || 'spring']} ${hourName(t.h)}, ${ACT_DONE[t.a] || ACT_DONE[0]} · ${agoK(t.t)}`;
   const reTo = t.rn >= 0 ? (isMe({ na: t.rn, nb: t.rb, ty: t.rt }) ? '내 흔적에 남긴 답례예요' : `${labelOf({ na: t.rn, nb: t.rb, ty: t.rt })} 님의 흔적에 남긴 답례예요`) : '';
@@ -831,7 +832,7 @@ function answerTrace(k: number) {
   $('#tClose').addEventListener('click', () => { $('#traceCard').hidden = true; });
 }
 // lanterns at the screen's edge for traces not yet seen (the two nearest), and a 거문고 trace plucks a string as you pass
-const trEdges = [0, 1].map(() => { const e = document.createElement('div'); e.className = 'edge tr'; e.innerHTML = '<i>▲</i><span></span>'; document.getElementById('bubbles')!.appendChild(e); return e; });
+const trEdges = [0, 1].map(() => { const e = document.createElement('div'); e.className = 'edge tr'; e.innerHTML = '<i>▲</i><b class="es"></b><span></span>'; document.getElementById('bubbles')!.appendChild(e); return e; });
 let plucked = '';
 function traceTick(walking: boolean) {
   traces3d.update(tNow, sky.st.night);
@@ -839,7 +840,7 @@ function traceTick(walking: boolean) {
   trEdges.forEach((e, i) => {
     const it = lit[i];
     if (!it) { edgeOf(e, null, 0, camera, innerWidth, innerHeight); return; }
-    const txt = `${traceKind(it.tr.ty).icon} ${labelOf(it.tr)}`; const sp = e.querySelector('span')!; if (sp.textContent !== txt) sp.textContent = txt;
+    const txt = labelOf(it.tr), sp = e.querySelector('span')!, sb = e.querySelector('b')!; if (sp.textContent !== txt) { sp.textContent = txt; sb.textContent = traceKind(it.tr.ty).seal; }
     edgeOf(e, v3.copy(it.pos).setY(it.pos.y + 1), it.pos.distanceTo(camera.position), camera, innerWidth, innerHeight);
   });
   const z = walking ? traces3d.near(p, 3) : null, zk = z && z.tr.ty === 1 ? traceKey(z.tr) : '';
@@ -872,7 +873,7 @@ function together(dt: number) {
   if (me.mode === 'sit') for (const o of list) if (o.mode === 'sit' && o.pos.distanceTo(me.pos) < 4.5) { c = o; break; }
   if ((c?.id ?? 0) !== (companion?.id ?? 0) && c) {
     toast('伴', `${c.nick} 님과 한 정자에 앉았다`, 2800);
-    const who = c.nick; setTimeout(() => { if (companion && companion.nick === who) notice('함께 앉은 모습을 그림으로 남길까요?', '함께 그림', () => { pendingPhoto = true; }, 10000); }, 3200);
+    const who = c.nick; setTimeout(() => { if (companion && companion.nick === who) notice('畵', '함께 앉은 모습을 그림으로 남길까요?', '함께 그림', () => { pendingPhoto = true; }, 10000); }, 3200);
   }
   companion = c;
   // a zither played close by is heard by everyone near, not only the one playing
@@ -1083,6 +1084,6 @@ function setQuality(q: Quality) {
 sky.dir.castShadow = quality === 'high'; U.cullSmall.value = quality === 'saver' ? 60 : 170;
 
 // a handle for scripted checks during development only
-if (import.meta.env.DEV) (window as any).__wayu = { traces3d, PLACES, trMap, renderer, walker, cam, life, food, setSeason, setWeather, setHour: (h: number) => { hour = h; }, setFlow: (f: number) => { flow = f; }, pastime, floorY, pavs: PAVS, beginQuiz, save, types: TYPES, sceneLine,
+if (import.meta.env.DEV) (window as any).__wayu = { traces3d, PLACES, trMap, notice, openTrace, renderer, walker, cam, life, food, setSeason, setWeather, setHour: (h: number) => { hour = h; }, setFlow: (f: number) => { flow = f; }, pastime, floorY, pavs: PAVS, beginQuiz, save, types: TYPES, sceneLine,
   preview: (id: number) => { previewShot = true; if (id >= 0) showTypeScene(TYPES[id]); go(id >= 0 ? 'result' : 'title'); app.classList.add('previewShot'); },
   lineup: (from = 0, n = 6) => { const p = walker.s.pos; for (let i = from; i < from + n; i++) { const f = figure({ robe: 0, sash: 0, ty: i }); const k = i - from; f.root.position.set(p.x + (k - (n - 1) / 2) * 1.25, floorY(p.x, p.z), p.z - 3.2); f.root.rotation.y = .35; scene.add(f.root); } }, use, store, blockers, scene, beacons, net, setQuality, post, camera };

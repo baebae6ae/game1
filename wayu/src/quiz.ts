@@ -48,6 +48,11 @@ export function runQuiz(onDone: (t: WType) => void) {
   show();
 }
 
+// the folded part of the result card opens and closes
+document.getElementById('resMoreBtn')?.addEventListener('click', () => {
+  const m = $('#resMore'), open = m.hidden; m.hidden = !open; $('#resMoreBtn').setAttribute('aria-expanded', String(open));
+  $('#resMoreBtn').textContent = open ? '접기' : ($('#resPairLine').hidden ? '풀이 더 보기' : '궁합 풀이와 둘이 만나는 풍경 보기');
+});
 /** fill the result card; returns what the shareable picture needs */
 export function showResult(t: WType, invite: Invite | null) {
   $('#resSeal').innerHTML = [...t.seal].map(c => `<i>${c}</i>`).join('');
@@ -55,7 +60,7 @@ export function showResult(t: WType, invite: Invite | null) {
   $('#resLine').textContent = t.line;
   $('#resDesc').textContent = t.desc;
   $('#resKeys').innerHTML = t.keys.map(k => `<li>${k}</li>`).join('');
-  $('#resWhere').innerHTML = `<small>나의 풍경</small><b>${sceneLine(t)}</b><span>좋아하는 일 · ${ACT_K[t.act]}</span><span>내가 남기는 흔적 · ${traceKind(t.id).icon} ${traceKind(t.id).name}</span>`;
+  $('#resWhere').innerHTML = `<small>나의 풍경</small><b>${sceneLine(t)}</b><span>좋아하는 일 · ${ACT_K[t.act]}</span><span>내가 남기는 흔적 · <i class="sealS">${traceKind(t.id).seal}</i> ${traceKind(t.id).name}</span>`;
   let pair: Pair | null = null;
   const box = $('#resCompat'); box.innerHTML = '';
   const el = (tag: string, text: string, cls = '') => { const e = document.createElement(tag); e.textContent = text; if (cls) e.className = cls; box.appendChild(e); return e; };
@@ -69,6 +74,10 @@ export function showResult(t: WType, invite: Invite | null) {
     const best = bestWith(t);
     box.innerHTML = `<small>잘 맞는 벗</small><b>${best.map(b => b.name).join(' · ')}</b><p>링크를 보내면 벗의 유형과 궁합, 둘이 만나는 풍경이 나와요.</p>`;
   }
+  // first sight: who you are in a line (and how you suit the friend who sent you); the rest folds away
+  const pl = $('#resPairLine'); pl.hidden = !pair;
+  if (pair) { pl.innerHTML = ''; const a = document.createElement('small'); a.textContent = `${pair.with} 님과 나`; const b = document.createElement('b'); b.textContent = pair.title; const c = document.createElement('span'); c.className = 'stars'; c.textContent = '●'.repeat(pair.tier + 1) + '○'.repeat(4 - pair.tier); pl.append(a, b, c); }
+  $('#resMore').hidden = true; $('#resMoreBtn').textContent = pair ? '궁합 풀이와 둘이 만나는 풍경 보기' : '풀이 더 보기'; $('#resMoreBtn').setAttribute('aria-expanded', 'false');
   $('#enterBtn').textContent = invite ? '함께 거닐기' : '고원으로 들어가기';
   return pair;
 }

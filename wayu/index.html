@@ -72,7 +72,7 @@
       <div class="abtns"><button type="button" class="go3" data-act="askSend">보내기</button><button type="button" data-act="askClose">닫기</button></div>
     </div>
     <div class="tcard" id="traceCard" hidden>
-      <div class="thead"><span class="ticon" id="tIcon"></span><div><b id="tWho"></b><small id="tType"></small></div><button type="button" class="x" id="tClose" aria-label="닫기">×</button></div>
+      <div class="thead"><span class="sealS big" id="tIcon"></span><div><b id="tWho"></b><small id="tType"></small></div><button type="button" class="x" id="tClose" aria-label="닫기">×</button></div>
       <p class="twhat" id="tWhat"></p>
       <p class="tnote" id="tNote"></p>
       <p class="tpair" id="tPair"></p>
@@ -80,7 +80,7 @@
       <div class="tnotes" id="tNotes"></div>
       <button type="button" class="tplain" id="tPlain">말 없이 답례만 남기기</button>
     </div>
-    <div class="notice" id="notice" hidden><span id="noticeT"></span><button type="button" id="noticeGo"></button><button type="button" class="x" id="noticeX" aria-label="닫기">×</button></div>
+    <div class="notice" id="notice" hidden><i class="sealS" id="noticeK"></i><span id="noticeT"></span><button type="button" id="noticeGo"></button><button type="button" class="x" id="noticeX" aria-label="닫기">×</button></div>
     <div class="fpanel" id="friendsPanel" hidden>
       <div class="fhead"><b>벗 목록</b><button type="button" class="x" data-act="friendsClose" aria-label="닫기">×</button></div>
       <div class="me"><span>모두에게 보이는 이름 · <b id="myNick"></b></span><button type="button" data-act="renick">다시 뽑기</button></div>
@@ -123,11 +123,15 @@
     <div class="rcard">
       <small>나의 산수 유형</small>
       <div class="rt"><span class="seal big" id="resSeal"></span><div><h2 id="resName"></h2><p id="resLine"></p></div></div>
-      <p class="desc" id="resDesc"></p>
       <ul class="tags" id="resKeys"></ul>
-      <div class="where" id="resWhere"></div>
-      <div class="compat" id="resCompat"></div>
-      <label class="myname"><span>벗에게 불릴 이름</span><input id="myName" class="nameIn" type="text" maxlength="16" autocomplete="nickname" enterkeyhint="done" placeholder="선택 · 8자까지"></label>
+      <p class="pairLine" id="resPairLine" hidden></p>
+      <button type="button" class="moreBtn" id="resMoreBtn" aria-expanded="false">풀이 더 보기</button>
+      <div class="more" id="resMore" hidden>
+        <p class="desc" id="resDesc"></p>
+        <div class="where" id="resWhere"></div>
+        <div class="compat" id="resCompat"></div>
+        <label class="myname"><span>벗에게 불릴 이름</span><input id="myName" class="nameIn" type="text" maxlength="16" autocomplete="nickname" enterkeyhint="done" placeholder="선택 · 8자까지"></label>
+      </div>
       <div class="rbtns">
         <button type="button" class="go" data-act="enter" id="enterBtn">고원으로 들어가기</button>
         <button type="button" class="go2" data-act="shareType">벗에게 보내기</button>
