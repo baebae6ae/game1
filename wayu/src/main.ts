@@ -39,6 +39,7 @@ const camera = new THREE.PerspectiveCamera(48, 16 / 9, .1, 2400);
 const post = buildPost(renderer, quality === 'saver' ? 2 : 4);
 // the paper grain of the ink pass stays full size; the landscape is painted smaller (see util.canvas)
 setTextureScale(quality === 'saver' ? .5 : .75);
+U.a2c = quality === 'high';   // battery-saving mode draws with 2 samples: leaf and grass edges cut cleanly instead of breaking into dots
 const sky = buildSky(scene);
 if (coarse) sky.dir.shadow.mapSize.set(1024, 1024);
 const world = buildWorld(scene);
@@ -98,7 +99,7 @@ const fx = buildFx(scene);
 const food = buildFood(scene);
 let DPR = 1;
 function resize() {
-  const w = innerWidth, h = innerHeight; DPR = Math.min(devicePixelRatio || 1, coarse ? 1.5 : 1.75) * (quality === 'saver' ? .7 : 1); DPR = Math.max(DPR, .75);
+  const w = innerWidth, h = innerHeight; DPR = Math.min(devicePixelRatio || 1, coarse ? 1.5 : 1.75) * (quality === 'saver' ? .82 : 1); DPR = Math.max(DPR, .75);
   renderer.setPixelRatio(DPR); renderer.setSize(w, h, false); post.setSize(w, h, DPR);
   camera.aspect = w / h; camera.fov = w < h ? 62 : 48; camera.updateProjectionMatrix(); U.res.value.set(w * DPR, h * DPR);
 }
@@ -1081,7 +1082,8 @@ showAd('adTitle');
 function setQuality(q: Quality) {
   quality = q; save.quality = q; store();
   renderer.shadowMap.enabled = q === 'high'; sky.dir.castShadow = q === 'high';
-  scene.traverse(o => { const mm = (o as THREE.Mesh).material as THREE.Material | THREE.Material[] | undefined; if (mm) (Array.isArray(mm) ? mm : [mm]).forEach(x => x.needsUpdate = true); });
+  U.a2c = q === 'high';
+  scene.traverse(o => { const mm = (o as THREE.Mesh).material as THREE.Material | THREE.Material[] | undefined; if (mm) (Array.isArray(mm) ? mm : [mm]).forEach(x => { if ((x as any).alphaToCoverage !== undefined && x.alphaTest > 0) (x as any).alphaToCoverage = U.a2c; x.needsUpdate = true; }); });
   post.setSamples(q === 'saver' ? 2 : 4);
   U.cullSmall.value = q === 'saver' ? 60 : 170;
   resize(); syncPanel();

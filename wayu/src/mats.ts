@@ -3,6 +3,7 @@
 import * as THREE from 'three';
 
 export const U = {
+  a2c: true,
   time: { value: 0 },
   wind: { value: .4 },
   snow: { value: 0 },
@@ -40,7 +41,7 @@ export function snowy<T extends THREE.Material>(m: T, k = 1): T {
  *  vertical axis and sways with the wind; tufts between the camera and the walker dissolve. */
 export function billboardMat(t: THREE.Texture, sway = 1, small = false) {
   const m = new THREE.MeshBasicMaterial({ map: t, alphaTest: .45, side: THREE.DoubleSide });
-  (m as any).alphaToCoverage = true;
+  (m as any).alphaToCoverage = U.a2c;   // soft edges with enough samples; with few they break into dots, so then a clean cut
   m.onBeforeCompile = sh => {
     Object.assign(sh.uniforms, { uTime: U.time, uWind: U.wind, uSway: { value: sway }, uPS: U.pScreen, uPD: U.pDepth, uRes: U.res, uCull: small ? U.cullSmall : { value: 1e5 } });
     sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nuniform float uTime, uWind, uSway, uCull;\nvarying float vDepth;')
