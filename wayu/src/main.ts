@@ -6,7 +6,7 @@ import * as THREE from 'three';
 import { buildWorld, blockers } from './world';
 import { buildFlora } from './flora';
 import { buildSky, Weather } from './sky';
-import { buildWalker, figure, Act, ACTS, ROBES, SASHES } from './walker';
+import { buildWalker, figure, Act, ACTS, ROBES, SASHES, FIG } from './walker';
 import { buildNet, buildWatch, netAvailable, PHRASES, EMOTES, NOTES, whenFriendRoomFull, edgeOf, Visit, Who, Trace } from './net';
 import { buildTraces, traceKind, traceKey } from './traces';
 import { buildBeacons } from './beacon';
@@ -141,7 +141,7 @@ function hourName(h: number) { return h < 4.5 ? '깊은 밤' : h < 6.2 ? '새벽
 type Screen = 'title' | 'intro' | 'walk' | 'quiz' | 'result';
 let screen: Screen = 'title', season: Season = save.season, weather: Weather = save.weather, hour = save.hour, flow = save.flow;
 let camBlend = 0, tNow = 0, sittingFor = 0, placeName = '', pendingPhoto = false, toastTO = 0, saveT = 0, actT = 0;
-const cam = { yaw: 0, pitch: .3, dist: 9, tYaw: 0, tPitch: .3, tDist: 9, target: new THREE.Vector3(), lastTouch: -99, orbit: 0 };
+const cam = { yaw: 0, pitch: .3, dist: 9 * FIG.cam, tYaw: 0, tPitch: .3, tDist: 9 * FIG.cam, target: new THREE.Vector3(), lastTouch: -99, orbit: 0 };
 function go(s: Screen) {
   screen = s; app.dataset.screen = s;
   if (s === 'title') showAd('adTitle');
@@ -472,16 +472,16 @@ function tick() {
   const p = walker.s.pos;
   // never let a bad number freeze the walk: put the walker (or the camera) back somewhere sane
   if (!Number.isFinite(p.x + p.y + p.z + walker.s.yaw)) { homeSpot(); cam.tYaw = cam.yaw = walker.s.yaw + Math.PI; }
-  if (!Number.isFinite(cam.yaw + cam.tYaw + cam.pitch + cam.tPitch + cam.dist + cam.tDist)) { cam.tYaw = cam.yaw = walker.s.yaw + Math.PI; cam.tPitch = cam.pitch = .3; cam.tDist = cam.dist = 9; }
+  if (!Number.isFinite(cam.yaw + cam.tYaw + cam.pitch + cam.tPitch + cam.dist + cam.tDist)) { cam.tYaw = cam.yaw = walker.s.yaw + Math.PI; cam.tPitch = cam.pitch = .3; cam.tDist = cam.dist = 9 * FIG.cam; }
 
   // ---- camera: follows behind; drifts back behind the walker when left alone; sitting pulls out wide and turns slowly
   const idle = tNow - cam.lastTouch > 2.5;
   if (screen === 'result' && resultSpot) {
     // the walker in the type's clothes, in the type's landscape, slowly circled; the picture is lifted so they stand
     // above the card (which covers the lower part of the screen)
-    cam.orbit += dt * .05; cam.target.set(resultSpot.x, floorY(resultSpot.x, resultSpot.z) + 1.3, resultSpot.z);
-    const R = innerWidth < innerHeight ? 7.5 : 9;
-    camPos.set(resultSpot.x + Math.sin(cam.orbit + walker.s.yaw) * R, cam.target.y + 1.6 + Math.sin(cam.orbit * .6) * .5, resultSpot.z + Math.cos(cam.orbit + walker.s.yaw) * R);
+    cam.orbit += dt * .05; cam.target.set(resultSpot.x, floorY(resultSpot.x, resultSpot.z) + FIG.head - .15, resultSpot.z);
+    const R = (innerWidth < innerHeight ? 7.5 : 9) * FIG.cam;
+    camPos.set(resultSpot.x + Math.sin(cam.orbit + walker.s.yaw) * R, cam.target.y + (1.6 + Math.sin(cam.orbit * .6) * .5) * FIG.cam, resultSpot.z + Math.cos(cam.orbit + walker.s.yaw) * R);
     const lift = previewShot ? 0 : Math.round(innerHeight * (innerWidth < innerHeight ? .3 : .18) * DPR);
     if (camera.view?.offsetY !== lift) camera.setViewOffset(innerWidth * DPR, innerHeight * DPR, 0, lift, innerWidth * DPR, innerHeight * DPR);
     const gy = Math.max(floorY(camPos.x, camPos.z), WATER_Y) + 1.5; if (camPos.y < gy) camPos.y = gy;
@@ -493,10 +493,10 @@ function tick() {
     cam.yaw = Math.atan2(camera.position.x - p.x, camera.position.z - p.z); cam.tYaw = cam.yaw;
   } else {
     if (camera.view) camera.clearViewOffset();
-    if (walker.s.mode === 'sit' || (walker.s.mode === 'boat' && !ix && !iz)) { if (idle) { cam.tYaw += dt * .04; cam.tDist = damp(cam.tDist, nap ? 22 : 15, .3, dt); cam.tPitch = damp(cam.tPitch, nap ? .35 : .14, .3, dt); } }
+    if (walker.s.mode === 'sit' || (walker.s.mode === 'boat' && !ix && !iz)) { if (idle) { cam.tYaw += dt * .04; cam.tDist = damp(cam.tDist, (nap ? 22 : 15) * FIG.cam, .3, dt); cam.tPitch = damp(cam.tPitch, nap ? .35 : .14, .3, dt); } }
     else if (idle && (ix || iz) && Math.abs(iz) > .2) cam.tYaw += angDiff(cam.tYaw, walker.s.yaw + Math.PI) * dt * .6;
     cam.yaw = damp(cam.yaw, cam.tYaw, 6, dt); cam.pitch = damp(cam.pitch, cam.tPitch, 6, dt); cam.dist = damp(cam.dist, cam.tDist, 4, dt);
-    headV.set(p.x, p.y + 1.45 - walker.s.sitK * .5, p.z);
+    headV.set(p.x, p.y + FIG.head - walker.s.sitK * FIG.sitDrop, p.z);
     cam.target.lerp(headV, 1 - Math.exp(-dt * 8));
     camPos.set(cam.target.x + Math.sin(cam.yaw) * Math.cos(cam.pitch) * cam.dist, cam.target.y + Math.sin(cam.pitch) * cam.dist, cam.target.z + Math.cos(cam.yaw) * Math.cos(cam.pitch) * cam.dist);
     // keep the line of sight above the ground: if a slope is in the way, come in closer
@@ -990,12 +990,14 @@ function cardShot() {
   camera.clearViewOffset();
   camera.fov = 2 * Math.atan(Math.tan(23 * Math.PI / 180) * H / ch) * 180 / Math.PI; camera.updateProjectionMatrix();   // 46° across the card
   // from behind and to one side of the walker, looking past them toward where they face
-  const y0 = floorY(sp.x, sp.z), R = 7.5, fx = Math.sin(walker.s.yaw), fz = Math.cos(walker.s.yaw);
-  const look = new THREE.Vector3(sp.x + fx * 3, y0 + 1.15, sp.z + fz * 3), pos = new THREE.Vector3();
+  const y0 = floorY(sp.x, sp.z), R = 7.5 * FIG.cam, fx = Math.sin(walker.s.yaw), fz = Math.cos(walker.s.yaw);
+  // the small round figures are best seen from the front (their faces); the tall ones from behind, looking where they look
+  const front = FIG.cam < 1;
+  const look = front ? new THREE.Vector3(sp.x - fx * .8, y0 + .75, sp.z - fz * .8) : new THREE.Vector3(sp.x + fx * 3, y0 + 1.15, sp.z + fz * 3), pos = new THREE.Vector3();
   // try a few angles around the back of the walker; take the first with open ground between, else the least blocked
   let best = -1;
   for (const da of [-.6, .6, -.3, .3, -1, 1, 0, -1.5, 1.5]) {
-    const a = walker.s.yaw + Math.PI + da, x1 = sp.x + Math.sin(a) * R, z1 = sp.z + Math.cos(a) * R, y1 = Math.max(y0 + 2.4, Math.max(floorY(x1, z1), WATER_Y) + 1.4);
+    const a = walker.s.yaw + (front ? 0 : Math.PI) + da, x1 = sp.x + Math.sin(a) * R, z1 = sp.z + Math.cos(a) * R, y1 = Math.max(y0 + 2.4 * FIG.cam, Math.max(floorY(x1, z1), WATER_Y) + 1.4 * FIG.cam);
     let clear = 1;
     for (let k = 1; k <= 12; k++) { const f = k / 12, x = sp.x + (x1 - sp.x) * f, z = sp.z + (z1 - sp.z) * f; if (Math.max(floorY(x, z), WATER_Y) + .3 > y0 + 1 + (y1 - y0 - 1) * f || (f > .15 && f < .95 && !walker.free(x, z))) { clear = f; break; } }
     if (clear > best) { best = clear; pos.set(x1, y1, z1); }

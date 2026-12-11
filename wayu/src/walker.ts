@@ -12,10 +12,15 @@ function mesh(g: THREE.BufferGeometry, m: THREE.Material, parent: THREE.Object3D
 /** robe and sash colours a walker can wear (others on the highland each pick one) */
 export const ROBES = [0xeeeae0, 0xd9e4e0, 0xe6dcc6, 0xdde2ea, 0xe8dade, 0xdfe6d2];
 export const SASHES = [0x6d7f9a, 0x8a4a3c, 0x4f6f5a, 0x6a5a7a, 0x9a7a3a, 0x3f4a5a];
+/** the round, small, soft version of everyone (big head, short plump body, dot eyes and pink cheeks) */
+export const CUTE = typeof location !== 'undefined' && new URLSearchParams(location.search).has('cute');
+/** how high above the feet the head, the name tag and a speech bubble sit, for whichever figure is in use */
+export const FIG = CUTE ? { head: .95, tag: 1.42, bubble: 1.56, sitDrop: .28, cam: .66 } : { head: 1.45, tag: 1.95, bubble: 2.1, sitDrop: .5, cam: 1 };
 /** ty: the 산수 유형 (0..11) whose costume to wear, or -1 / undefined for the plain white 도포 and 갓 */
 export type Look = { robe: number; sash: number; ty?: number };
 
 export function figure(look: Look = { robe: 0, sash: 0 }) {
+  if (CUTE) return cuteFigure(look);
   const root = new THREE.Group(), body = new THREE.Group(), head = new THREE.Group(); root.add(body); body.add(head);
   const robe = lam(ROBES[look.robe % ROBES.length]), sash = lam(SASHES[look.sash % SASHES.length]), skin = lam(0xe0c4a0), hat = lam(0x15141a, { transparent: true, opacity: .9 }), wood = lam(0x5a3e2a);
   const prof = [[.001, 0], [.36, 0], [.33, .3], [.27, .7], [.22, 1.05], [.24, 1.18], [.2, 1.3], [.08, 1.36], [.001, 1.37]].map(([r, y]) => new THREE.Vector2(r, y));
@@ -55,7 +60,58 @@ export function figure(look: Look = { robe: 0, sash: 0 }) {
   mesh(new THREE.CylinderGeometry(.015, .02, .1, 6), lam(0xd9d2c4), tray, .09, .13, 0).rotation.z = -1;
   for (const p of [zither, book, paper, tray]) p.visible = false;
   if (look.ty !== undefined && look.ty >= 0) dress({ head, body, staff, hand, robeMat: robe, sashMat: sash, gat, beard }, look.ty);
-  return { root, body, head, armL, armR, staff, cup, brush, food, zither, book, paper, tray };
+  return { root, body, head, armL, armR, staff, cup, brush, food, zither, book, paper, tray, hs: 1, staffY: .72 };
+}
+/** The same scholar, small and round: a head twice the size on a short plump robe, stubby sleeves, two dot eyes and
+ *  pink cheeks. The head keeps its own units (hats and hair from costume.ts fit it unchanged) and is drawn at twice the
+ *  scale; things worn on the body go on a frame squashed to the short body. */
+function cuteFigure(look: Look) {
+  const root = new THREE.Group(), body = new THREE.Group(), head = new THREE.Group(); root.add(body); body.add(head);
+  const robe = lam(ROBES[look.robe % ROBES.length]), sash = lam(SASHES[look.sash % SASHES.length]), skin = lam(0xf0d6b8), hat = lam(0x15141a, { transparent: true, opacity: .9 }), wood = lam(0x5a3e2a);
+  const prof = [[.001, 0], [.3, 0], [.34, .05], [.34, .17], [.3, .33], [.24, .46], [.16, .55], [.001, .58]].map(([r, y]) => new THREE.Vector2(r, y));
+  mesh(new THREE.LatheGeometry(prof, 18), robe, body);
+  mesh(new THREE.CylinderGeometry(.312, .318, .06, 18), sash, body, 0, .3, 0);
+  const sleeve = new THREE.CapsuleGeometry(.075, .16, 4, 8); sleeve.translate(0, -.15, 0);
+  const armL = new THREE.Group(), armR = new THREE.Group(); armL.position.set(-.21, .46, 0); armR.position.set(.21, .46, .01); body.add(armL, armR);
+  mesh(sleeve, robe, armL).rotation.z = -.35; mesh(sleeve, robe, armR).rotation.z = .35;
+  mesh(new THREE.SphereGeometry(.055, 10, 8), skin, armR, .1, -.29, .02); mesh(new THREE.SphereGeometry(.055, 10, 8), skin, armL, -.1, -.29, .02);
+  const hand = new THREE.Group(); hand.position.set(.1, -.3, .05); armR.add(hand);
+  const cup = mesh(new THREE.CylinderGeometry(.06, .045, .07, 10), lam(0xe8e4da), hand); cup.visible = false;
+  const brush = mesh(new THREE.CylinderGeometry(.012, .016, .22, 5), lam(0x4a2a1a), hand, 0, .06, 0); brush.visible = false;
+  const food = mesh(new THREE.SphereGeometry(.07, 8, 6), lam(0x9a6a3a), hand); food.visible = false;
+  // the head: hats and hair from costume.ts are made for these units and grow with the head
+  head.position.y = .52; head.scale.setScalar(2);
+  mesh(new THREE.SphereGeometry(.13, 18, 14), skin, head, 0, .17, 0).scale.set(1.04, 1, 1);
+  const eye = new THREE.SphereGeometry(.018, 10, 8), ink = lam(0x1b1820), shine = lam(0xffffff, { emissive: 0x888888 });
+  for (const sx of [-1, 1]) {
+    mesh(eye, ink, head, sx * .05, .16, .121).scale.set(1, 1.2, .55);
+    mesh(new THREE.SphereGeometry(.0055, 6, 5), shine, head, sx * .05 + .005, .168, .131).castShadow = false;   // a glint
+    const ch = mesh(new THREE.CircleGeometry(.026, 14), lam(0xf2a59c), head, sx * .084, .128, .112); ch.rotation.y = sx * .6; ch.castShadow = false;
+  }
+  const mouth = mesh(new THREE.TorusGeometry(.013, .0038, 4, 10, Math.PI), ink, head, 0, .127, .128); mouth.rotation.z = Math.PI; mouth.castShadow = false;
+  const beard = mesh(new THREE.SphereGeometry(.035, 8, 6), lam(0x2a2626), head, 0, .07, .1); beard.visible = false;
+  const gat = [mesh(new THREE.CylinderGeometry(.33, .33, .012, 28), hat, head, 0, .28, 0), mesh(new THREE.CylinderGeometry(.1, .12, .17, 16), hat, head, 0, .36, 0)];
+  const staff = new THREE.Group(); staff.position.set(.33, .38, .1); staff.scale.setScalar(.6); body.add(staff);
+  mesh(new THREE.CylinderGeometry(.03, .036, 1.55, 6), wood, staff, 0, 0, 0);
+  mesh(new THREE.SphereGeometry(.06, 8, 6), wood, staff, 0, .78, 0);
+  const props = new THREE.Group(); props.scale.setScalar(.7); props.position.set(0, -.06, -.05); root.add(props);
+  const zither = new THREE.Group(); props.add(zither); zither.position.set(0, .32, .34); zither.rotation.set(0, .35, -.08);
+  mesh(new THREE.BoxGeometry(1.5, .07, .22), lam(0x5a3a26), zither);
+  for (let i = 0; i < 6; i++) mesh(new THREE.BoxGeometry(1.4, .006, .006), lam(0xe8dcc0), zither, 0, .04, -.08 + i * .032);
+  const book = new THREE.Group(); props.add(book); book.position.set(0, .52, .3); book.rotation.x = -.7;
+  for (const sx of [-1, 1]) mesh(new THREE.BoxGeometry(.16, .01, .22), lam(0xf2ecdf), book, sx * .08, 0, 0).rotation.z = sx * .18;
+  mesh(new THREE.BoxGeometry(.33, .006, .23), lam(0x2f4f6a), book, 0, -.01, 0);
+  const paper = new THREE.Group(); props.add(paper); paper.position.set(0, .03, .62);
+  mesh(new THREE.BoxGeometry(.55, .005, .75), lam(0xf4efe3), paper); mesh(new THREE.CylinderGeometry(.05, .05, .03, 10), lam(0x1b1820), paper, .38, .01, .2);
+  for (let i = 0; i < 4; i++) mesh(new THREE.BoxGeometry(.018, .006, .5), lam(0x1b1820), paper, .16 - i * .1, .004, -.05);
+  const tray = new THREE.Group(); props.add(tray); tray.position.set(.42, .05, .42);
+  mesh(new THREE.CylinderGeometry(.22, .22, .04, 16), lam(0x6a3a26), tray); mesh(new THREE.SphereGeometry(.09, 10, 8), lam(0xd9d2c4), tray, 0, .1, 0).scale.set(1, .9, 1);
+  mesh(new THREE.CylinderGeometry(.015, .02, .1, 6), lam(0xd9d2c4), tray, .09, .13, 0).rotation.z = -1;
+  for (const p of [zither, book, paper, tray]) p.visible = false;
+  // what the costumes hang on the body (a bundle, a cape, a collar...) goes on a frame shrunk to the short body
+  const frame = new THREE.Group(); frame.scale.set(.95, .43, .95); body.add(frame);
+  if (look.ty !== undefined && look.ty >= 0) dress({ head, body: frame, staff, hand, robeMat: robe, sashMat: sash, gat, beard }, look.ty, true);
+  return { root, body, head, armL, armR, staff, cup, brush, food, zither, book, paper, tray, hs: 2, staffY: .38 };
 }
 export type Act = 'look' | 'tea' | 'zither' | 'poem' | 'book' | 'nap';
 export const ACTS: Act[] = ['look', 'tea', 'zither', 'poem', 'book', 'nap'];
@@ -72,7 +128,7 @@ export function pose(f: Figure, s: PoseState, dt: number, t: number) {
   f.root.position.copy(s.pos); f.root.rotation.y = s.yaw;
   f.body.position.y = Math.abs(Math.cos(s.phase)) * .045 * walkK - s.sitK * .02;
   f.body.scale.set(1 + s.sitK * .32, 1 - s.sitK * .44, 1 + s.sitK * .32);
-  f.head.scale.set(1 / (1 + s.sitK * .32), 1 / (1 - s.sitK * .44), 1 / (1 + s.sitK * .32));
+  f.head.scale.set(f.hs / (1 + s.sitK * .32), f.hs / (1 - s.sitK * .44), f.hs / (1 + s.sitK * .32));
   f.body.rotation.z = sw * .03 * walkK;
   let bodyX = .04 * walkK + (s.mode === 'boat' ? Math.sin(s.phase * 3) * .08 : 0);
   // what the hands are doing
@@ -98,9 +154,9 @@ export function pose(f: Figure, s: PoseState, dt: number, t: number) {
   f.zither.visible = act === 'zither'; f.book.visible = act === 'book'; f.paper.visible = act === 'poem'; f.tray.visible = act === 'tea';
   // lying back for a nap
   s.napK = damp(s.napK, act === 'nap' ? 1 : 0, 3, dt);
-  if (s.napK > .01) { const k = s.napK; f.body.rotation.x = -k * 1.5; f.body.position.y += k * .22; f.body.position.z = k * .5; f.body.scale.set(1 + s.sitK * .32 * (1 - k), 1 - s.sitK * .44 * (1 - k), 1 + s.sitK * .32 * (1 - k)); f.head.scale.set(1 / f.body.scale.x, 1 / f.body.scale.y, 1 / f.body.scale.z); }
+  if (s.napK > .01) { const k = s.napK; f.body.rotation.x = -k * 1.5; f.body.position.y += k * .22; f.body.position.z = k * .5; f.body.scale.set(1 + s.sitK * .32 * (1 - k), 1 - s.sitK * .44 * (1 - k), 1 + s.sitK * .32 * (1 - k)); f.head.scale.set(f.hs / f.body.scale.x, f.hs / f.body.scale.y, f.hs / f.body.scale.z); }
   else f.body.position.z = 0;
-  f.staff.visible = s.mode !== 'boat' && !(s.emote === 'bow' || s.emote === 'wave'); f.staff.rotation.x = -sw * .25 * walkK - .1; f.staff.position.y = .72 - s.sitK * .5; f.staff.rotation.z = s.sitK * 1.2;
+  f.staff.visible = s.mode !== 'boat' && !(s.emote === 'bow' || s.emote === 'wave'); f.staff.rotation.x = -sw * .25 * walkK - .1; f.staff.position.y = f.staffY - s.sitK * f.staffY * .7; f.staff.rotation.z = s.sitK * 1.2;
 }
 
 export function buildWalker(scene: THREE.Scene, look: Look) {

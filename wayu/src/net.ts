@@ -2,7 +2,7 @@
 // their greetings and a few fixed phrases travel between us; no names, no free text. If the meeting place cannot be
 // reached the walk simply carries on alone, trying again now and then.
 import * as THREE from 'three';
-import { figure, pose, Figure, PoseState, Look, Act, Mode, Emote, EMOTE_TIME, ACTS } from './walker';
+import { figure, pose, Figure, PoseState, Look, Act, Mode, Emote, EMOTE_TIME, ACTS, FIG } from './walker';
 import { boatMesh } from './world';
 import { damp, angDiff, clamp } from './util';
 import { nickName } from './types';
@@ -140,18 +140,18 @@ export function buildNet(scene: THREE.Scene, look: Look & { na: number; nb: numb
         o.blob.visible = o.fig.root.visible && st.mode !== 'boat'; o.blob.position.set(st.pos.x, o.to.y + .03, st.pos.z);
         // a phrase hangs above the head for a few seconds
         o.bubbleT = Math.max(0, o.bubbleT - dt); if (!o.bubbleT) o.bubble.classList.remove('on');
-        place2d(o.bubble, v.copy(st.pos).setY(st.pos.y + 2.1 - st.sitK * .5), camera, w, h);
+        place2d(o.bubble, v.copy(st.pos).setY(st.pos.y + FIG.bubble - st.sitK * FIG.sitDrop), camera, w, h);
         // the nickname, faint, only for people close by
         const dist = st.pos.distanceTo(camera.position); o.tag.classList.toggle('on', o.fig.root.visible && dist < 30 && !o.bubbleT);
-        place2d(o.tag, v.copy(st.pos).setY(st.pos.y + 1.95 - st.sitK * .5), camera, w, h);
+        place2d(o.tag, v.copy(st.pos).setY(st.pos.y + FIG.tag - st.sitK * FIG.sitDrop), camera, w, h);
         const friend = showMine && o.fig.root.visible && (typeof room === 'string' || !!isFriend?.(o.na, o.nb, o.ty));
         edgeOf(o.edge, friend ? v.copy(st.pos).setY(st.pos.y + 1.2) : null, dist, camera, w, h);
       }
       myBubbleT = Math.max(0, myBubbleT - dt); if (!myBubbleT) myBubble.classList.remove('on');
       const mine = '나 · ' + nickName(look.na, look.nb); if (myTag.textContent !== mine) myTag.textContent = mine;
       myTag.classList.toggle('on', showMine && !myBubbleT && me.mode !== 'boat');
-      place2d(myTag, v.copy(me.pos).setY(me.pos.y + 1.95 - (me.mode === 'walk' ? 0 : .5)), camera, w, h);
-      place2d(myBubble, v.copy(me.pos).setY(me.pos.y + 2.1 - (me.mode === 'walk' ? 0 : .5)), camera, w, h);
+      place2d(myTag, v.copy(me.pos).setY(me.pos.y + FIG.tag - (me.mode === 'walk' ? 0 : FIG.sitDrop)), camera, w, h);
+      place2d(myBubble, v.copy(me.pos).setY(me.pos.y + FIG.bubble - (me.mode === 'walk' ? 0 : FIG.sitDrop)), camera, w, h);
     },
   };
 }

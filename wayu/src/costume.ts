@@ -32,7 +32,7 @@ const tube = (pts: number[][], r: number, seg = 12) => new THREE.TubeGeometry(ne
 export type Parts = { head: THREE.Group; body: THREE.Group; staff: THREE.Group; hand: THREE.Group; robeMat: THREE.MeshLambertMaterial; sashMat: THREE.MeshLambertMaterial; gat: THREE.Object3D[]; beard: THREE.Mesh };
 
 /** dress a freshly built figure for a type (head local: face toward +z, top of the head at y ≈ .31) */
-export function dress(p: Parts, ty: number) {
+export function dress(p: Parts, ty: number, cute = false) {
   const c = COSTUMES[ty]; if (!c) return;
   p.robeMat.color.setHex(c.robe); p.sashMat.color.setHex(c.sash);
   const H = p.head, black = lam(0x17161b), straw = lam(0xc9a86a), wood = lam(0x5a3e2a), hair = lam(0x1d1a1e);
@@ -59,13 +59,15 @@ export function dress(p: Parts, ty: number) {
     }
   }
   if (c.beard === 'none') p.beard.visible = false;
-  if (c.beard === 'long') { p.beard.visible = false; m(new THREE.ConeGeometry(.06, .34, 7), lam(0xe8e4dc), H, 0, -.09, .11).rotation.x = Math.PI - .15; }
+  if (c.beard === 'long') { p.beard.visible = false; if (cute) m(new THREE.SphereGeometry(.06, 10, 8), lam(0xf2eee6), H, 0, .06, .11).scale.set(1, 1.25, .7); else m(new THREE.ConeGeometry(.06, .34, 7), lam(0xe8e4dc), H, 0, -.09, .11).rotation.x = Math.PI - .15; }
+  if (cute && c.beard === 'short') p.beard.visible = false;   // the small round faces stay clean
   // ---- in the hand (the staff group swings with the walk; the hand group follows the right arm)
   if (c.hold !== 'staff') p.staff.clear();
   if (c.hold === 'gnarled') { m(tube([[0, -.77, 0], [.03, -.3, .02], [-.02, .1, -.02], [.04, .5, .03], [-.03, .82, 0], [.05, .9, .05]], .026, 20), lam(0x3e2a1e), p.staff); }
   if (c.hold === 'rod') { const r = m(new THREE.CylinderGeometry(.01, .02, 2.7, 5), lam(0x6a5a3a), p.staff, 0, .5, -.3); r.rotation.x = -.45; m(tube([[0, 1.72, -.88], [0, 1.0, -1.0], [0, .2, -1.05]], .003, 6), lam(0xd9d2c4), p.staff); }
   if (c.hold === 'umbrella') {
     const u = new THREE.Group(); u.rotation.z = .2; u.position.set(-.05, 0, 0); p.staff.add(u);
+    if (cute) { u.position.set(-.25, .75, 0); u.scale.setScalar(1.25); }   // held up over the big head
     m(new THREE.CylinderGeometry(.012, .012, 1.5, 5), wood, u, 0, .1, 0);
     const can = m(new THREE.ConeGeometry(.62, .22, 18, 1, true), lam(0xd9b46a, { side: THREE.DoubleSide }), u, 0, .9, 0);
     for (let i = 0; i < 9; i++) { const a = i / 9 * Math.PI * 2; m(tube([[0, 1.01, 0], [Math.sin(a) * .6, .79, Math.cos(a) * .6]], .006, 2), lam(0x6a4a2a), u); }
@@ -94,7 +96,10 @@ export function dress(p: Parts, ty: number) {
   if (c.back === 'bundle') { m(new THREE.BoxGeometry(.32, .24, .16), lam(0xb59a6a), p.body, 0, 1.0, -.27).rotation.z = .1; m(new THREE.TorusGeometry(.26, .018, 4, 16), lam(0x8a7050), p.body, 0, 1.1, -.05).rotation.set(Math.PI / 2 - .3, 0, .5); }
   if (c.back === 'zither') { const z = m(new THREE.BoxGeometry(1.25, .05, .18), lam(0x5a3a26), p.body, 0, 1.0, -.26); z.rotation.set(Math.PI / 2, 0, .95); }
   // ---- touches
-  if (c.extra.includes('reed')) { const r = m(new THREE.CylinderGeometry(.008, .01, .5, 4), lam(0xb8a060), p.head, .14, .12, .14); r.rotation.set(.2, 0, -1.2); m(new THREE.ConeGeometry(.04, .14, 5), lam(0xd8c890), p.head, .37, .2, .18).rotation.z = -1.2; }
+  if (c.extra.includes('reed')) {
+    const g = new THREE.Group(); p.head.add(g); if (cute) { g.scale.setScalar(.5); g.position.set(.02, .065, .065); }   // a short blade from the corner of the mouth
+    const r = m(new THREE.CylinderGeometry(.008, .01, .5, 4), lam(0xb8a060), g, .14, .12, .14); r.rotation.set(.2, 0, -1.2); m(new THREE.ConeGeometry(.04, .14, 5), lam(0xd8c890), g, .37, .2, .18).rotation.z = -1.2;
+  }
   if (c.extra.includes('cape')) { const cp = m(new THREE.ConeGeometry(.44, .72, 16, 1, true), lam(0x9a8458, { side: THREE.DoubleSide }), p.body, 0, 1.0, -.01); cp.scale.z = .9; }
   if (c.extra.includes('scarf')) { for (const [o, w] of [[0, .025], [.06, .02]] as const) m(tube([[o, 1.28, -.12], [o + .05, 1.15, -.35], [o - .02, 1.05, -.62], [o + .06, .98, -.86]], w, 10), p.sashMat, p.body); }
   if (c.extra.includes('gourd')) { m(new THREE.SphereGeometry(.075, 10, 8), lam(0xb8783a), p.body, -.24, .9, .08); m(new THREE.SphereGeometry(.05, 10, 8), lam(0xb8783a), p.body, -.24, 1.0, .08); }
