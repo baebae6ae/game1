@@ -33,8 +33,10 @@ export function buildPost(renderer: THREE.WebGLRenderer, samples = 4) {
         float w0 = mix(1.3, 1., farK0) * (.85 + .3 * pres);
         // where the depth is busy at the scale of a stroke (grass, reeds, twigs) the brush stays fine, so a field does
         // not fill up with ink; a single big shape (a rock, a body, a roof) gets the full, pressed line
-        float b1 = lin(uv + vec2(px.x * 3., px.y * 2.)), b2 = lin(uv - vec2(px.x * 2., px.y * 3.));
-        float busy = smoothstep(.05, .3, (abs(b1 - d) + abs(b2 - d)) / max(d, .5));
+        // busy means shapes on both sides (a field of stalks), not one outline: the lesser of the two sides counts
+        float S0 = uRes.y / 900. * 5.;
+        float b1 = lin(uv + vec2(px.x * S0, 0.)), b2 = lin(uv - vec2(px.x * S0, 0.)), b3 = lin(uv + vec2(0., px.y * S0)), b4 = lin(uv - vec2(0., px.y * S0));
+        float busy = smoothstep(.05, .3, max(min(abs(b1 - d), abs(b2 - d)), min(abs(b3 - d), abs(b4 - d))) / max(d, .5));
         float w = mix(w0, 1., busy);
         float dl = lin(uv - vec2(px.x * w, 0.)), dr = lin(uv + vec2(px.x * w, 0.)), du = lin(uv + vec2(0., px.y * w)), dd = lin(uv - vec2(0., px.y * w));
         float g = (abs(dl - d) + abs(dr - d) + abs(du - d) + abs(dd - d)) / max(d, .5);
@@ -42,6 +44,26 @@ export function buildPost(renderer: THREE.WebGLRenderer, samples = 4) {
         float cr = abs(dl + dr - 2. * d) / max(d, .5) + abs(du + dd - 2. * d) / max(d, .5);
         float edge = smoothstep(.06, .22, g * .7 + cr * .5 * (1. - busy)) * (1. - smoothstep(40., 260., d)) * step(d, uFar * .4) * (1. - busy * .45);
         edge *= .55 + .45 * smoothstep(.35, .75, pap.r + (pap.g - .5) * 2.);   // dry-brush breaks
+        // the brush outline: one pressed stroke around each shape, laid outside its silhouette only. A pixel takes ink
+        // when something clearly nearer lies within the brush's reach, so a thin thing is ringed once, never twice.
+        // The reach swells and thins along the stroke like a brush's pressure, is broad near and fine far off, and
+        // stays fine where the depth is busy (grass, reeds) so a field does not fill up with ink.
+        float S = uRes.y / 900.;
+        float rMax = 6.5 * S * mix(.55, 1.15, uPaint) * (.75 + .5 * pres);
+        float outl = 0., nd = 1e5;
+        for (int i = 0; i < 8; i++) {
+          float a = float(i) * .7854 + pres * 1.7;
+          vec2 o = vec2(cos(a), sin(a)) * px;
+          for (int k = 1; k <= 2; k++) {
+            float r = rMax * float(k) * .5;
+            float dn = lin(uv + o * r);
+            // how far the brush reaches is set by the nearer shape's own distance: broad near, fine far off
+            float reachN = rMax * mix(1., .3, smoothstep(25., 220., dn)) * (1. - busy * .8);
+            float hit = smoothstep(.025, .09, (d - dn) / max(dn, .5)) * step(dn, uFar * .4) * (1. - smoothstep(reachN * .75, reachN * 1.05, r)) * (1. - float(k - 1) * .15);
+            if (hit > outl) { outl = hit; nd = dn; }
+          }
+        }
+        outl *= (1. - smoothstep(60., 300., nd)) * (.7 + .3 * smoothstep(.3, .7, pap.g + (pres - .5))) * (1. - busy * .55);
         // the scene redrawn in ink on hanji: darker places take more ink, the paper's fibres break the wash, and the
         // farther away the less colour survives (near things keep a little 담채 tint, far ones are ink alone).
         float farK = smoothstep(30., 240., d) * step(d, uFar * .4);
@@ -71,7 +93,7 @@ export function buildPost(renderer: THREE.WebGLRenderer, samples = 4) {
         c = mix(c, c * c * (3. - 2. * c), .25);                           // a little more contrast, like ink on damp paper
         c *= mix(vec3(1.), pap / vec3(.94, .915, .855), .9);             // the paper shows through
         c = mix(c, inkC, k);
-        c = mix(c, uInk * mix(1., 2.2, uNight), edge * .78 * uLine);
+        c = mix(c, uInk * mix(1., 2.2, uNight), max(edge * .55, outl * .92) * uLine);
         // night in an ink painting is a darker wash on the same paper, never black
         c = mix(c, paperC * vec3(.42, .43, .5), uNight * .22 * uPaint);
         vec2 q = vUv - .5; c *= 1. - dot(q, q) * .55;
