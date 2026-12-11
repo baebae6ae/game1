@@ -480,10 +480,13 @@ function tick() {
     // the walker in the type's clothes, in the type's landscape, slowly circled; the picture is lifted so they stand
     // above the card (which covers the lower part of the screen)
     cam.orbit += dt * .05; cam.target.set(resultSpot.x, floorY(resultSpot.x, resultSpot.z) + FIG.head - .15, resultSpot.z);
-    const R = (innerWidth < innerHeight ? 7.5 : 9) * FIG.cam;
+    const R = (innerWidth < innerHeight ? 7.5 : 9) * FIG.cam * (previewShot ? .72 : 1);
     camPos.set(resultSpot.x + Math.sin(cam.orbit + walker.s.yaw) * R, cam.target.y + (1.6 + Math.sin(cam.orbit * .6) * .5) * FIG.cam, resultSpot.z + Math.cos(cam.orbit + walker.s.yaw) * R);
-    const lift = previewShot ? 0 : Math.round(innerHeight * (innerWidth < innerHeight ? .3 : .18) * DPR);
-    if (camera.view?.offsetY !== lift) camera.setViewOffset(innerWidth * DPR, innerHeight * DPR, 0, lift, innerWidth * DPR, innerHeight * DPR);
+    // the card covers the lower screen, so the picture is lifted; a link preview has its words on the left, so there the
+    // walker stands in the right third instead
+    const lift = previewShot ? Math.round(innerHeight * .06 * DPR) : Math.round(innerHeight * (innerWidth < innerHeight ? .3 : .18) * DPR);
+    const side = previewShot ? -Math.round(innerWidth * .2 * DPR) : 0;
+    if (camera.view?.offsetY !== lift || camera.view?.offsetX !== side) camera.setViewOffset(innerWidth * DPR, innerHeight * DPR, side, lift, innerWidth * DPR, innerHeight * DPR);
     const gy = Math.max(floorY(camPos.x, camPos.z), WATER_Y) + 1.5; if (camPos.y < gy) camPos.y = gy;
     camera.position.lerp(camPos, 1 - Math.exp(-dt * 2)); camera.lookAt(cam.target);
   } else if (screen === 'title' || screen === 'intro' || screen === 'quiz') {

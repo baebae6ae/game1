@@ -12,8 +12,8 @@ function mesh(g: THREE.BufferGeometry, m: THREE.Material, parent: THREE.Object3D
 /** robe and sash colours a walker can wear (others on the highland each pick one) */
 export const ROBES = [0xeeeae0, 0xd9e4e0, 0xe6dcc6, 0xdde2ea, 0xe8dade, 0xdfe6d2];
 export const SASHES = [0x6d7f9a, 0x8a4a3c, 0x4f6f5a, 0x6a5a7a, 0x9a7a3a, 0x3f4a5a];
-/** the round, small, soft version of everyone (big head, short plump body, dot eyes and pink cheeks) */
-export const CUTE = typeof location !== 'undefined' && new URLSearchParams(location.search).has('cute');
+/** the small figures (a big round head with dot eyes and pink cheeks, a short body with arms and legs): the look of everyone */
+export const CUTE = !(typeof location !== 'undefined' && new URLSearchParams(location.search).has('classic'));   // ?classic shows the old tall figures
 /** how high above the feet the head, the name tag and a speech bubble sit, for whichever figure is in use */
 export const FIG = CUTE ? { head: .95, tag: 1.42, bubble: 1.56, sitDrop: .28, cam: .66 } : { head: 1.45, tag: 1.95, bubble: 2.1, sitDrop: .5, cam: 1 };
 /** ty: the 산수 유형 (0..11) whose costume to wear, or -1 / undefined for the plain white 도포 and 갓 */
