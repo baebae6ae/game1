@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import { floorY, walkable, floatable, WATER_Y, SPOT, groundY } from './terrain';
 import { blockers, boatMesh } from './world';
 import { damp, angDiff, clamp, TAU } from './util';
-import { dress } from './costume';
+import { dress, cuteHead } from './costume';
 
 const lam = (c: number, o: THREE.MeshLambertMaterialParameters = {}) => new THREE.MeshLambertMaterial({ color: c, ...o });
 function mesh(g: THREE.BufferGeometry, m: THREE.Material, parent: THREE.Object3D, x = 0, y = 0, z = 0) { const o = new THREE.Mesh(g, m); o.position.set(x, y, z); o.castShadow = true; parent.add(o); return o; }
@@ -104,7 +104,9 @@ function cuteFigure(look: Look) {
   }
   const mouth = mesh(new THREE.TorusGeometry(.013, .0038, 4, 10, Math.PI), ink, head, 0, .127, .128); mouth.rotation.z = Math.PI; mouth.castShadow = false;
   const beard = mesh(new THREE.SphereGeometry(.035, 8, 6), lam(0x2a2626), head, 0, .07, .1); beard.visible = false;
-  const gat = [mesh(new THREE.CylinderGeometry(.33, .33, .012, 28), hat, head, 0, .28, 0), mesh(new THREE.CylinderGeometry(.1, .12, .17, 16), hat, head, 0, .36, 0)];
+  const gat: THREE.Object3D[] = [];
+  if (look.ty === undefined || look.ty < 0) cuteHead(head, 'plain');   // the plain scholar: hair and a small 갓
+  void hat;
   const staff = new THREE.Group(); staff.position.set(.27, .02, .08); staff.scale.setScalar(.55); body.add(staff);
   mesh(new THREE.CylinderGeometry(.03, .036, 1.55, 6), wood, staff, 0, 0, 0);
   mesh(new THREE.SphereGeometry(.06, 8, 6), wood, staff, 0, .78, 0);
