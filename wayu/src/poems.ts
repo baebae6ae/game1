@@ -5,7 +5,7 @@ import { Season } from './paint';
 
 export type Sijo = { lines: string[]; by: string; title?: string; season?: Season; time?: 'dawn' | 'night'; water?: boolean };
 
-const SIJO: Sijo[] = [
+export const SIJO: Sijo[] = [
   // 맹사성 「강호사시가」: one for each season
   { by: '맹사성', title: '강호사시가', season: 'spring', lines: ['강호에 봄이 드니 / 미친 흥이 절로 난다', '탁료계변에 / 금린어 안주로다', '이 몸이 한가하옴도 / 역군은이샷다'] },
   { by: '맹사성', title: '강호사시가', season: 'summer', lines: ['강호에 여름이 드니 / 초당에 일이 없다', '유신한 강파는 / 보내나니 바람이로다', '이 몸이 서늘하옴도 / 역군은이샷다'] },

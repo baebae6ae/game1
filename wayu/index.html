@@ -3,7 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
-<title>와유</title>
+<title>와유 臥遊 · 누워서 노니는 산수</title>
+<link rel="canonical" href="https://wayuwalk.com/">
 <meta name="description" content="수묵 산수화 속, 구름 위 고원을 천천히 거니는 3D 산책. 꽃 구경하고, 정자에 앉아 차 마시고, 길에서 군밤 주워 먹기.">
 <meta name="theme-color" content="#ebe3d1">
 <meta name="google-adsense-account" content="%VITE_ADSENSE_CLIENT%">
@@ -21,6 +22,11 @@
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Nanum+Brush+Script&family=Gowun+Batang:wght@400;700&display=swap">
 </head>
 <body>
+<noscript><div style="max-width:640px;margin:40px auto;padding:0 18px;font:17px/1.8 serif;background:#ebe3d1">
+<h1>와유 臥遊 · 누워서 노니는 산수</h1>
+<p>와유는 수묵 산수화 속 구름 위 고원을 천천히 거니는 웹 산책이에요. 정자에 앉아 차를 마시고, 옛 시조를 읽고, 길가에서 계절 먹거리를 주워 먹으며 쉬어 가는 곳이에요. 그림을 보려면 JavaScript를 켜 주세요.</p>
+<p><a href="/about/">소개</a> · <a href="/types/">나의 산수 유형</a> · <a href="/sijo/">시조 해설</a> · <a href="/story/">이야기</a> · <a href="/guide/">즐기는 법</a> · <a href="/privacy/">개인정보처리방침</a></p>
+</div></noscript>
 <div id="app" data-screen="title">
   <canvas id="gl" tabindex="-1"></canvas>
   <div class="bubbles" id="bubbles" aria-live="polite"></div>
@@ -107,8 +113,7 @@
     </div>
     <p class="inapp" id="inapp" hidden><span id="inappT"></span><button type="button" id="inappGo">브라우저로 열기</button></p>
     <p class="hint">소리를 켜고, 천천히 걸어 보세요.</p>
-    <div class="adbox" id="adTitle" hidden></div>
-    <p class="links"><a href="./about/">소개</a> · <a href="./privacy/">개인정보처리방침</a></p>
+    <nav class="links" aria-label="읽을거리"><a href="/types/">산수 유형</a> · <a href="/sijo/">시조 해설</a> · <a href="/story/">이야기</a> · <a href="/guide/">즐기는 법</a> · <a href="/about/">소개</a> · <a href="/privacy/">개인정보처리방침</a></nav>
   </div>
   <div class="screen s-quiz" id="sQuiz">
     <div class="qbox">

@@ -1,4 +1,5 @@
-// Small display ads, only where nobody is walking: under the title, and under the 산수 유형 result card.
+// One small display ad in the game, under the 산수 유형 result card (a content screen; never on the title, which is
+// a menu, nor while walking). The reading pages carry their own ad at the end of their content (tools/site.mjs).
 // Nothing at all is loaded until ads.config.json has an AdSense client id (see that file).
 import ads from '../ads.config.json';
 
@@ -14,9 +15,9 @@ function load() {
   document.head.appendChild(s);
 }
 /** put an ad unit into a box the first time that box is on screen (an ad in a hidden box has no width and fails) */
-export function showAd(boxId: 'adTitle' | 'adResult') {
+export function showAd(boxId: 'adResult') {
   if (!adsOn || filled.has(boxId)) return;
-  const slot = boxId === 'adTitle' ? ads.titleSlot : ads.resultSlot; if (!slot) return;
+  const slot = ads.resultSlot; if (!slot) return;
   const box = document.getElementById(boxId); if (!box) return;
   load(); filled.add(boxId); box.hidden = false;
   const ins = document.createElement('ins'); ins.className = 'adsbygoogle';

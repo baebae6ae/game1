@@ -145,7 +145,6 @@ let camBlend = 0, tNow = 0, sittingFor = 0, placeName = '', pendingPhoto = false
 const cam = { yaw: 0, pitch: .3, dist: 9 * FIG.cam, tYaw: 0, tPitch: .3, tDist: 9 * FIG.cam, target: new THREE.Vector3(), lastTouch: -99, orbit: 0 };
 function go(s: Screen) {
   screen = s; app.dataset.screen = s;
-  if (s === 'title') showAd('adTitle');
   if (s === 'result') showAd('adResult');
   if (s === 'walk') {
     arriveUntil = performance.now() + 8000; arriveFrom.copy(walker.s.pos);
@@ -436,7 +435,6 @@ addEventListener('unhandledrejection', e => report((e as PromiseRejectionEvent).
 let lastDraw = 0;
 function frame(now: number) {
   requestAnimationFrame(frame);
-showAd('adTitle');
   // in battery-saving mode draw at most 30 times a second, 20 while sitting still
   if (quality === 'saver') { const gap = 1000 / (walker.s.mode === 'sit' ? 20 : 30) - 2; if (now - lastDraw < gap) return; lastDraw = now; }
   guard(tick);
@@ -1076,7 +1074,6 @@ if (save.seen && !invite) $('#startBtn').textContent = '다시 거닐기';
 camera.position.set(0, 60, 160); syncPanel();
 $('#soundBtn').setAttribute('aria-pressed', String(save.sound));
 requestAnimationFrame(frame);
-showAd('adTitle');
 
 // ------------------------------------------------------------ quality
 function setQuality(q: Quality) {

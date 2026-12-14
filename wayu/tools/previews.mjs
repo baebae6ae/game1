@@ -1,6 +1,6 @@
 // Writes the link-preview pages: public/t/<n>/index.html for each 산수 유형. A chat app reads the page's og: tags
-// (title, description, picture) without running it; a person opening it is forwarded straight to the game with the
-// same invitation (?m=…&t=…&n=…). The pictures in public/og/ are rendered from the game itself.
+// (title, description, picture) without running it; a person opening a friend's invitation (?m=…&t=…&n=…) is forwarded
+// straight to the game with it. Opened without an invitation, the page simply links to the type's reading page. The pictures in public/og/ are rendered from the game itself.
 // SITE must be the address the game is served at (change it when moving to your own domain).
 import { readFileSync, writeFileSync, mkdirSync, existsSync } from 'node:fs';
 const SITE = 'https://wayuwalk.com/';
@@ -24,8 +24,12 @@ for (let i = 0; i < 12; i++) {
 <meta property="og:url" content="${SITE}t/${i}/">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="robots" content="noindex">
-<script>location.replace('../../' + location.search);</script>
-</head><body style="background:#ebe3d1"><a href="../../">와유로 가기</a></body></html>
+<link rel="canonical" href="${SITE}types/${i}/">
+<script>if (/[?&]m=/.test(location.search)) location.replace('../../' + location.search);</script>
+</head><body style="background:#ebe3d1;font:17px/1.8 serif;max-width:640px;margin:40px auto;padding:0 18px">
+<h1>${esc(t.name)}</h1><p>${esc(t.line)} · ${esc(t.scene)}</p>
+<p><a href="../../types/${i}/">이 유형 자세히 읽기</a> · <a href="../../">와유에서 내 유형 알아보기</a></p>
+</body></html>
 `);
 }
 console.log('wrote', 12, 'preview pages for', SITE);

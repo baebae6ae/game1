@@ -138,3 +138,10 @@ export const bestWith = (a: WType) => TYPES.filter(b => b.id !== a.id).map(b => 
 export const NICK_A = ['졸린', '느긋한', '수줍은', '배부른', '꿈꾸는', '콧노래 하는', '산책하는', '달 보는', '차 마시는', '낮잠 자는', '노래하는', '동그란', '말랑한', '바람 타는', '꽃 든', '책 읽는'];
 export const NICK_B = ['두루미', '다람쥐', '고양이', '수달', '너구리', '참새', '거북이', '사슴', '토끼', '부엉이', '오리', '반딧불이', '청설모', '까치', '잉어', '곰'];
 export const nickName = (a: number, b: number) => `${NICK_A[a % NICK_A.length]} ${NICK_B[b % NICK_B.length]}`;
+
+/** one kind per 산수 유형 (the same order as TYPES) */
+export const TRACE_KINDS: { name: string; seal: string }[] = [
+  { name: '돌탑', seal: '石' }, { name: '거문고 한 줄', seal: '琴' }, { name: '꽃잎 방석', seal: '花' }, { name: '바위에 적은 시 한 구절', seal: '詩' },
+  { name: '대나무에 매단 글귀', seal: '竹' }, { name: '김이 나는 찻잔', seal: '茶' }, { name: '매화 가지', seal: '梅' }, { name: '펼쳐 둔 책', seal: '書' },
+  { name: '단풍잎 책갈피', seal: '楓' }, { name: '종이배', seal: '舟' }, { name: '반딧불 유리병', seal: '螢' }, { name: '솔방울 더미', seal: '松' },
+]

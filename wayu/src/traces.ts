@@ -7,12 +7,8 @@ import { glowArt } from './paint';
 import { tex } from './mats';
 import type { Trace } from './net';
 
-/** one kind per 산수 유형 (the same order as TYPES) */
-export const TRACE_KINDS: { name: string; seal: string }[] = [
-  { name: '돌탑', seal: '石' }, { name: '거문고 한 줄', seal: '琴' }, { name: '꽃잎 방석', seal: '花' }, { name: '바위에 적은 시 한 구절', seal: '詩' },
-  { name: '대나무에 매단 글귀', seal: '竹' }, { name: '김이 나는 찻잔', seal: '茶' }, { name: '매화 가지', seal: '梅' }, { name: '펼쳐 둔 책', seal: '書' },
-  { name: '단풍잎 책갈피', seal: '楓' }, { name: '종이배', seal: '舟' }, { name: '반딧불 유리병', seal: '螢' }, { name: '솔방울 더미', seal: '松' },
-]
+import { TRACE_KINDS } from './types';
+export { TRACE_KINDS };
 export const traceKind = (ty: number) => TRACE_KINDS[ty] || TRACE_KINDS[0];
 export const traceKey = (t: { na: number; nb: number; ty: number; pl: number }) => `${t.na}.${t.nb}.${t.ty}.${t.pl}`;
 
