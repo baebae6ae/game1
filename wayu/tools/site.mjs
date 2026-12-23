@@ -1,12 +1,13 @@
 // Writes 와유's reading pages, all plain HTML beside the game so people (and search engines and ad reviewers) can read
-// them: 소개, 즐기는 법, the twelve 산수 유형 (with how each suits the other eleven), a reading of every 시조 in the
+// them: 소개, 즐기는 법, 고원 안내 (a map and every named place), the twelve 산수 유형, a reading of every 시조 in the
 // game, a few essays, the privacy policy, plus sitemap.xml, robots.txt and ads.txt.
 // Every page shares one header menu and one footer. Ads (once approved) sit only at the end of a page's own content,
 // never on the game's menu screens.
 // Run: node wayu/tools/site.mjs   (it reads the types and poems straight from the game's source)
 import { writeFileSync, readFileSync, mkdirSync, rmSync } from 'node:fs';
 import { buildSync } from 'esbuild';
-import { TYPE_MORE, PLACE_TEXT, POETS, SIJO_NOTES, STORIES, GUIDE } from './content.mjs';
+import { TYPE_MORE, POETS, SIJO_NOTES, STORIES, GUIDE } from './content.mjs';
+import { PLACES } from './places.mjs';
 
 const SITE = 'https://wayuwalk.com';
 const CONTACT = 'contact@wayuwalk.com';
@@ -17,8 +18,8 @@ const AD_CLIENT = /^ca-pub-\d+$/.test(ads.client || '') ? ads.client : '', AD_SL
 
 // ---- the game's own data (types, compatibility, poems), bundled for node
 const tmp = new URL('./.data.mjs', import.meta.url).pathname;
-buildSync({ stdin: { contents: "export * from '../src/types.ts'; export { SIJO } from '../src/poems.ts';", resolveDir: new URL('.', import.meta.url).pathname, loader: 'ts' }, bundle: true, format: 'esm', platform: 'node', outfile: tmp, logLevel: 'error' });
-const { TYPES, TRACE_KINDS, compat, SEASON_K, WEATHER_K, hourK, SIJO } = await import(tmp + '?' + Date.now());
+buildSync({ stdin: { contents: "export * from '../src/types.ts'; export { SIJO } from '../src/poems.ts'; export { PAVS, PATHS, SPOT, BRIDGE, GROVE, HUT, FIELD, LAKE, KNOLL, HILL, FLOWER, rx, edgeR } from '../src/terrain.ts';", resolveDir: new URL('.', import.meta.url).pathname, loader: 'ts' }, bundle: true, format: 'esm', platform: 'node', outfile: tmp, logLevel: 'error' });
+const { TYPES, TRACE_KINDS, compat, SEASON_K, WEATHER_K, hourK, SIJO, PAVS, PATHS, SPOT, BRIDGE, GROVE, HUT, FIELD, LAKE, KNOLL, HILL, FLOWER, rx, edgeR } = await import(tmp + '?' + Date.now());
 rmSync(tmp);
 
 const esc = s => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
@@ -30,7 +31,7 @@ const sijoPage = s => s.season || 'any';
 const pages = [];   // for the sitemap
 
 // ---- one page
-const NAV = [['/', '와유'], ['/types/', '산수 유형'], ['/sijo/', '시조'], ['/story/', '이야기'], ['/guide/', '즐기는 법'], ['/about/', '소개']];
+const NAV = [['/', '와유'], ['/places/', '고원 안내'], ['/types/', '산수 유형'], ['/sijo/', '시조'], ['/story/', '이야기'], ['/guide/', '즐기는 법'], ['/about/', '소개']];
 function page(path, title, desc, body, { ad = true, image = '/og/wayu.jpg', crumbs = [] } = {}) {
   const url = SITE + path;
   pages.push(path);
@@ -76,7 +77,7 @@ h3{font-size:18px;margin:1.3em 0 .2em}
 .cards img{width:100%;height:auto;display:block;aspect-ratio:1200/630;object-fit:cover}
 .cards b{display:block;font:400 25px/1.15 "Nanum Brush Script",serif;padding:8px 12px 0}
 .cards span{display:block;font-size:14px;color:var(--ink2);padding:2px 12px 0;line-height:1.5}
-figure.hero{margin:12px 0}figure.hero img{width:100%;height:auto;border-radius:5px;display:block}
+section{scroll-margin-top:70px}figcaption{font-size:14px;color:var(--mute);margin-top:4px}.map{display:block;width:100%;height:auto;background:#dcdcd4;border-radius:5px}.map text{font:700 11px 'Gowun Batang',serif;fill:#1b1820;paint-order:stroke;stroke:#f3ecdc;stroke-width:3px}.map .s{font-weight:400;font-size:10px}.toc{columns:2;padding-left:18px;font-size:15px}figure.hero{margin:12px 0}figure.hero img{width:100%;height:auto;border-radius:5px;display:block}
 table{width:100%;border-collapse:collapse;font-size:15px;margin:10px 0}
 th,td{border-top:1px solid var(--line);padding:8px 6px;text-align:left;vertical-align:top;line-height:1.55}
 th{font-weight:700;white-space:nowrap}
@@ -106,7 +107,7 @@ ${adUnit}
   mkdirSync(dir, { recursive: true }); writeFileSync(dir + 'index.html', html);
 }
 const P = paras => paras.map(t => `<p>${esc(t)}</p>`).join('\n');
-const typeCard = t => `<li><a href="/types/${t.id}/"><img src="/og/t${t.id}.jpg" alt="${esc(t.name)}의 풍경" loading="lazy" width="1200" height="630"><b>${esc(t.name)}</b><span>${esc(t.line)}</span><span class="mute">${esc(sceneLine(t))}</span></a></li>`;
+const typeCard = t => `<li><a href="/types/#t${t.id}"><img src="/og/t${t.id}.jpg" alt="${esc(t.name)}의 풍경" loading="lazy" width="1200" height="630"><b>${esc(t.name)}</b><span>${esc(t.line)}</span><span class="mute">${esc(sceneLine(t))}</span></a></li>`;
 
 // ---- 산수 유형: one page for each, and an index
 page('/types/', '나의 산수 유형 12가지 · 와유', '와유의 산수 유형 열두 가지를 소개해요. 좋아하는 계절과 시간, 장소, 남기는 흔적, 다른 유형과의 궁합까지 볼 수 있어요.', `
@@ -115,46 +116,55 @@ page('/types/', '나의 산수 유형 12가지 · 와유', '와유의 산수 유
 <p>와유에서 여덟 가지 가벼운 질문에 답하면 열두 유형 가운데 하나가 나와요. 유형마다 좋아하는 계절과 시간, 날씨, 머물고 싶은 장소가 있고, 차림새와 고원에 남기는 흔적도 달라요. 테스트는 정답이 있는 시험이 아니라 지금의 나를 한 폭의 산수화로 그려 보는 놀이예요.</p>
 <p>결과를 벗에게 보내면 벗도 자기 유형을 알아볼 수 있어요. 두 유형이 만나면 서로 얼마나 잘 맞는지와 함께, 두 사람의 풍경을 섞은 "둘이 만나는 풍경"이 나와요. 아래에서 열두 유형을 하나씩 읽어 보세요.</p>
 <a class="go" href="/">와유에서 내 유형 알아보기</a>
-<ul class="cards">${TYPES.map(typeCard).join('')}</ul>
+<ul class="toc">${TYPES.map(t => `<li><a href="#t${t.id}">${esc(t.name)}</a></li>`).join('')}</ul>
+${TYPES.map((t, i) => { const best = TYPES.filter(o => o.id !== t.id).map(o => ({ o, k: compat(t, o).tier })).sort((a, b) => b.k - a.k).slice(0, 3).map(r => r.o); return `<section id="t${i}">
+<h2>${esc(t.name)} <span class="seal">${t.seal}</span></h2>
+<p class="lead">${esc(t.line)}</p>
+<figure class="hero"><img src="/og/t${i}.jpg" alt="${esc(t.name)}의 풍경: ${esc(sceneLine(t))}" width="1200" height="630" loading="lazy"></figure>
+<p>${esc(t.desc)}</p>
+<p>${esc(TYPE_MORE[i].day)}</p>
+<p>${esc(TYPE_MORE[i].friends)}</p>
+<dl class="words"><dt>풍경</dt><dd><a href="/places/#${PLACES.find(p => p.name === t.place).id}">${esc(sceneLine(t))}</a></dd><dt>좋아하는 일</dt><dd>${esc(ACT_K[t.act])}</dd><dt>남기는 흔적</dt><dd>${esc(TRACE_KINDS[i].name)}</dd><dt>잘 맞는 벗</dt><dd>${best.map(o => `<a href="#t${o.id}">${esc(o.name)}</a>`).join(', ')}</dd></dl>
+</section>`; }).join('\n')}
+<h2>흔적은 무엇인가요</h2>
+<p>이름 있는 장소에 앉아 쉬다 일어나면 그 자리에 내 유형의 흔적이 남아요. 링크로 이어진 벗은 고원에서 이 흔적을 발견하고, 누가 언제 무엇을 하다 갔는지 읽은 뒤 답례를 남길 수 있어요.</p>
 <h2>궁합은 어떻게 정해질까</h2>
 <p>두 유형의 궁합은 네 가지를 견주어 정해요. 좋아하는 시간대가 같은지, 물가·높은 곳·꽃길 가운데 끌리는 풍경이 같은지, 한 사람은 고요하고 한 사람은 활기찬지, 좋아하는 계절이 같은지예요. 닮은 점이 많을수록 쉽게 통하고, 고요한 사람과 활기찬 사람은 서로의 균형이 되어 준다고 보았어요. 와유에서는 어떤 두 유형이든 "보통 이상"의 좋은 사이로 나와요. 다름은 부딪힘이 아니라 서로에게 새 풍경을 보여 주는 일이라고 생각하기 때문이에요.</p>
 `, { crumbs: [['/', '와유'], [null, '산수 유형']] });
 
-TYPES.forEach((t, i) => {
-  const more = TYPE_MORE[i], kind = TRACE_KINDS[i], others = TYPES.filter(o => o.id !== t.id);
-  const rows = others.map(o => { const c = compat(t, o); return { o, c }; }).sort((a, b) => b.c.tier - a.c.tier);
-  const best = rows.slice(0, 3).map(r => r.o);
-  const poems = SIJO.map((s, k) => ({ s, k })).filter(({ s }) => s.season === t.season).slice(0, 2);
-  const prev = TYPES[(i + 11) % 12], next = TYPES[(i + 1) % 12];
-  page(`/types/${i}/`, `${t.name} · 나의 산수 유형 · 와유`, `${t.line}. ${sceneLine(t)}을 좋아하는 ${t.name}의 성격, 하루, 남기는 흔적, 다른 유형과의 궁합.`, `
-<h1>${esc(t.name)} <span class="seal">${[...t.seal].join('<br>')}</span></h1>
-<p class="lead">${esc(t.line)}</p>
-<figure class="hero"><img src="/og/t${i}.jpg" alt="${esc(t.name)}의 풍경: ${esc(sceneLine(t))}" width="1200" height="630"></figure>
-<h2>이런 사람이에요</h2>
-<p>${esc(t.desc)}</p>
-<p>이 유형을 나타내는 말은 ${t.keys.map(k => `<b>${esc(k)}</b>`).join(', ')}이에요.</p>
-<h2>이 유형의 하루</h2>
-<p>${esc(more.day)}</p>
-<h2>좋아하는 풍경</h2>
-<table><tr><th>계절과 시간</th><td>${esc(SEASON_K[t.season])} ${esc(hourK(t.hour))}</td></tr><tr><th>날씨</th><td>${esc(WEATHER_K[t.weather])}</td></tr><tr><th>머무는 곳</th><td>${esc(t.place)}</td></tr><tr><th>즐겨 하는 일</th><td>${esc(ACT_K[t.act])}</td></tr></table>
-<p>${esc(PLACE_TEXT[t.place] || '')} 와유에서 이 유형이 나오면 바로 이 풍경 속에서 걸음을 시작해요.</p>
-<h2>남기는 흔적: ${esc(kind.name)}</h2>
-<p>와유에서는 이름 있는 장소에 앉아 쉬다 일어나면 그 자리에 자기 유형의 흔적이 남아요. ${esc(t.name)}은 <b>${esc(kind.name)}</b>을 남겨요. 링크로 이어진 벗은 고원에서 이 흔적을 발견하고, 누가 언제 무엇을 하다 갔는지 읽은 뒤 답례를 남길 수 있어요.</p>
-<h2>벗과 함께라면</h2>
-<p>${esc(more.friends)}</p>
-<p>특히 잘 맞는 벗은 ${best.map(o => `<a href="/types/${o.id}/">${esc(o.name)}</a>`).join(', ')}이에요.</p>
-<h2>다른 유형과의 궁합</h2>
-<p>${esc(t.name)}과 다른 열한 유형이 만났을 때의 궁합과, 두 사람의 풍경을 섞은 "둘이 만나는 풍경"이에요.</p>
-<table><tr><th>벗의 유형</th><th>궁합</th><th>둘이 만나는 풍경</th></tr>
-${rows.map(({ o, c }) => `<tr><td><a href="/types/${o.id}/">${esc(o.name)}</a></td><td><b>${esc(c.title)}</b> <span class="st">${stars(c.tier)}</span><br><small>${esc(c.why)}</small></td><td>${esc(c.meet.name)}</td></tr>`).join('\n')}
-</table>
-${poems.length ? `<h2>어울리는 시조</h2>
-<p>${esc(SEASON_K[t.season])}을 좋아하는 이 유형에게는 이런 옛 시조가 어울려요.</p>
-${poems.map(({ s, k }) => `<div class="poem">${s.lines.map(l => `<p>${esc(l.replace(' / ', ' '))}</p>`).join('')}<small>— ${esc(s.by)}${s.title ? ` 「${esc(s.title)}」` : ''}</small></div><p><a href="/sijo/${sijoPage(s)}/#p${k}">풀이 읽기</a></p>`).join('\n')}` : ''}
-<a class="go" href="/">와유에서 내 유형 알아보기</a>
-<nav class="pn" aria-label="다른 유형"><a href="/types/${prev.id}/">← ${esc(prev.name)}</a><a href="/types/${next.id}/">${esc(next.name)} →</a></nav>
-`, { image: `/og/t${i}.jpg`, crumbs: [['/', '와유'], ['/types/', '산수 유형'], [null, t.name]] });
-});
+// ---- 고원 안내: a map drawn from the game's own terrain, and every named place with a picture taken there
+{
+  const at = { bridge: { x: rx(BRIDGE.z), z: BRIDGE.z }, ferry: SPOT.boat, grove: GROVE, hut: HUT, pine: SPOT.pine, field: FIELD };
+  for (const p of PLACES) Object.assign(p, at[p.id] ? { x: at[p.id].x, z: at[p.id].z } : (({ x, z }) => ({ x, z }))(PAVS.find(q => q.name === p.name)));
+  // walking time from where a new walker stands: the shortest way along the footpaths, at walking speed (2.1 a second)
+  const pts = PATHS.flat(), key = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]), edges = [];
+  for (const line of PATHS) for (let i = 1; i < line.length; i++) edges.push([line[i - 1], line[i]]);
+  edges.push([[rx(10) - 7.5, 10], [rx(10) + 7.5, 10]]);   // the footbridge
+  const id = p => p.map(v => Math.round(v * 10)).join(), dist = new Map([[id([10, 50]), 6]]);
+  for (let n = 0; n < 40; n++) for (const [a, b] of edges) for (const [u, v] of [[a, b], [b, a]]) { const d = (dist.get(id(u)) ?? 1e9) + key(u, v); if (d < (dist.get(id(v)) ?? 1e9)) dist.set(id(v), d); }
+  const walk = p => { const d = Math.min(key([12, 44], [p.x, p.z]) < 25 ? key([12, 44], [p.x, p.z]) : 1e9, ...pts.map(q => (dist.get(id(q)) ?? 1e9) + key(q, [p.x, p.z]))), s = d / 2.1; return s < 45 ? '걸어서 1분 안쪽' : `걸어서 ${Math.round(s / 60) || 1}분쯤`; };
+  const f = v => v.toFixed(1), land = Array.from({ length: 120 }, (_, i) => { const a = i / 120 * Math.PI * 2, r = edgeR(a); return `${f(Math.cos(a) * r)},${f(Math.sin(a) * r)}`; }).join(' ');
+  const river = Array.from({ length: 31 }, (_, i) => { const z = -88 + i * 5; return `${f(rx(z))},${f(z)}`; }).join(' ');
+  const LABEL = { pine: [0, 17, 'middle'], ferry: [2, 17, 'middle'], lakeside: [-8, 4, 'end'], grove: [-8, 4, 'end'], bridge: [9, 4, 'start'], hut: [0, 17, 'middle'], east: [0, 17, 'middle'] };   // where a name sits when above its dot is taken
+  const map = `<svg class="map" viewBox="-190 -190 380 380" role="img" aria-label="와유 고원 안내도: 북쪽에 폭포와 천년송, 가운데 개울과 나무다리, 남쪽에 호수가 있어요">
+<polygon points="${land}" fill="#f3ecdc" stroke="#1b1820" stroke-width="2.5" stroke-linejoin="round"/>
+<circle cx="${KNOLL.x}" cy="${KNOLL.z}" r="24" fill="#cfc7b4"/><circle cx="${HILL.x}" cy="${HILL.z}" r="28" fill="#e2dac6"/><circle cx="${FLOWER.x}" cy="${FLOWER.z}" r="30" fill="#edd3d4"/><circle cx="${FIELD.x}" cy="${FIELD.z}" r="26" fill="#ece3b8"/><circle cx="${GROVE.x}" cy="${GROVE.z}" r="15" fill="#a9bd9c"/>
+<polyline points="${river}" fill="none" stroke="#a3b3b8" stroke-width="7" stroke-linecap="round"/><ellipse cx="${LAKE.x}" cy="${LAKE.z}" rx="${LAKE.rx}" ry="${LAKE.rz}" fill="#a3b3b8"/>
+${PATHS.map(l => `<polyline points="${l.map(([x, z]) => f(x) + ',' + f(z)).join(' ')}" fill="none" stroke="#8a7f70" stroke-width="1.6" stroke-dasharray="4 4"/>`).join('')}
+${PLACES.map(p => { const [dx, dy, anchor] = LABEL[p.id] || [0, -8, 'middle'], x = Math.max(-150, Math.min(150, p.x)) + dx; return `<a href="#${p.id}"><circle cx="${f(p.x)}" cy="${f(p.z)}" r="4.5" fill="#b3262b"/><text x="${f(x)}" y="${f(p.z + dy)}" text-anchor="${anchor}">${esc(p.name)}</text></a>`; }).join('')}
+<circle cx="12" cy="44" r="4" fill="#1b1820"/><text x="19" y="42" class="s">처음 서는 곳</text><text x="0" y="-174" text-anchor="middle" class="s">북</text>
+</svg>`;
+  page('/places/', '와유 고원 안내 · 안내도와 열세 곳', '와유 고원의 안내도와, 일곱 정자를 비롯한 열세 곳을 실제 게임 화면과 함께 소개해요. 가는 길과 걸리는 시간, 어울리는 계절과 시각까지.', `
+<h1>고원 안내</h1>
+<p class="lead">와유의 고원에는 이름 붙은 곳이 열세 곳 있어요. 어디에 있는지, 언제 가면 좋은지 그림과 함께 적어 두었어요.</p>
+<p>꼭 다 돌아볼 필요는 없어요. 마음에 드는 그림을 하나 골라 그곳까지만 걸어 보세요. 걸리는 시간은 처음 서는 자리에서 뛰지 않고 길을 따라 걸었을 때예요. 그림은 모두 와유 안에서 찍었고, 그림 아래 적힌 계절과 시각으로 맞추면 같은 풍경을 볼 수 있어요.</p>
+<figure class="hero">${map}<figcaption>고원 안내도. 점선은 길이에요. 이름을 누르면 설명으로 가요.</figcaption></figure>
+${PLACES.map(p => `<section id="${p.id}"><h2>${esc(p.name)}</h2>
+<figure class="hero"><img src="/places/${p.id}.jpg" alt="${esc(p.alt)}" width="960" height="600" loading="lazy"><figcaption>${esc(p.shot)} · ${walk(p)}</figcaption></figure>
+${P(p.text)}</section>`).join('\n')}
+<a class="go" href="/">그림 속으로 들어가기</a>
+`, { image: '/og/wayu.jpg', crumbs: [['/', '와유'], [null, '고원 안내']] });
+}
 
 // ---- 시조: an index and one page per season
 const poemBlock = (s, k, seenPoets) => {
@@ -180,8 +190,6 @@ page('/sijo/', '와유의 시조 해설 · 옛 시조 24수', '와유에서 정�
 <p>시조에는 자연을 벗 삼는 마음, 계절의 아름다움, 그리운 사람, 배움의 다짐 같은 이야기가 담겨 있어요. 와유에 나오는 시조는 모두 실제로 전해지는 작품이고, 읽기 쉽게 오늘날의 맞춤법에 가깝게 옮겼어요.</p>
 <h2>계절별로 읽기</h2>
 <ul class="cards">${SEASON_PAGES.map(([k, name]) => { const list = SIJO.map((s, i) => ({ s, i })).filter(({ s }) => sijoPage(s) === k); return `<li><a href="/sijo/${k}/"><b>${name}의 시조</b><span>${list.length}수 · ${[...new Set(list.map(({ s }) => s.by))].join(', ')}</span></a></li>`; }).join('')}</ul>
-<h2>시조를 지은 사람들</h2>
-<dl class="words">${Object.entries(POETS).map(([n, d]) => `<dt>${esc(n)}</dt><dd>${esc(d)}</dd>`).join('')}</dl>
 `, { crumbs: [['/', '와유'], [null, '시조']] });
 SEASON_PAGES.forEach(([k, name], si) => {
   const list = SIJO.map((s, i) => ({ s, i })).filter(({ s }) => sijoPage(s) === k), seen = new Set();
@@ -236,7 +244,7 @@ page('/about/', '와유 소개 · 누워서 노니는 산수', '와유는 수묵
 <h2>함께 거닐기</h2>
 <p>같은 고원에 들어온 다른 사람들이 작은 선비의 모습으로 보여요. 자유로운 채팅 대신 읍하기, 손 흔들기, 고개 숙이기와 정해진 몇 마디("좋은 날이오", "쉬어 가시오")로 인사를 나눠요. 벗이 고원에 오면 알림이 뜨고, 정자에 앉았다 간 자리에는 유형마다 다른 흔적이 남아 벗이 나중에 찾아볼 수 있어요.</p>
 <h2>더 읽을거리</h2>
-<p><a href="/guide/">즐기는 법</a> · <a href="/sijo/">시조 해설</a> · <a href="/story/wayu/">와유라는 말의 유래</a> · <a href="/story/notes/">와유를 만들며</a></p>
+<p><a href="/places/">고원 안내</a> · <a href="/guide/">즐기는 법</a> · <a href="/sijo/">시조 해설</a> · <a href="/story/wayu/">와유라는 말의 유래</a> · <a href="/story/notes/">와유를 만들며</a></p>
 <h2>문의</h2>
 <p>불편한 점, 바라는 점, 잘못된 내용이 있다면 <a href="mailto:${CONTACT}">${CONTACT}</a>로 알려 주세요. 와유의 모든 풍경과 소리는 브라우저 안에서 직접 그리고 만들어 내요.</p>
 `, { crumbs: [['/', '와유'], [null, '소개']] });
@@ -273,4 +281,6 @@ const urls = ['/', ...pages].map(p => `  <url><loc>${SITE}${p}</loc><lastmod>${T
 writeFileSync(root + 'sitemap.xml', `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${urls}\n</urlset>\n`);
 writeFileSync(root + 'robots.txt', `User-agent: *\nAllow: /\n\nSitemap: ${SITE}/sitemap.xml\n`);
 if (AD_CLIENT) writeFileSync(root + 'ads.txt', `google.com, ${AD_CLIENT.replace('ca-', '')}, DIRECT, f08c47fec0942fa0\n`);
+// the twelve types used to have a page each
+writeFileSync(root + '_redirects', TYPES.map(t => `/types/${t.id}/ /types/#t${t.id} 301`).join('\n') + '\n');
 console.log(`wrote ${pages.length} pages, sitemap.xml, robots.txt${AD_CLIENT ? ', ads.txt' : ''}`);
