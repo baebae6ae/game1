@@ -104,6 +104,7 @@
   <div class="toast" id="toast"><small id="toastK"></small><b id="toastT"></b></div>
 
   <div class="screen s-title" id="sTitle">
+    <div class="tHero">
     <div class="logo"><h1>와유</h1><span class="seal"><i>臥</i><i>遊</i></span></div>
     <p class="sub">누워서 노니는 산수</p>
     <p class="invite" id="invite" hidden><b id="inviteName"></b><span>님이 함께 거닐자고 합니다</span><small id="inviteHow">먼저 나의 산수 유형을 알아보세요</small></p>
@@ -113,7 +114,29 @@
     </div>
     <p class="inapp" id="inapp" hidden><span id="inappT"></span><button type="button" id="inappGo">브라우저로 열기</button></p>
     <p class="hint">소리를 켜고, 천천히 걸어 보세요.</p>
+    <p class="hint flatNote" id="flatNote" hidden>이 브라우저에서는 3D 그림을 그릴 수 없어, 거닐기 대신 유형 테스트와 풍경, 읽을거리를 보여 드려요.</p>
     <nav class="links" aria-label="읽을거리"><a href="/types/">산수 유형</a> · <a href="/sijo/">시조 해설</a> · <a href="/story/">이야기</a> · <a href="/guide/">즐기는 법</a> · <a href="/about/">소개</a> · <a href="/privacy/">개인정보처리방침</a></nav>
+    <a class="down" href="#home" id="homeDown">와유는 어떤 곳인가요 ↓</a>
+    </div>
+    <article class="home" id="home">
+      <h2>그림 속을 걷는 산책</h2>
+      <p>옛사람들은 산수화를 벽에 걸어 두고 누워서 그 속을 거닐었어요. 이를 와유(臥遊)라고 해요. 이곳에서는 수묵화로 그린 구름 위 고원을 작은 선비가 되어 직접 걸어요. 설치도 회원 가입도 없고, 점수나 목표도 없어요. 걷다가 정자가 보이면 앉아서 차를 마시고, 옛 시조를 읽고, 다시 걸으면 돼요.</p>
+      <h2>네 계절의 고원</h2>
+      <figure><img src="./home/spring.jpg" width="960" height="600" loading="lazy" alt="진달래가 핀 언덕의 정자에 부채를 든 작은 인물이 서 있는 봄 풍경"><figcaption><b>봄</b> 꽃동산 정자를 진달래가 둘러싸요. 길가에서는 진달래 화전과 쑥떡을 만나요.</figcaption></figure>
+      <figure><img src="./home/summer.jpg" width="960" height="600" loading="lazy" alt="삿갓을 쓴 작은 인물이 개울가에 서 있고 뒤로 나무다리와 새가 보이는 안개 낀 여름 아침"><figcaption><b>여름</b> 안개 낀 아침의 개울가예요. 나루에서 나룻배를 탈 수 있고, 밤에는 반딧불이가 떠다녀요.</figcaption></figure>
+      <figure><img src="./home/autumn.jpg" width="960" height="600" loading="lazy" alt="밀짚모자를 쓴 작은 인물이 단풍나무 아래 흰 억새밭에 서 있는 가을 풍경"><figcaption><b>가을</b> 단풍나무 아래로 억새밭이 펼쳐져요. 길에서 군밤과 홍시를 주워 먹을 수 있어요.</figcaption></figure>
+      <figure><img src="./home/winter.jpg" width="960" height="600" loading="lazy" alt="털모자를 쓴 작은 인물이 눈 내리는 고원의 소나무 곁에 서 있는 겨울 풍경"><figcaption><b>겨울</b> 눈 내리는 천년송 곁이에요. 고원 가장자리 너머로 구름바다와 먼 봉우리가 보여요.</figcaption></figure>
+      <p>계절과 시간, 날씨는 화면 위의 "時"에서 언제든 바꿀 수 있어요. 걷는 법과 정자에서 할 수 있는 일은 <a href="/guide/">즐기는 법</a>에 있어요.</p>
+      <h2>나는 어떤 풍경일까</h2>
+      <p>여덟 가지 질문에 답하면 열두 산수 유형 가운데 하나가 나와요. 유형마다 어울리는 계절과 장소, 옷차림이 달라요. 결과를 벗에게 보내면 두 사람의 궁합과 둘이 만나는 풍경을 볼 수 있어요.</p>
+      <p><button type="button" class="go2" data-act="quiz">유형 테스트</button> <a href="/types/">열두 유형 모두 읽기</a></p>
+      <h2>정자에서 읽는 시조</h2>
+      <blockquote>이화에 월백하고 은한이 삼경인 제<br>일지춘심을 자규야 알랴마는<br>다정도 병인 양하여 잠 못 들어 하노라<cite>이조년, 다정가</cite></blockquote>
+      <p>배꽃에 달빛이 하얗게 내린 한밤, 마음이 많은 것도 병인 듯해 잠들지 못한다는 노래예요. 정자에 앉아 "시 한 수"를 고르면 그 계절과 시간에 어울리는 시조가 붓글씨로 써져요. 와유에 실린 스물네 수의 뜻은 <a href="/sijo/">시조 해설</a>에 풀어 두었어요.</p>
+      <h2>함께, 그러나 조용히</h2>
+      <p>같은 시간에 들어온 다른 사람들이 작은 선비의 모습으로 보여요. 자유로운 채팅은 없고, 읍하기나 손 흔들기, 정해진 몇 마디로만 인사해요. 혼자 있고 싶을 때는 "홀로 걷기"를 고르면 돼요.</p>
+      <p class="homeEnd"><a href="/story/">이야기</a> · <a href="/about/">소개와 문의</a> · <a href="/privacy/">개인정보처리방침</a></p>
+    </article>
   </div>
   <div class="screen s-quiz" id="sQuiz">
     <div class="qbox">
@@ -149,6 +172,6 @@
   <div class="screen s-intro" id="sIntro"><p id="introLine"></p><span class="hint">클릭 · Enter</span></div>
 
 </div>
-<script type="module" src="./src/main.ts"></script>
+<script type="module" src="./src/boot.ts"></script>
 </body>
 </html>

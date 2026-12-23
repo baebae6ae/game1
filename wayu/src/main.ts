@@ -1,7 +1,6 @@
 // 와유(臥遊): wandering inside an ink landscape, with nothing that has to be done.
 // Ties the highland, the walker, the animals, the air and the sound together; runs the camera, sitting and its pastimes,
 // food by the paths, the time / season / weather controls, picture-taking, and remembers where you left off.
-import './style.css';
 import * as THREE from 'three';
 import { buildWorld, blockers } from './world';
 import { buildFlora } from './flora';
@@ -163,6 +162,8 @@ const keys = new Set<string>();
 addEventListener('keydown', e => {
   if ((e.target as HTMLElement)?.tagName === 'INPUT') return;
   keys.add(e.code);
+  // on the title these keys start the walk, unless a link or button has the focus or the page is scrolled down to read
+  if (screen === 'title' && ((e.target as HTMLElement)?.closest?.('a,button') || $('#sTitle').scrollTop > 40)) return;
   if (screen === 'title' && (e.code === 'Enter' || e.code === 'Space')) { if (!invite) start(); else if (TYPES[save.type]) showMine(); else beginQuiz(); return; }
   if (screen === 'intro' && (e.code === 'Enter' || e.code === 'Space' || e.code === 'KeyE')) { nextIntro(); return; }
   if (screen !== 'walk') return;

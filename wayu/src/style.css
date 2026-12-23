@@ -294,3 +294,22 @@ kbd{font-family:var(--f-body);font-size:11px;color:var(--ink);background:var(--p
 .moreBtn[aria-expanded="true"]::after{transform:rotate(-135deg);margin-bottom:-1px}
 .more{display:flex;flex-direction:column;gap:8px}
 .more[hidden]{display:none}
+
+/* the title scrolls: the painting and its buttons fill the first screen, an introduction with pictures lies below */
+.s-title{display:none;overflow-y:auto;justify-content:flex-start;gap:0;padding:0;touch-action:pan-y;-webkit-overflow-scrolling:touch;overscroll-behavior:contain}
+.tHero{flex:none;width:100%;min-height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:24px}
+.s-title .down{color:var(--ink2);font-size:14px;text-decoration:none;padding:8px 14px;text-shadow:0 0 8px var(--paper)}
+.flatNote{max-width:min(420px,88vw);word-break:keep-all;margin:0}
+.home{flex:none;width:100%;padding:44px max(20px,calc(50% - 320px)) calc(56px + env(safe-area-inset-bottom,0px));background:var(--paper);border-top:1px solid var(--line);text-align:left;font-size:16px;line-height:1.85;word-break:keep-all;user-select:text;-webkit-user-select:text}
+.home h2{font-family:var(--f-brush);font-weight:400;font-size:36px;line-height:1.15;margin:44px 0 10px}
+.home h2:first-child{margin-top:0}
+.home p{margin:0 0 14px}.home a{color:var(--seal)}
+.home figure{margin:0 0 24px}.home img{display:block;width:100%;height:auto;border:1px solid var(--line);border-radius:3px}
+.home figcaption{margin-top:8px;font-size:15px;color:var(--ink2)}.home figcaption b{font-family:var(--f-brush);font-weight:400;font-size:24px;color:var(--ink);margin-right:4px}
+.home blockquote{margin:0 0 16px;font-family:var(--f-brush);font-size:27px;line-height:1.5}.home cite{display:block;font:normal 14px var(--f-body);color:var(--mute);margin-top:4px}
+.home .go2{font-size:24px;margin-right:10px}.homeEnd{border-top:1px solid var(--line);padding-top:16px;margin-top:32px!important;font-size:14px}
+.flat .s-result{background-size:cover;background-position:center 30%}
+.flat #gl{display:none}
+.s-title .links a{white-space:nowrap}
+.s-title .down{background:var(--glass);border-radius:16px;padding:5px 14px}
+.flat .tHero .hint:not(.flatNote){display:none}
