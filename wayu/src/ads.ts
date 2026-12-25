@@ -10,6 +10,7 @@ let loaded = false;
 
 function load() {
   if (loaded || !adsOn) return; loaded = true;
+  if (document.querySelector('script[src*="adsbygoogle.js"]')) return;   // already in the page's head
   const s = document.createElement('script'); s.async = true; s.crossOrigin = 'anonymous';
   s.src = `https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=${CLIENT}`;
   document.head.appendChild(s);

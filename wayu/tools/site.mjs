@@ -276,6 +276,17 @@ page('/privacy/', '와유 개인정보처리방침', '와유(wayuwalk.com)의 �
 <p class="mute">시행일: ${TODAY.replace(/^(\d+)-(\d+)-(\d+)$/, (_, y, m, d) => `${y}년 ${+m}월 ${+d}일`)}</p>
 `, { ad: false, crumbs: [['/', '와유'], [null, '개인정보처리방침']] });
 
+// ---- a missing address: without this file Cloudflare Pages answers every wrong address with the game's own page
+page('/404/', '찾는 페이지가 없어요 · 와유', '와유에 없는 주소예요.', `
+<h1>길이 끊겼어요</h1>
+<p class="lead">찾는 페이지가 없어요. 주소가 바뀌었거나 잘못 적혔을 수 있어요.</p>
+<p><a href="/places/">고원 안내</a> · <a href="/types/">산수 유형</a> · <a href="/sijo/">시조 해설</a> · <a href="/story/">이야기</a> · <a href="/guide/">즐기는 법</a></p>
+<a class="go" href="/">와유 첫 화면으로</a>
+`, { ad: false });
+pages.pop();
+writeFileSync(root + '404.html', readFileSync(root + '404/index.html', 'utf8').replace(/<link rel="canonical"[^>]*>/, '<meta name="robots" content="noindex">').replace(/<script async src="https:\/\/pagead2[^>]*><\/script>/, ''));
+rmSync(root + '404', { recursive: true });
+
 // ---- sitemap, robots, ads.txt
 const urls = ['/', ...pages].map(p => `  <url><loc>${SITE}${p}</loc><lastmod>${TODAY}</lastmod></url>`).join('\n');
 writeFileSync(root + 'sitemap.xml', `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${urls}\n</urlset>\n`);
