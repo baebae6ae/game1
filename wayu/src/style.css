@@ -320,3 +320,13 @@ kbd{font-family:var(--f-body);font-size:11px;color:var(--ink);background:var(--p
 .adTitle small{width:max-content;margin:14px auto 3px;padding:0 6px 0 8px;background:var(--glass);border-radius:8px;color:var(--ink2)}
 #adHomeAt{display:block;height:1px}#adHome{min-height:0;margin:8px auto 40px}
 @media (min-width:800px){.adTitle{width:728px}}
+/* the resting ad: top middle, far from the buttons below; poem, notice and place name make room for it */
+.adRest{position:absolute;left:0;right:0;top:max(60px,calc(env(safe-area-inset-top,0px) + 52px));margin:0 auto;min-height:0;pointer-events:auto}
+.adRest small{width:max-content;margin:0 auto 3px;padding:0 6px 0 8px;background:var(--glass);border-radius:8px;color:var(--ink2);visibility:hidden}
+.restAd .adRest small{visibility:visible}
+.restAd .notice{top:calc(max(60px,env(safe-area-inset-top,0px) + 52px) + 84px)}
+.restAd .toast{top:30%}
+@media (max-width:700px){.restAd .poem{top:calc(max(60px,env(safe-area-inset-top,0px) + 52px) + 84px)}}
+@media (min-width:800px){.restAd .notice{top:190px}}
+@media (max-height:520px){.adRest{top:6px}.restAd .notice{top:86px}}
+.readType{align-self:flex-start;font-size:14px;color:var(--seal);text-underline-offset:3px}

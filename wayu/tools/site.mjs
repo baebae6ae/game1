@@ -19,7 +19,8 @@ const CLID = /^[\w-]{8,80}$/.test(ads.playgama.clid) ? ads.playgama.clid : '';
 // Playgama banners on a page: each asks for its ad when it is about to come on screen, and goes away when there is none
 const pgBox = n => `<aside class="ad pg" data-n="${n}"><small>광고</small><div id="ad${n}"></div></aside>`;
 const PG_SCRIPT = `<script>(function(){var P=0,w=window;function sdk(){return P||(P=new Promise(function(ok,no){(w.pgAdsCallbacks=w.pgAdsCallbacks||[]).push(function(){w.pgAds.init({gameId:'wayu-pages'}).then(ok,no)});var s=document.createElement('script');s.async=true;s.onerror=no;s.src='https://playgama.com/ads/v0.3.js?clid=${CLID}';document.head.appendChild(s)}))}
-document.querySelectorAll('.pg').forEach(function(b){function x(){b.hidden=true}new IntersectionObserver(function(e,o){if(!e.some(function(i){return i.isIntersecting}))return;o.disconnect();sdk().then(function(){return w.pgAds.requestPageAd({el:'ad'+b.dataset.n,type:'banner_'+b.dataset.n,sizes:[[300,250],[320,100],[320,50]]})}).then(function(a){if(a.state==='empty')x();else a.addEventListener('empty',x)}).catch(x)},{rootMargin:'200px'}).observe(b)})})()</script>`;
+var m=document.querySelector('.pg[data-n="1"]');function at(){var t=m&&!m.dataset.on&&location.hash&&document.getElementById(location.hash.slice(1));if(t&&t.tagName==='SECTION')t.after(m)}at();addEventListener('hashchange',at);
+document.querySelectorAll('.pg').forEach(function(b){function x(){b.hidden=true}new IntersectionObserver(function(e,o){if(!e.some(function(i){return i.isIntersecting}))return;o.disconnect();b.dataset.on=1;sdk().then(function(){return w.pgAds.requestPageAd({el:'ad'+b.dataset.n,type:'banner_'+b.dataset.n,sizes:[[300,250],[320,100],[320,50]]})}).then(function(a){if(a.state==='empty')x();else a.addEventListener('empty',x)}).catch(x)},{rootMargin:'200px'}).observe(b)})})()</script>`;
 /** a second banner between two parts of a page, at the part nearest the middle of its text */
 function midAd(body) {
   const cuts = [...body.matchAll(body.includes('<section') ? /<section/g : /<h2/g)].map(m => m.index).slice(1);
@@ -41,6 +42,19 @@ const stars = n => '●'.repeat(n + 1) + '○'.repeat(4 - n);
 const SEASON_PAGES = [['spring', '봄'], ['summer', '여름'], ['autumn', '가을'], ['winter', '겨울'], ['any', '사철']];
 const sijoPage = s => s.season || 'any';
 const pages = [];   // for the sitemap
+
+// ---- what to read next, at the foot of a page: [title, a line, picture]
+const READ = {
+  '/places/': ['고원 안내', '안내도와 이름 붙은 열세 곳', '/places/bridge.jpg'], '/types/': ['나의 산수 유형', '열두 유형의 하루와 궁합', '/og/t3.jpg'], '/guide/': ['즐기는 법', '걷고, 앉고, 벗을 부르는 법', '/places/ferry.jpg'],
+  '/sijo/spring/': ['봄의 시조', '꽃과 달, 새벽 종달새', '/home/spring.jpg'], '/sijo/summer/': ['여름의 시조', '초당의 한가로움과 맑은 물', '/home/summer.jpg'], '/sijo/autumn/': ['가을의 시조', '빈 배와 달빛', '/home/autumn.jpg'], '/sijo/winter/': ['겨울의 시조', '눈 속의 소나무', '/home/winter.jpg'], '/sijo/any/': ['사철의 시조', '어느 계절에나 어울리는 노래', '/places/pine.jpg'],
+  '/story/wayu/': ['누워서 노니는 산수', '와유라는 이름의 유래', '/places/north.jpg'], '/story/sansuhwa/': ['산수화를 보는 법', '천천히 걸어 들어가는 그림', '/places/falls.jpg'], '/story/jeongja/': ['정자에 앉아 노는 법', '시와 차, 거문고', '/places/lakeside.jpg'], '/story/meokgeori/': ['길에서 만나는 먹거리', '화전부터 군밤까지', '/places/field.jpg'], '/story/notes/': ['와유를 만들며', '목표도 점수도 없는 까닭', '/places/hut.jpg'],
+};
+const NEXT = {
+  '/places/': ['/types/', '/story/jeongja/', '/sijo/any/'], '/types/': ['/places/', '/sijo/spring/', '/story/wayu/'], '/guide/': ['/places/', '/types/', '/story/meokgeori/'], '/about/': ['/places/', '/story/wayu/', '/sijo/winter/'],
+  '/sijo/': ['/places/', '/story/jeongja/', '/types/'], '/sijo/spring/': ['/sijo/summer/', '/story/meokgeori/', '/places/'], '/sijo/summer/': ['/sijo/autumn/', '/story/jeongja/', '/places/'], '/sijo/autumn/': ['/sijo/winter/', '/story/sansuhwa/', '/types/'], '/sijo/winter/': ['/sijo/any/', '/story/wayu/', '/places/'], '/sijo/any/': ['/sijo/spring/', '/story/jeongja/', '/types/'],
+  '/story/': ['/places/', '/types/', '/sijo/spring/'], '/story/wayu/': ['/story/sansuhwa/', '/places/', '/types/'], '/story/sansuhwa/': ['/story/jeongja/', '/places/', '/sijo/any/'], '/story/jeongja/': ['/sijo/summer/', '/story/meokgeori/', '/places/'], '/story/meokgeori/': ['/places/', '/guide/', '/sijo/autumn/'], '/story/notes/': ['/story/wayu/', '/places/', '/types/'],
+};
+const readOn = path => NEXT[path] ? `<nav class="on" aria-label="이어서 읽기"><h2>이어서 읽기</h2><ul class="cards">${NEXT[path].map(p => { const [t, l, img] = READ[p]; return `<li><a href="${p}"><img src="${img}" alt="" loading="lazy" width="960" height="600"><b>${t}</b><span>${l}</span></a></li>`; }).join('')}</ul></nav>` : '';
 
 // ---- one page
 const NAV = [['/', '와유'], ['/places/', '고원 안내'], ['/types/', '산수 유형'], ['/sijo/', '시조'], ['/story/', '이야기'], ['/guide/', '즐기는 법'], ['/about/', '소개']];
@@ -89,7 +103,7 @@ h3{font-size:18px;margin:1.3em 0 .2em}
 .cards img{width:100%;height:auto;display:block;aspect-ratio:1200/630;object-fit:cover}
 .cards b{display:block;font:400 25px/1.15 "Nanum Brush Script",serif;padding:8px 12px 0}
 .cards span{display:block;font-size:14px;color:var(--ink2);padding:2px 12px 0;line-height:1.5}
-section{scroll-margin-top:70px}figcaption{font-size:14px;color:var(--mute);margin-top:4px}.map{display:block;width:100%;height:auto;background:#dcdcd4;border-radius:5px}.map text{font:700 11px 'Gowun Batang',serif;fill:#1b1820;paint-order:stroke;stroke:#f3ecdc;stroke-width:3px}.map .s{font-weight:400;font-size:10px}.toc{columns:2;padding-left:18px;font-size:15px}figure.hero{margin:12px 0}figure.hero img{width:100%;height:auto;border-radius:5px;display:block}
+section{scroll-margin-top:70px}@media (max-width:600px){section{scroll-margin-top:145px}}figcaption{font-size:14px;color:var(--mute);margin-top:4px}.map{display:block;width:100%;height:auto;background:#dcdcd4;border-radius:5px}.map text{font:700 11px 'Gowun Batang',serif;fill:#1b1820;paint-order:stroke;stroke:#f3ecdc;stroke-width:3px}.map .s{font-weight:400;font-size:10px}.toc{columns:2;padding-left:18px;font-size:15px}figure.hero{margin:12px 0}figure.hero img{width:100%;height:auto;border-radius:5px;display:block}
 table{width:100%;border-collapse:collapse;font-size:15px;margin:10px 0}
 th,td{border-top:1px solid var(--line);padding:8px 6px;text-align:left;vertical-align:top;line-height:1.55}
 th{font-weight:700;white-space:nowrap}
@@ -110,6 +124,7 @@ footer a{color:var(--ink2)}
 <main>${crumb}
 ${CLID && ad ? midAd(body) : body}
 ${adUnit}
+${readOn(path)}
 </main>
 <footer><div class="in"><span>와유 臥遊 · 누워서 노니는 산수</span><a href="/about/">소개</a><a href="/guide/">즐기는 법</a><a href="/privacy/">개인정보처리방침</a><a href="mailto:${CONTACT}">문의 ${CONTACT}</a><a href="#" id="consent">개인정보·쿠키 설정</a></div></footer>
 <script>document.getElementById('consent').addEventListener('click', function (e) { e.preventDefault(); window.googlefc = window.googlefc || {}; googlefc.callbackQueue = googlefc.callbackQueue || []; googlefc.callbackQueue.push({ CONSENT_DATA_READY: function () { googlefc.showRevocationMessage(); } }); });</script>

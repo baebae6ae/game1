@@ -1,5 +1,5 @@
 // The ads of the game page: at the foot of the title, halfway down the introduction below it, and under the 산수 유형
-// result. Never while walking, and never between the test's questions. The reading pages carry their own (tools/site.mjs).
+// result; and a small one at the top while sitting down to rest. Never while walking or between the test's questions. The reading pages carry their own (tools/site.mjs).
 // Which service fills them is decided by ads.config.json: Playgama Ad once it has a client id, otherwise AdSense (which
 // allows none on a menu screen, so it only gets the result card).
 import ads from '../ads.config.json';
@@ -53,6 +53,25 @@ export function showAd(boxId: Box) {
   ins.dataset.adClient = CLIENT; ins.dataset.adSlot = ads.resultSlot;
   box.appendChild(ins);
   try { ((window as any).adsbygoogle = (window as any).adsbygoogle || []).push({}); } catch { /* blocked by an ad blocker: fine */ }
+}
+// ---- resting: a new banner for a new rest, at most one in a minute and a half; standing up puts it away
+const REST = 90e3;
+let resting = false, restAt = -REST, restOk = false, restN = 0, restBanner: any = null;
+export function restAd(on: boolean) {
+  if (!CLID || on === resting) return; resting = on;
+  const box = document.getElementById('adRest')!, app = document.getElementById('app')!;
+  const show = (yes: boolean) => { box.hidden = !yes; app.classList.toggle('restAd', yes && restOk); };
+  if (!on) { show(false); return; }
+  if (performance.now() - restAt < REST) { show(restOk); return; }
+  restAt = performance.now(); restOk = false; const n = ++restN;
+  try { restBanner?.destroy?.(); } catch { /* already gone */ } restBanner = null;
+  box.innerHTML = `<small>광고</small><div id="adRestPg${n}"></div>`; show(true);
+  const done = (ok: boolean) => { if (n !== restN) return; restOk = ok; if (resting) show(ok); };
+  playgama().then(pg => pg.requestPageAd({ el: 'adRestPg' + n, type: 'banner_4', sizes: wide && innerHeight > 520 ? [[320, 100], [320, 50]] : [[320, 50]] })).then(b => {
+    restBanner = b;
+    if (b.state === 'empty') done(false); else if (b.state === 'showing') done(true);
+    b.addEventListener('empty', () => done(false)); b.addEventListener('rendered', () => done(true));
+  }).catch(() => done(false));
 }
 /** the title's foot is kept free from the very start, so nothing moves under a finger when the ad arrives */
 export function reserveAds() { if (CLID) document.getElementById('app')!.classList.add('withAds'); }

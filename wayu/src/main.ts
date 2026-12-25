@@ -9,7 +9,7 @@ import { buildWalker, figure, Act, ACTS, ROBES, SASHES, FIG } from './walker';
 import { buildNet, buildWatch, netAvailable, PHRASES, EMOTES, NOTES, whenFriendRoomFull, edgeOf, Visit, Who, Trace } from './net';
 import { buildTraces, traceKind, traceKey } from './traces';
 import { buildBeacons } from './beacon';
-import { showAd, titleAds } from './ads';
+import { showAd, titleAds, restAd } from './ads';
 import { TYPES, WType, NICK_A, NICK_B, nickName, compat, Meet, eul } from './types';
 import { readInvite, inviteLink, runQuiz, showResult, composeCard, share, savePicture, sceneLine, callName, cleanName, Invite, Pair } from './quiz';
 import { buildLife } from './life';
@@ -539,6 +539,8 @@ function tick() {
   // pavilions where someone sits (anyone, me included) light a lantern and send up tea smoke
   guard(() => beacons.update(dt, tNow, walker.s.mode === 'sit' ? [...net.sitters(), walker.s.pos] : net.sitters(), sky.st.light, nightK, U.wind.value));
 
+  // a small ad while resting, out of the way of any open panel
+  restAd(walking && walker.s.mode === 'sit' && sittingFor > 4 && !app.classList.contains('bare') && !document.querySelector('#timePanel:not([hidden]),#greet:not([hidden]),#friendsPanel:not([hidden]),#traceCard:not([hidden]),#askName:not([hidden])'));
   if (walking) {
     // place names as you arrive
     const pl = placeAt(p), nm = pl ? pl.name : '';

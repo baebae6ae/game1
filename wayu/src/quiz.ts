@@ -58,6 +58,7 @@ export function showResult(t: WType, invite: Invite | null) {
   $('#resSeal').innerHTML = [...t.seal].map(c => `<i>${c}</i>`).join('');
   $('#resName').textContent = t.name;
   $('#resLine').textContent = t.line;
+  $('#resRead').textContent = '내 유형의 하루와 어울리는 벗 읽기'; ($('#resRead') as HTMLAnchorElement).href = `/types/#t${t.id}`;
   $('#resDesc').textContent = t.desc;
   $('#resKeys').innerHTML = t.keys.map(k => `<li>${k}</li>`).join('');
   $('#resWhere').innerHTML = `<small>나의 풍경</small><b>${sceneLine(t)}</b><span>좋아하는 일 · ${ACT_K[t.act]}</span><span>내가 남기는 흔적 · <i class="sealS">${traceKind(t.id).seal}</i> ${traceKind(t.id).name}</span>`;
