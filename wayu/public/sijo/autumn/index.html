@@ -93,7 +93,7 @@ footer a{color:var(--ink2)}
 </section>
 <nav class="pn" aria-label="다른 계절"><a href="/sijo/summer/">← 여름의 시조</a><a href="/sijo/winter/">겨울의 시조 →</a></nav>
 
-<aside class="ad"><small>광고</small><ins class="adsbygoogle" style="display:inline-block;width:320px;height:100px" data-ad-client="ca-pub-8765600752671043" data-ad-slot="2197527036"></ins><script>(adsbygoogle = window.adsbygoogle || []).push({});</script></aside>
+<aside class="ad" id="ad"><small>광고</small><div id="adPg"></div><script>(function(){var b=document.getElementById('ad'),x=function(){b.hidden=true};(window.pgAdsCallbacks=window.pgAdsCallbacks||[]).push(async function(){try{await pgAds.init({gameId:'wayu-pages'});var a=await pgAds.requestPageAd({el:'adPg',type:"banner_1",sizes:[[320,100],[300,250],[320,50]]});if(a.state==='empty')x();else a.addEventListener('empty',x)}catch(e){x()}});var s=document.createElement('script');s.async=true;s.onerror=x;s.src='https://playgama.com/ads/v0.3.js?clid=p_75a1ce3a-327b-487f-8ec5-07698b2b5cf7';document.head.appendChild(s)})()</script></aside>
 </main>
 <footer><div class="in"><span>와유 臥遊 · 누워서 노니는 산수</span><a href="/about/">소개</a><a href="/guide/">즐기는 법</a><a href="/privacy/">개인정보처리방침</a><a href="mailto:contact@wayuwalk.com">문의 contact@wayuwalk.com</a><a href="#" id="consent">개인정보·쿠키 설정</a></div></footer>
 <script>document.getElementById('consent').addEventListener('click', function (e) { e.preventDefault(); window.googlefc = window.googlefc || {}; googlefc.callbackQueue = googlefc.callbackQueue || []; googlefc.callbackQueue.push({ CONSENT_DATA_READY: function () { googlefc.showRevocationMessage(); } }); });</script>
