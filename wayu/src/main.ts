@@ -9,7 +9,7 @@ import { buildWalker, figure, Act, ACTS, ROBES, SASHES, FIG } from './walker';
 import { buildNet, buildWatch, netAvailable, PHRASES, EMOTES, NOTES, whenFriendRoomFull, edgeOf, Visit, Who, Trace } from './net';
 import { buildTraces, traceKind, traceKey } from './traces';
 import { buildBeacons } from './beacon';
-import { showAd } from './ads';
+import { showAd, titleAds } from './ads';
 import { TYPES, WType, NICK_A, NICK_B, nickName, compat, Meet, eul } from './types';
 import { readInvite, inviteLink, runQuiz, showResult, composeCard, share, savePicture, sceneLine, callName, cleanName, Invite, Pair } from './quiz';
 import { buildLife } from './life';
@@ -1075,6 +1075,7 @@ if (save.seen && !invite) $('#startBtn').textContent = '다시 거닐기';
 camera.position.set(0, 60, 160); syncPanel();
 $('#soundBtn').setAttribute('aria-pressed', String(save.sound));
 requestAnimationFrame(frame);
+titleAds();
 
 // ------------------------------------------------------------ quality
 function setQuality(q: Quality) {

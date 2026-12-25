@@ -1,7 +1,9 @@
 // The first script on the page. Where the browser can draw 3D the game itself is loaded; where it cannot (an old phone,
 // graphics turned off, search engines), a light version takes its place, so the type test and the reading still work.
 import './style.css';
+import { reserveAds } from './ads';
 
+reserveAds();
 function canDraw() {
   try {
     const gl = document.createElement('canvas').getContext('webgl2');

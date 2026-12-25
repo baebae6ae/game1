@@ -47,7 +47,7 @@ dl.words{display:grid;grid-template-columns:auto 1fr;gap:2px 12px;font-size:15px
 dl.words dt{font-weight:700}dl.words dd{margin:0;color:var(--ink2)}
 .note{font-size:15px;color:var(--ink2);background:rgba(255,255,255,.3);border:1px dashed var(--line);border-radius:4px;padding:8px 12px}
 .pn{display:flex;justify-content:space-between;gap:12px;margin-top:28px;font-size:15px}
-.ad{margin:30px 0 0;text-align:center}.ad small{display:block;font-size:11px;letter-spacing:.2em}
+.ad{margin:30px 0 0;text-align:center}.ad small{display:block;font-size:11px;letter-spacing:.2em}.ad[hidden]{display:none}.pg{margin:34px 0}
 footer{border-top:1px solid var(--line);background:var(--paper2);font-size:14px;color:var(--mute)}
 footer .in{max-width:760px;margin:0 auto;padding:16px 18px;display:flex;flex-wrap:wrap;gap:6px 16px}
 footer a{color:var(--ink2)}
@@ -64,6 +64,7 @@ footer a{color:var(--ink2)}
 <p>정자에 앉으면 먼저 물을 끓여 차를 우렸어요. 차를 마시는 시간은 서두를 수 없는 시간이에요. 찻물이 식기를 기다리며 바람 소리를 듣고, 함께 앉은 벗과 말없이 풍경을 바라봐요. 와유에서도 &quot;차 한 잔&quot;을 고르면 김이 오르는 찻잔을 들고, 벗과 같은 정자에 앉으면 둘 사이에 찻상이 놓여요.</p>
 <h2>거문고 한 줄</h2>
 <p>거문고는 여섯 줄로 된 우리 현악기로, 고구려의 왕산악이 만들었다고 전해져요. 소리가 깊고 묵직해서 예부터 선비들이 마음을 닦는 악기로 아꼈어요. 화려한 가락보다 한 줄을 오래 울리는 여운을 즐겼다고 해요. 와유에서 거문고를 타면, 곁에 있는 다른 사람에게도 그 소리가 들려요.</p>
+<aside class="ad pg" data-n="1"><small>광고</small><div id="ad1"></div></aside>
 <h2>시조 한 수</h2>
 <p>정자에 모인 사람들은 풍경을 보고 떠오르는 마음을 시조로 읊었어요. 와유에서 &quot;시 한 수&quot;를 고르면 계절과 시간, 곁의 물에 어울리는 옛 시조가 붓글씨로 한 자씩 써져요. 모든 시조는 실제로 전해지는 작품이고, 지은이도 함께 보여 줘요. 시조 해설 페이지에서 뜻을 자세히 읽어 볼 수 있어요.</p>
 <h2>그리고 낮잠</h2>
@@ -73,7 +74,8 @@ footer a{color:var(--ink2)}
 <a class="go" href="/">그림 속으로 들어가기</a>
 <nav class="pn" aria-label="다른 이야기"><a href="/story/sansuhwa/">← 산수화를 보는 법</a><a href="/story/meokgeori/">계절마다 길에서 만나는 먹거리 →</a></nav>
 
-<aside class="ad" id="ad"><small>광고</small><div id="adPg"></div><script>(function(){var b=document.getElementById('ad'),x=function(){b.hidden=true};(window.pgAdsCallbacks=window.pgAdsCallbacks||[]).push(async function(){try{await pgAds.init({gameId:'wayu-pages'});var a=await pgAds.requestPageAd({el:'adPg',type:"banner_1",sizes:[[320,100],[300,250],[320,50]]});if(a.state==='empty')x();else a.addEventListener('empty',x)}catch(e){x()}});var s=document.createElement('script');s.async=true;s.onerror=x;s.src='https://playgama.com/ads/v0.3.js?clid=p_75a1ce3a-327b-487f-8ec5-07698b2b5cf7';document.head.appendChild(s)})()</script></aside>
+<aside class="ad pg" data-n="2"><small>광고</small><div id="ad2"></div></aside><script>(function(){var P=0,w=window;function sdk(){return P||(P=new Promise(function(ok,no){(w.pgAdsCallbacks=w.pgAdsCallbacks||[]).push(function(){w.pgAds.init({gameId:'wayu-pages'}).then(ok,no)});var s=document.createElement('script');s.async=true;s.onerror=no;s.src='https://playgama.com/ads/v0.3.js?clid=p_75a1ce3a-327b-487f-8ec5-07698b2b5cf7';document.head.appendChild(s)}))}
+document.querySelectorAll('.pg').forEach(function(b){function x(){b.hidden=true}new IntersectionObserver(function(e,o){if(!e.some(function(i){return i.isIntersecting}))return;o.disconnect();sdk().then(function(){return w.pgAds.requestPageAd({el:'ad'+b.dataset.n,type:'banner_'+b.dataset.n,sizes:[[300,250],[320,100],[320,50]]})}).then(function(a){if(a.state==='empty')x();else a.addEventListener('empty',x)}).catch(x)},{rootMargin:'200px'}).observe(b)})})()</script>
 </main>
 <footer><div class="in"><span>와유 臥遊 · 누워서 노니는 산수</span><a href="/about/">소개</a><a href="/guide/">즐기는 법</a><a href="/privacy/">개인정보처리방침</a><a href="mailto:contact@wayuwalk.com">문의 contact@wayuwalk.com</a><a href="#" id="consent">개인정보·쿠키 설정</a></div></footer>
 <script>document.getElementById('consent').addEventListener('click', function (e) { e.preventDefault(); window.googlefc = window.googlefc || {}; googlefc.callbackQueue = googlefc.callbackQueue || []; googlefc.callbackQueue.push({ CONSENT_DATA_READY: function () { googlefc.showRevocationMessage(); } }); });</script>

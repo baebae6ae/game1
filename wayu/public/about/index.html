@@ -47,7 +47,7 @@ dl.words{display:grid;grid-template-columns:auto 1fr;gap:2px 12px;font-size:15px
 dl.words dt{font-weight:700}dl.words dd{margin:0;color:var(--ink2)}
 .note{font-size:15px;color:var(--ink2);background:rgba(255,255,255,.3);border:1px dashed var(--line);border-radius:4px;padding:8px 12px}
 .pn{display:flex;justify-content:space-between;gap:12px;margin-top:28px;font-size:15px}
-.ad{margin:30px 0 0;text-align:center}.ad small{display:block;font-size:11px;letter-spacing:.2em}
+.ad{margin:30px 0 0;text-align:center}.ad small{display:block;font-size:11px;letter-spacing:.2em}.ad[hidden]{display:none}.pg{margin:34px 0}
 footer{border-top:1px solid var(--line);background:var(--paper2);font-size:14px;color:var(--mute)}
 footer .in{max-width:760px;margin:0 auto;padding:16px 18px;display:flex;flex-wrap:wrap;gap:6px 16px}
 footer a{color:var(--ink2)}
@@ -64,6 +64,7 @@ footer a{color:var(--ink2)}
 <h2>거닐 곳</h2>
 <p>사방이 트인 고원 가장자리 벼랑에 서면 발아래로 구름바다가 깔리고, 구름 위로 먼 봉우리들이 겹겹이 솟아 있어요. 바위 언덕에서 떨어지는 폭포, 개울과 나무다리, 징검다리, 연꽃 피는 호수와 나룻배, 대숲과 천년송, 호숫가 초당, 그리고 언덕과 벼랑 끝에 놓인 일곱 채의 정자가 있어요.</p>
 <p>계절마다 풍경이 바뀌어요. 봄에는 진달래와 유채, 벚꽃길이 피고, 여름에는 수국과 메밀꽃, 연꽃과 반딧불이, 가을에는 코스모스와 억새, 단풍이, 겨울에는 눈 덮인 소나무 사이로 붉은 매화가 피어요. 새벽 안개, 한낮, 노을, 달밤, 비와 눈까지 시간과 날씨도 직접 고를 수 있어요.</p>
+<aside class="ad pg" data-n="1"><small>광고</small><div id="ad1"></div></aside>
 <h2>나의 산수 유형</h2>
 <p>여덟 가지 질문에 답하면 열두 유형 가운데 나의 산수 유형이 나와요. 결과를 벗에게 보내면 둘의 궁합과 "둘이 만나는 풍경"을 볼 수 있어요. <a href="/types/">열두 유형 모두 보기</a></p>
 <ul class="cards"><li><a href="/types/#t0"><img src="/og/t0.jpg" alt="새벽 폭포형 나그네의 풍경" loading="lazy" width="1200" height="630"><b>새벽 폭포형 나그네</b><span>남보다 먼저 길을 나서는 사람</span><span class="mute">봄 새벽 · 맑은 날 · 폭포 정자</span></a></li><li><a href="/types/#t1"><img src="/og/t1.jpg" alt="달밤 거문고형 은자의 풍경" loading="lazy" width="1200" height="630"><b>달밤 거문고형 은자</b><span>조용히 깊어지는 사람</span><span class="mute">가을 밤 · 맑은 날 · 호숫가 정자</span></a></li><li><a href="/types/#t2"><img src="/og/t2.jpg" alt="꽃그늘 낮잠형 한량의 풍경" loading="lazy" width="1200" height="630"><b>꽃그늘 낮잠형 한량</b><span>서두르지 않는 행복을 아는 사람</span><span class="mute">봄 한낮 · 맑은 날 · 꽃동산 정자</span></a></li><li><a href="/types/#t3"><img src="/og/t3.jpg" alt="벼랑 끝 운해형 시인의 풍경" loading="lazy" width="1200" height="630"><b>벼랑 끝 운해형 시인</b><span>높은 곳에서 멀리 보는 사람</span><span class="mute">여름 아침 · 안개 낀 날 · 북쪽 벼랑 정자</span></a></li></ul>
@@ -74,7 +75,8 @@ footer a{color:var(--ink2)}
 <h2>문의</h2>
 <p>불편한 점, 바라는 점, 잘못된 내용이 있다면 <a href="mailto:contact@wayuwalk.com">contact@wayuwalk.com</a>로 알려 주세요. 와유의 모든 풍경과 소리는 브라우저 안에서 직접 그리고 만들어 내요.</p>
 
-<aside class="ad" id="ad"><small>광고</small><div id="adPg"></div><script>(function(){var b=document.getElementById('ad'),x=function(){b.hidden=true};(window.pgAdsCallbacks=window.pgAdsCallbacks||[]).push(async function(){try{await pgAds.init({gameId:'wayu-pages'});var a=await pgAds.requestPageAd({el:'adPg',type:"banner_1",sizes:[[320,100],[300,250],[320,50]]});if(a.state==='empty')x();else a.addEventListener('empty',x)}catch(e){x()}});var s=document.createElement('script');s.async=true;s.onerror=x;s.src='https://playgama.com/ads/v0.3.js?clid=p_75a1ce3a-327b-487f-8ec5-07698b2b5cf7';document.head.appendChild(s)})()</script></aside>
+<aside class="ad pg" data-n="2"><small>광고</small><div id="ad2"></div></aside><script>(function(){var P=0,w=window;function sdk(){return P||(P=new Promise(function(ok,no){(w.pgAdsCallbacks=w.pgAdsCallbacks||[]).push(function(){w.pgAds.init({gameId:'wayu-pages'}).then(ok,no)});var s=document.createElement('script');s.async=true;s.onerror=no;s.src='https://playgama.com/ads/v0.3.js?clid=p_75a1ce3a-327b-487f-8ec5-07698b2b5cf7';document.head.appendChild(s)}))}
+document.querySelectorAll('.pg').forEach(function(b){function x(){b.hidden=true}new IntersectionObserver(function(e,o){if(!e.some(function(i){return i.isIntersecting}))return;o.disconnect();sdk().then(function(){return w.pgAds.requestPageAd({el:'ad'+b.dataset.n,type:'banner_'+b.dataset.n,sizes:[[300,250],[320,100],[320,50]]})}).then(function(a){if(a.state==='empty')x();else a.addEventListener('empty',x)}).catch(x)},{rootMargin:'200px'}).observe(b)})})()</script>
 </main>
 <footer><div class="in"><span>와유 臥遊 · 누워서 노니는 산수</span><a href="/about/">소개</a><a href="/guide/">즐기는 법</a><a href="/privacy/">개인정보처리방침</a><a href="mailto:contact@wayuwalk.com">문의 contact@wayuwalk.com</a><a href="#" id="consent">개인정보·쿠키 설정</a></div></footer>
 <script>document.getElementById('consent').addEventListener('click', function (e) { e.preventDefault(); window.googlefc = window.googlefc || {}; googlefc.callbackQueue = googlefc.callbackQueue || []; googlefc.callbackQueue.push({ CONSENT_DATA_READY: function () { googlefc.showRevocationMessage(); } }); });</script>

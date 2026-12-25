@@ -2,7 +2,7 @@
 // title page. Only walking needs the 3D highland. Uses the same saved records as the game (wayu.v2, wayu.look).
 import { readInvite, inviteLink, runQuiz, showResult, composeCard, share, savePicture, callName, cleanName, Pair } from './quiz';
 import { TYPES, WType, NICK_A, NICK_B } from './types';
-import { showAd } from './ads';
+import { showAd, titleAds } from './ads';
 import { $ } from './util';
 
 const read = (k: string): any => { try { const v = JSON.parse(localStorage.getItem(k) || '{}'); return v && typeof v === 'object' ? v : {}; } catch { return {}; } };
@@ -24,7 +24,7 @@ function labels() {
   $('#quizBtn').textContent = mine() ? (invite ? '벗과 나의 궁합 보기' : '나의 산수 유형 보기') : '나의 산수 유형 알아보기';
   $('#startBtn').textContent = '풍경 둘러보기';
 }
-labels();
+labels(); titleAds();
 if (invite) {
   $('#invite').hidden = false; $('#inviteName').textContent = callName(invite); $('.titleBtns').classList.add('invited');
   $('#inviteHow').textContent = mine() ? `나는 「${mine()!.name}」. 바로 궁합을 볼 수 있어요` : '먼저 나의 산수 유형을 알아보세요';

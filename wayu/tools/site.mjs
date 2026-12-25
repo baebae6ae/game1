@@ -15,9 +15,18 @@ const TODAY = new Date().toISOString().slice(0, 10);
 const root = new URL('../public/', import.meta.url).pathname;
 const ads = JSON.parse(readFileSync(new URL('../ads.config.json', import.meta.url), 'utf8'));
 const AD_CLIENT = /^ca-pub-\d+$/.test(ads.client || '') ? ads.client : '', AD_SLOT = ads.pageSlot || ads.titleSlot || '';
-const PG = ads.playgama, CLID = /^[\w-]{8,80}$/.test(PG.clid) ? PG.clid : '';
-// a Playgama banner at the end of a page; its frame goes away when there is no ad
-const PG_UNIT = `<aside class="ad" id="ad"><small>광고</small><div id="adPg"></div><script>(function(){var b=document.getElementById('ad'),x=function(){b.hidden=true};(window.pgAdsCallbacks=window.pgAdsCallbacks||[]).push(async function(){try{await pgAds.init({gameId:'wayu-pages'});var a=await pgAds.requestPageAd({el:'adPg',type:${JSON.stringify(PG.type)},sizes:${JSON.stringify(PG.pageSizes)}});if(a.state==='empty')x();else a.addEventListener('empty',x)}catch(e){x()}});var s=document.createElement('script');s.async=true;s.onerror=x;s.src='https://playgama.com/ads/v0.3.js?clid=${CLID}';document.head.appendChild(s)})()</script></aside>`;
+const CLID = /^[\w-]{8,80}$/.test(ads.playgama.clid) ? ads.playgama.clid : '';
+// Playgama banners on a page: each asks for its ad when it is about to come on screen, and goes away when there is none
+const pgBox = n => `<aside class="ad pg" data-n="${n}"><small>광고</small><div id="ad${n}"></div></aside>`;
+const PG_SCRIPT = `<script>(function(){var P=0,w=window;function sdk(){return P||(P=new Promise(function(ok,no){(w.pgAdsCallbacks=w.pgAdsCallbacks||[]).push(function(){w.pgAds.init({gameId:'wayu-pages'}).then(ok,no)});var s=document.createElement('script');s.async=true;s.onerror=no;s.src='https://playgama.com/ads/v0.3.js?clid=${CLID}';document.head.appendChild(s)}))}
+document.querySelectorAll('.pg').forEach(function(b){function x(){b.hidden=true}new IntersectionObserver(function(e,o){if(!e.some(function(i){return i.isIntersecting}))return;o.disconnect();sdk().then(function(){return w.pgAds.requestPageAd({el:'ad'+b.dataset.n,type:'banner_'+b.dataset.n,sizes:[[300,250],[320,100],[320,50]]})}).then(function(a){if(a.state==='empty')x();else a.addEventListener('empty',x)}).catch(x)},{rootMargin:'200px'}).observe(b)})})()</script>`;
+/** a second banner between two parts of a page, at the part nearest the middle of its text */
+function midAd(body) {
+  const cuts = [...body.matchAll(body.includes('<section') ? /<section/g : /<h2/g)].map(m => m.index).slice(1);
+  const len = s => s.replace(/<[^>]*>/g, '').length, all = len(body);
+  const best = cuts.map(i => [Math.abs(len(body.slice(0, i)) / all - .5), i]).sort((a, b) => a[0] - b[0])[0];
+  return best && all > 1200 && best[0] < .25 ? body.slice(0, best[1]) + pgBox(1) + '\n' + body.slice(best[1]) : body;
+}
 
 // ---- the game's own data (types, compatibility, poems), bundled for node
 const tmp = new URL('./.data.mjs', import.meta.url).pathname;
@@ -41,7 +50,7 @@ function page(path, title, desc, body, { ad = true, image = '/og/wayu.jpg', crum
   const nav = NAV.map(([h, l]) => `<a href="${h}"${path.startsWith(h) && h !== '/' ? ' aria-current="page"' : ''}>${l}</a>`).join('');
   const crumb = crumbs.length ? `<p class="crumbs">${crumbs.map(([h, l]) => h ? `<a href="${h}">${esc(l)}</a>` : esc(l)).join(' › ')}</p>` : '';
   const adHead = AD_CLIENT ? `<script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=${AD_CLIENT}" crossorigin="anonymous"></script>` : '';
-  const adUnit = CLID && ad ? PG_UNIT : AD_CLIENT && AD_SLOT && ad ? `<aside class="ad"><small>광고</small><ins class="adsbygoogle" style="display:inline-block;width:320px;height:100px" data-ad-client="${AD_CLIENT}" data-ad-slot="${AD_SLOT}"></ins><script>(adsbygoogle = window.adsbygoogle || []).push({});</script></aside>` : '';
+  const adUnit = CLID && ad ? pgBox(2) + PG_SCRIPT : AD_CLIENT && AD_SLOT && ad ? `<aside class="ad"><small>광고</small><ins class="adsbygoogle" style="display:inline-block;width:320px;height:100px" data-ad-client="${AD_CLIENT}" data-ad-slot="${AD_SLOT}"></ins><script>(adsbygoogle = window.adsbygoogle || []).push({});</script></aside>` : '';
   const html = `<!doctype html>
 <html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>${esc(title)}</title><meta name="description" content="${esc(desc)}">
@@ -91,7 +100,7 @@ dl.words{display:grid;grid-template-columns:auto 1fr;gap:2px 12px;font-size:15px
 dl.words dt{font-weight:700}dl.words dd{margin:0;color:var(--ink2)}
 .note{font-size:15px;color:var(--ink2);background:rgba(255,255,255,.3);border:1px dashed var(--line);border-radius:4px;padding:8px 12px}
 .pn{display:flex;justify-content:space-between;gap:12px;margin-top:28px;font-size:15px}
-.ad{margin:30px 0 0;text-align:center}.ad small{display:block;font-size:11px;letter-spacing:.2em}
+.ad{margin:30px 0 0;text-align:center}.ad small{display:block;font-size:11px;letter-spacing:.2em}.ad[hidden]{display:none}.pg{margin:34px 0}
 footer{border-top:1px solid var(--line);background:var(--paper2);font-size:14px;color:var(--mute)}
 footer .in{max-width:760px;margin:0 auto;padding:16px 18px;display:flex;flex-wrap:wrap;gap:6px 16px}
 footer a{color:var(--ink2)}
@@ -99,7 +108,7 @@ footer a{color:var(--ink2)}
 </style></head><body>
 <header><div class="in"><a class="logo" href="/">와유 <i>臥<br>遊</i></a><nav aria-label="사이트 메뉴">${nav}</nav></div></header>
 <main>${crumb}
-${body}
+${CLID && ad ? midAd(body) : body}
 ${adUnit}
 </main>
 <footer><div class="in"><span>와유 臥遊 · 누워서 노니는 산수</span><a href="/about/">소개</a><a href="/guide/">즐기는 법</a><a href="/privacy/">개인정보처리방침</a><a href="mailto:${CONTACT}">문의 ${CONTACT}</a><a href="#" id="consent">개인정보·쿠키 설정</a></div></footer>
