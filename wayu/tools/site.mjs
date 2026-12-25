@@ -15,6 +15,9 @@ const TODAY = new Date().toISOString().slice(0, 10);
 const root = new URL('../public/', import.meta.url).pathname;
 const ads = JSON.parse(readFileSync(new URL('../ads.config.json', import.meta.url), 'utf8'));
 const AD_CLIENT = /^ca-pub-\d+$/.test(ads.client || '') ? ads.client : '', AD_SLOT = ads.pageSlot || ads.titleSlot || '';
+const PG = ads.playgama, CLID = /^[\w-]{8,80}$/.test(PG.clid) ? PG.clid : '';
+// a Playgama banner at the end of a page; its frame goes away when there is no ad
+const PG_UNIT = `<aside class="ad" id="ad"><small>광고</small><div id="adPg"></div><script>(function(){var b=document.getElementById('ad'),x=function(){b.hidden=true};(window.pgAdsCallbacks=window.pgAdsCallbacks||[]).push(async function(){try{await pgAds.init({gameId:'wayu-pages'});var a=await pgAds.requestPageAd({el:'adPg',type:${JSON.stringify(PG.type)},sizes:${JSON.stringify(PG.pageSizes)}});if(a.state==='empty')x();else a.addEventListener('empty',x)}catch(e){x()}});var s=document.createElement('script');s.async=true;s.onerror=x;s.src='https://playgama.com/ads/v0.3.js?clid=${CLID}';document.head.appendChild(s)})()</script></aside>`;
 
 // ---- the game's own data (types, compatibility, poems), bundled for node
 const tmp = new URL('./.data.mjs', import.meta.url).pathname;
@@ -38,7 +41,7 @@ function page(path, title, desc, body, { ad = true, image = '/og/wayu.jpg', crum
   const nav = NAV.map(([h, l]) => `<a href="${h}"${path.startsWith(h) && h !== '/' ? ' aria-current="page"' : ''}>${l}</a>`).join('');
   const crumb = crumbs.length ? `<p class="crumbs">${crumbs.map(([h, l]) => h ? `<a href="${h}">${esc(l)}</a>` : esc(l)).join(' › ')}</p>` : '';
   const adHead = AD_CLIENT ? `<script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=${AD_CLIENT}" crossorigin="anonymous"></script>` : '';
-  const adUnit = AD_CLIENT && AD_SLOT && ad ? `<aside class="ad"><small>광고</small><ins class="adsbygoogle" style="display:inline-block;width:320px;height:100px" data-ad-client="${AD_CLIENT}" data-ad-slot="${AD_SLOT}"></ins><script>(adsbygoogle = window.adsbygoogle || []).push({});</script></aside>` : '';
+  const adUnit = CLID && ad ? PG_UNIT : AD_CLIENT && AD_SLOT && ad ? `<aside class="ad"><small>광고</small><ins class="adsbygoogle" style="display:inline-block;width:320px;height:100px" data-ad-client="${AD_CLIENT}" data-ad-slot="${AD_SLOT}"></ins><script>(adsbygoogle = window.adsbygoogle || []).push({});</script></aside>` : '';
   const html = `<!doctype html>
 <html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>${esc(title)}</title><meta name="description" content="${esc(desc)}">
@@ -264,8 +267,9 @@ page('/privacy/', '와유 개인정보처리방침', '와유(wayuwalk.com)의 �
 <p>와유는 운영 비용을 위해 Google 애드센스 광고를 게재합니다. Google을 비롯한 제3자 광고 업체는 광고를 게재하는 과정에서 이용자의 브라우저에 쿠키를 저장하거나 읽을 수 있고, 웹 비콘이나 IP 주소 등을 사용해 정보를 수집할 수 있습니다. 이 정보는 광고를 보여 주고, 광고 성과를 측정하고, 부정한 클릭을 막는 데 쓰입니다.</p>
 <p>Google은 광고 쿠키를 사용하여 이용자가 와유나 다른 웹사이트를 방문한 기록을 바탕으로 맞춤 광고를 게재할 수 있습니다. 이용자는 <a href="https://adssettings.google.com/" rel="noopener">Google 광고 설정</a>에서 맞춤 광고를 끌 수 있고, <a href="https://www.aboutads.info/choices/" rel="noopener">www.aboutads.info</a>에서 제3자 업체의 맞춤 광고용 쿠키 사용을 거부할 수 있습니다. Google이 파트너 사이트에서 데이터를 사용하는 방식은 <a href="https://policies.google.com/technologies/partner-sites?hl=ko" rel="noopener">Google 파트너 사이트의 데이터 사용 방식</a>에서 확인할 수 있습니다. 브라우저 설정에서 쿠키 저장을 거부할 수도 있습니다.</p>
 <p>법이 정하는 지역(유럽 경제 지역, 영국, 스위스 등)의 이용자에게는 맞춤 광고와 쿠키 사용에 앞서 Google의 동의 관리 도구를 통해 동의를 구합니다. 한 번 고른 동의는 각 페이지 아래의 "개인정보·쿠키 설정"에서 언제든 바꾸거나 거둘 수 있습니다.</p>
-<h2>4. 이용하는 외부 서비스</h2>
-<p>와유는 다음 외부 서비스를 이용하며, 이 과정에서 이용자의 IP 주소와 브라우저 정보가 해당 서비스에 전달될 수 있습니다: Cloudflare(웹사이트와 중계 서버 운영), Google Fonts(글꼴 제공), Google 애드센스(광고). 각 서비스의 처리 방식은 해당 회사의 개인정보처리방침을 따릅니다.</p>
+${CLID ? `<p>와유는 웹게임 광고 서비스인 Playgama Ad(LeadToChanges L.L.C-FZ, 아랍에미리트)의 광고도 게재합니다. 이 광고를 불러오고 성과를 측정하고 부정한 이용을 막는 과정에서 이용자의 IP 주소, 접속 국가와 도시, 기기와 브라우저 정보, 보고 있는 페이지 주소, 광고를 보거나 누른 기록이 Playgama와 그 광고 협력사에 전달될 수 있습니다. 와유는 이용자의 이름이나 산수 유형 결과를 광고 업체에 보내지 않습니다. 자세한 내용은 <a href="https://playgama.com/confidential" rel="noopener">Playgama 개인정보처리방침</a>에서 확인할 수 있습니다.</p>
+` : ''}<h2>4. 이용하는 외부 서비스</h2>
+<p>와유는 다음 외부 서비스를 이용하며, 이 과정에서 이용자의 IP 주소와 브라우저 정보가 해당 서비스에 전달될 수 있습니다: Cloudflare(웹사이트와 중계 서버 운영), Google Fonts(글꼴 제공), Google 애드센스${CLID ? ', Playgama Ad' : ''}(광고). 각 서비스의 처리 방식은 해당 회사의 개인정보처리방침을 따릅니다.</p>
 <p>또한 방문자 수와 같은 전체 통계를 보기 위해 Cloudflare Web Analytics를 사용합니다. 이 통계는 페이지에 들어 있는 작은 스크립트(웹 비콘)로 페이지 주소·유입 경로·기기 종류 같은 정보를 모으지만, 쿠키나 브라우저 저장소를 쓰지 않고 개별 이용자를 식별하거나 추적하지 않으며 익명의 합계로만 보여 줍니다.</p>
 <h2>5. 아동의 개인정보</h2>
 <p>와유는 특정 연령을 대상으로 하지 않는 일반 이용자용 서비스이며, 아동을 포함한 어떤 이용자의 개인정보도 직접 수집하지 않습니다.</p>
@@ -291,7 +295,8 @@ rmSync(root + '404', { recursive: true });
 const urls = ['/', ...pages].map(p => `  <url><loc>${SITE}${p}</loc><lastmod>${TODAY}</lastmod></url>`).join('\n');
 writeFileSync(root + 'sitemap.xml', `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${urls}\n</urlset>\n`);
 writeFileSync(root + 'robots.txt', `User-agent: *\nAllow: /\n\nSitemap: ${SITE}/sitemap.xml\n`);
-if (AD_CLIENT) writeFileSync(root + 'ads.txt', `google.com, ${AD_CLIENT.replace('ca-', '')}, DIRECT, f08c47fec0942fa0\n`);
+const adsTxt = [CLID && `OWNERDOMAIN=${new URL(SITE).host}`, AD_CLIENT && `google.com, ${AD_CLIENT.replace('ca-', '')}, DIRECT, f08c47fec0942fa0`, CLID && `playgama.com, ${CLID}, DIRECT`, ...ads.adsTxt].filter(Boolean);
+writeFileSync(root + 'ads.txt', [...new Set(adsTxt)].join('\n') + '\n');
 // the twelve types used to have a page each
 writeFileSync(root + '_redirects', TYPES.map(t => `/types/${t.id}/ /types/#t${t.id} 301`).join('\n') + '\n');
-console.log(`wrote ${pages.length} pages, sitemap.xml, robots.txt${AD_CLIENT ? ', ads.txt' : ''}`);
+console.log(`wrote ${pages.length} pages, sitemap.xml, robots.txt, ads.txt`);

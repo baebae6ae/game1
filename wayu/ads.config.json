@@ -1,6 +1,8 @@
 {
-  "_": "Google AdSense: fill in after the site is approved. client looks like ca-pub-1234567890123456; the slots are the ad unit ids (data-ad-slot) of two display ad units. With client empty no ad code is loaded at all.",
+  "_": "Two ad services. playgama.clid (public id like p_xxxxxxxx-...) turns on Playgama Ad in both ad places (the result card and the end of the reading pages); type and the sizes are the banner's. adsTxt holds the exact lines their dashboard asks for. With clid empty no Playgama code is loaded and the AdSense units are used instead. client/slots are Google AdSense: the site-verification tag and script stay in either case. After any change run: node wayu/tools/site.mjs",
   "client": "ca-pub-8765600752671043",
   "titleSlot": "2197527036",
-  "resultSlot": "1421512316"
+  "resultSlot": "1421512316",
+  "playgama": { "clid": "", "type": "banner_1", "resultSizes": [[320, 100], [320, 50]], "pageSizes": [[320, 100], [300, 250], [320, 50]] },
+  "adsTxt": []
 }
