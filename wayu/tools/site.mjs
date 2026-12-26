@@ -19,14 +19,20 @@ const CLID = /^[\w-]{8,80}$/.test(ads.playgama.clid) ? ads.playgama.clid : '';
 // Playgama banners on a page: each asks for its ad when it is about to come on screen, and goes away when there is none
 const pgBox = n => `<aside class="ad pg" data-n="${n}"><small>광고</small><div id="ad${n}"></div></aside>`;
 const PG_SCRIPT = `<script>(function(){var P=0,w=window;function sdk(){return P||(P=new Promise(function(ok,no){(w.pgAdsCallbacks=w.pgAdsCallbacks||[]).push(function(){w.pgAds.init({gameId:'wayu-pages'}).then(ok,no)});var s=document.createElement('script');s.async=true;s.onerror=no;s.src='https://playgama.com/ads/v0.3.js?clid=${CLID}';document.head.appendChild(s)}))}
-var m=document.querySelector('.pg[data-n="1"]');function at(){var t=m&&!m.dataset.on&&location.hash&&document.getElementById(location.hash.slice(1));if(t&&t.tagName==='SECTION')t.after(m)}at();addEventListener('hashchange',at);
+function at(){var t=location.hash&&document.getElementById(location.hash.slice(1)),m=document.querySelector('.pg:not([data-n="2"]):not([data-on])'),x=t&&t.nextElementSibling;if(m&&t&&t.tagName==='SECTION'&&!(x&&x.className==='ad pg'))t.after(m)}at();addEventListener('hashchange',at);
 document.querySelectorAll('.pg').forEach(function(b){function x(){b.hidden=true}new IntersectionObserver(function(e,o){if(!e.some(function(i){return i.isIntersecting}))return;o.disconnect();b.dataset.on=1;sdk().then(function(){return w.pgAds.requestPageAd({el:'ad'+b.dataset.n,type:'banner_'+b.dataset.n,sizes:[[300,250],[320,100],[320,50]]})}).then(function(a){if(a.state==='empty')x();else a.addEventListener('empty',x)}).catch(x)},{rootMargin:'200px'}).observe(b)})})()</script>`;
-/** a second banner between two parts of a page, at the part nearest the middle of its text */
+/** banners between the parts of a page, spread evenly over its text: one, and up to three on the longest pages */
 function midAd(body) {
   const cuts = [...body.matchAll(body.includes('<section') ? /<section/g : /<h2/g)].map(m => m.index).slice(1);
   const len = s => s.replace(/<[^>]*>/g, '').length, all = len(body);
-  const best = cuts.map(i => [Math.abs(len(body.slice(0, i)) / all - .5), i]).sort((a, b) => a[0] - b[0])[0];
-  return best && all > 1200 && best[0] < .25 ? body.slice(0, best[1]) + pgBox(1) + '\n' + body.slice(best[1]) : body;
+  const n = all < 1200 ? 0 : all < 2600 ? 1 : all < 4200 ? 2 : 3, at = new Set();
+  for (let k = 1; k <= n; k++) {
+    const best = cuts.map(i => [Math.abs(len(body.slice(0, i)) / all - k / (n + 1)), i]).sort((a, b) => a[0] - b[0])[0];
+    if (best && best[0] < .5 / (n + 1)) at.add(best[1]);
+  }
+  // last first, so the earlier places stay where they were found; the end of the page has number 2
+  [...at].sort((a, b) => a - b).map((i, k) => [i, [1, 3, 4][k]]).reverse().forEach(([i, k]) => { body = body.slice(0, i) + pgBox(k) + '\n' + body.slice(i); });
+  return body;
 }
 
 // ---- the game's own data (types, compatibility, poems), bundled for node

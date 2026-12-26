@@ -330,3 +330,11 @@ kbd{font-family:var(--f-body);font-size:11px;color:var(--ink);background:var(--p
 @media (min-width:800px){.restAd .notice{top:190px}}
 @media (max-height:520px){.adRest{top:6px}.restAd .notice{top:86px}}
 .readType{align-self:flex-start;font-size:14px;color:var(--seal);text-underline-offset:3px}
+/* ads in the settings and the friends' list: at the foot, set apart from the buttons, and in sight without scrolling */
+.adPanel{flex:none;width:auto;max-width:none;margin:6px -14px -12px;padding:8px 0;min-height:0;border-top:1px solid var(--line);background:var(--paper);position:sticky;bottom:-12px;z-index:1}
+.adPanel small{margin:0 0 3px}.fpanel .adPanel{margin:4px -12px -10px}
+.panel:has(#adSet:not([hidden])){max-height:calc(100% - 100px)}
+@media (max-height:520px){.adPanel{display:none}}
+/* on a phone the settings reach down to the buttons below: those step aside until it is closed */
+@media (max-width:700px){.hud:has(#timePanel:not([hidden]) #adSet:not([hidden])) :is(.prompt,.acts,.greetBtn){opacity:0;pointer-events:none}}
+@media (max-height:520px){.hud:has(#timePanel:not([hidden])) :is(.prompt,.acts,.greetBtn){opacity:0;pointer-events:none}}

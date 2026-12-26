@@ -80,6 +80,7 @@ footer a{color:var(--ink2)}
 <p>먼저 다가오는 편은 아니지만, 한번 곁에 앉으면 오래 함께해요. 재촉하지 말고 같은 달을 바라보며 기다려 주면, 어느새 가장 깊은 이야기를 들려줘요.</p>
 <dl class="words"><dt>풍경</dt><dd><a href="/places/#lakeside">가을 밤 · 맑은 날 · 호숫가 정자</a></dd><dt>좋아하는 일</dt><dd>거문고 타기</dd><dt>남기는 흔적</dt><dd>거문고 한 줄</dd><dt>잘 맞는 벗</dt><dd><a href="#t5">노을 차 한 잔형 벗</a>, <a href="#t8">단풍길 산책형 유람객</a>, <a href="#t9">나룻배 물안개형 어부</a></dd></dl>
 </section>
+<aside class="ad pg" data-n="1"><small>광고</small><div id="ad1"></div></aside>
 <section id="t2">
 <h2>꽃그늘 낮잠형 한량 <span class="seal">花眠</span></h2>
 <p class="lead">서두르지 않는 행복을 아는 사람</p>
@@ -107,7 +108,7 @@ footer a{color:var(--ink2)}
 <p>할 말을 담백하게 해 주는 솔직한 친구예요. 가끔은 &quot;네 말도 맞다&quot;며 한발 물러서 주면 관계가 훨씬 부드러워져요.</p>
 <dl class="words"><dt>풍경</dt><dd><a href="/places/#grove">여름 오후 · 흐린 날 · 대숲</a></dd><dt>좋아하는 일</dt><dd>책 읽기</dd><dt>남기는 흔적</dt><dd>대나무에 매단 글귀</dd><dt>잘 맞는 벗</dt><dd><a href="#t2">꽃그늘 낮잠형 한량</a>, <a href="#t3">벼랑 끝 운해형 시인</a>, <a href="#t6">첫눈 매화형 기다림</a></dd></dl>
 </section>
-<aside class="ad pg" data-n="1"><small>광고</small><div id="ad1"></div></aside>
+<aside class="ad pg" data-n="3"><small>광고</small><div id="ad3"></div></aside>
 <section id="t5">
 <h2>노을 차 한 잔형 벗 <span class="seal">霞茶</span></h2>
 <p class="lead">하루 끝을 함께 나누는 사람</p>
@@ -144,6 +145,7 @@ footer a{color:var(--ink2)}
 <p>&quot;새로운 데 같이 가 보자&quot;고 먼저 말해 주는 친구예요. 계획을 꼼꼼히 세우는 벗과 함께라면 서로의 빈 곳이 채워져요.</p>
 <dl class="words"><dt>풍경</dt><dd><a href="/places/#field">가을 오전 · 맑은 날 · 들꽃 들판</a></dd><dt>좋아하는 일</dt><dd>풍경 바라보기</dd><dt>남기는 흔적</dt><dd>단풍잎 책갈피</dd><dt>잘 맞는 벗</dt><dd><a href="#t1">달밤 거문고형 은자</a>, <a href="#t2">꽃그늘 낮잠형 한량</a>, <a href="#t4">대숲 바람형 선비</a></dd></dl>
 </section>
+<aside class="ad pg" data-n="4"><small>광고</small><div id="ad4"></div></aside>
 <section id="t9">
 <h2>나룻배 물안개형 어부 <span class="seal">舟霧</span></h2>
 <p class="lead">흐름에 몸을 맡기는 사람</p>
@@ -177,7 +179,7 @@ footer a{color:var(--ink2)}
 <p>두 유형의 궁합은 네 가지를 견주어 정해요. 좋아하는 시간대가 같은지, 물가·높은 곳·꽃길 가운데 끌리는 풍경이 같은지, 한 사람은 고요하고 한 사람은 활기찬지, 좋아하는 계절이 같은지예요. 닮은 점이 많을수록 쉽게 통하고, 고요한 사람과 활기찬 사람은 서로의 균형이 되어 준다고 보았어요. 와유에서는 어떤 두 유형이든 "보통 이상"의 좋은 사이로 나와요. 다름은 부딪힘이 아니라 서로에게 새 풍경을 보여 주는 일이라고 생각하기 때문이에요.</p>
 
 <aside class="ad pg" data-n="2"><small>광고</small><div id="ad2"></div></aside><script>(function(){var P=0,w=window;function sdk(){return P||(P=new Promise(function(ok,no){(w.pgAdsCallbacks=w.pgAdsCallbacks||[]).push(function(){w.pgAds.init({gameId:'wayu-pages'}).then(ok,no)});var s=document.createElement('script');s.async=true;s.onerror=no;s.src='https://playgama.com/ads/v0.3.js?clid=p_75a1ce3a-327b-487f-8ec5-07698b2b5cf7';document.head.appendChild(s)}))}
-var m=document.querySelector('.pg[data-n="1"]');function at(){var t=m&&!m.dataset.on&&location.hash&&document.getElementById(location.hash.slice(1));if(t&&t.tagName==='SECTION')t.after(m)}at();addEventListener('hashchange',at);
+function at(){var t=location.hash&&document.getElementById(location.hash.slice(1)),m=document.querySelector('.pg:not([data-n="2"]):not([data-on])'),x=t&&t.nextElementSibling;if(m&&t&&t.tagName==='SECTION'&&!(x&&x.className==='ad pg'))t.after(m)}at();addEventListener('hashchange',at);
 document.querySelectorAll('.pg').forEach(function(b){function x(){b.hidden=true}new IntersectionObserver(function(e,o){if(!e.some(function(i){return i.isIntersecting}))return;o.disconnect();b.dataset.on=1;sdk().then(function(){return w.pgAds.requestPageAd({el:'ad'+b.dataset.n,type:'banner_'+b.dataset.n,sizes:[[300,250],[320,100],[320,50]]})}).then(function(a){if(a.state==='empty')x();else a.addEventListener('empty',x)}).catch(x)},{rootMargin:'200px'}).observe(b)})})()</script>
 <nav class="on" aria-label="이어서 읽기"><h2>이어서 읽기</h2><ul class="cards"><li><a href="/places/"><img src="/places/bridge.jpg" alt="" loading="lazy" width="960" height="600"><b>고원 안내</b><span>안내도와 이름 붙은 열세 곳</span></a></li><li><a href="/sijo/spring/"><img src="/home/spring.jpg" alt="" loading="lazy" width="960" height="600"><b>봄의 시조</b><span>꽃과 달, 새벽 종달새</span></a></li><li><a href="/story/wayu/"><img src="/places/north.jpg" alt="" loading="lazy" width="960" height="600"><b>누워서 노니는 산수</b><span>와유라는 이름의 유래</span></a></li></ul></nav>
 </main>

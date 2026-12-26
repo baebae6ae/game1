@@ -80,6 +80,7 @@ footer a{color:var(--ink2)}
 <p class="note"><b>송순</b> · 조선 중기의 문신이에요. 담양에 면앙정이라는 정자를 짓고 자연을 즐기며 시를 지었어요.</p>
 <p class="mute"><small>와유에서는 어느 계절에나 "시 한 수"를 고르면 이 시조가 나올 수 있어요.</small></p>
 </section>
+<aside class="ad pg" data-n="1"><small>광고</small><div id="ad1"></div></aside>
 <section id="p17">
 <h2>이황 「도산십이곡」: 이런들 어떠하며 저런들 어떠하리</h2>
 <div class="poem"><p>이런들 어떠하며 저런들 어떠하리</p><p>초야우생이 이렇다 어떠하리</p><p>하물며 천석고황을 고쳐 무엇하리</p></div>
@@ -102,7 +103,6 @@ footer a{color:var(--ink2)}
 
 <p class="mute"><small>와유에서는 어느 계절에나 물가에 앉으면 "시 한 수"를 고르면 이 시조가 나올 수 있어요.</small></p>
 </section>
-<aside class="ad pg" data-n="1"><small>광고</small><div id="ad1"></div></aside>
 <section id="p19">
 <h2>윤선도 「오우가」: 내 벗이 몇이나 하니 수석과 송죽이라</h2>
 <div class="poem"><p>내 벗이 몇이나 하니 수석과 송죽이라</p><p>동산에 달 오르니 그 더욱 반갑구나</p><p>두어라 이 다섯 밖에 또 더하여 무엇하리</p></div>
@@ -114,6 +114,7 @@ footer a{color:var(--ink2)}
 <p class="note"><b>윤선도</b> · 조선 중기의 문인으로, 호는 고산이에요. 「오우가」와 「어부사시사」로 우리말 시가의 아름다움을 보여 주었어요.</p>
 <p class="mute"><small>와유에서는 어느 계절에나 "시 한 수"를 고르면 이 시조가 나올 수 있어요.</small></p>
 </section>
+<aside class="ad pg" data-n="3"><small>광고</small><div id="ad3"></div></aside>
 <section id="p20">
 <h2>윤선도 「오우가」: 작은 것이 높이 떠서 만물을 다 비추니</h2>
 <div class="poem"><p>작은 것이 높이 떠서 만물을 다 비추니</p><p>밤중의 광명이 너만한 이 또 있느냐</p><p>보고도 말 아니하니 내 벗인가 하노라</p></div>
@@ -150,7 +151,7 @@ footer a{color:var(--ink2)}
 <nav class="pn" aria-label="다른 계절"><a href="/sijo/winter/">← 겨울의 시조</a><a href="/sijo/spring/">봄의 시조 →</a></nav>
 
 <aside class="ad pg" data-n="2"><small>광고</small><div id="ad2"></div></aside><script>(function(){var P=0,w=window;function sdk(){return P||(P=new Promise(function(ok,no){(w.pgAdsCallbacks=w.pgAdsCallbacks||[]).push(function(){w.pgAds.init({gameId:'wayu-pages'}).then(ok,no)});var s=document.createElement('script');s.async=true;s.onerror=no;s.src='https://playgama.com/ads/v0.3.js?clid=p_75a1ce3a-327b-487f-8ec5-07698b2b5cf7';document.head.appendChild(s)}))}
-var m=document.querySelector('.pg[data-n="1"]');function at(){var t=m&&!m.dataset.on&&location.hash&&document.getElementById(location.hash.slice(1));if(t&&t.tagName==='SECTION')t.after(m)}at();addEventListener('hashchange',at);
+function at(){var t=location.hash&&document.getElementById(location.hash.slice(1)),m=document.querySelector('.pg:not([data-n="2"]):not([data-on])'),x=t&&t.nextElementSibling;if(m&&t&&t.tagName==='SECTION'&&!(x&&x.className==='ad pg'))t.after(m)}at();addEventListener('hashchange',at);
 document.querySelectorAll('.pg').forEach(function(b){function x(){b.hidden=true}new IntersectionObserver(function(e,o){if(!e.some(function(i){return i.isIntersecting}))return;o.disconnect();b.dataset.on=1;sdk().then(function(){return w.pgAds.requestPageAd({el:'ad'+b.dataset.n,type:'banner_'+b.dataset.n,sizes:[[300,250],[320,100],[320,50]]})}).then(function(a){if(a.state==='empty')x();else a.addEventListener('empty',x)}).catch(x)},{rootMargin:'200px'}).observe(b)})})()</script>
 <nav class="on" aria-label="이어서 읽기"><h2>이어서 읽기</h2><ul class="cards"><li><a href="/sijo/spring/"><img src="/home/spring.jpg" alt="" loading="lazy" width="960" height="600"><b>봄의 시조</b><span>꽃과 달, 새벽 종달새</span></a></li><li><a href="/story/jeongja/"><img src="/places/lakeside.jpg" alt="" loading="lazy" width="960" height="600"><b>정자에 앉아 노는 법</b><span>시와 차, 거문고</span></a></li><li><a href="/types/"><img src="/og/t3.jpg" alt="" loading="lazy" width="960" height="600"><b>나의 산수 유형</b><span>열두 유형의 하루와 궁합</span></a></li></ul></nav>
 </main>

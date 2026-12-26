@@ -9,7 +9,7 @@ import { buildWalker, figure, Act, ACTS, ROBES, SASHES, FIG } from './walker';
 import { buildNet, buildWatch, netAvailable, PHRASES, EMOTES, NOTES, whenFriendRoomFull, edgeOf, Visit, Who, Trace } from './net';
 import { buildTraces, traceKind, traceKey } from './traces';
 import { buildBeacons } from './beacon';
-import { showAd, titleAds, restAd } from './ads';
+import { showAd, titleAds, restAd, panelAd } from './ads';
 import { TYPES, WType, NICK_A, NICK_B, nickName, compat, Meet, eul } from './types';
 import { readInvite, inviteLink, runQuiz, showResult, composeCard, share, savePicture, sceneLine, callName, cleanName, Invite, Pair } from './quiz';
 import { buildLife } from './life';
@@ -244,7 +244,7 @@ function syncPanel() {
   ($('#hour') as HTMLInputElement).value = String(hour);
   ($('#vol') as HTMLInputElement).value = String(Math.round(save.volume * 100)); $('#volOut').textContent = String(Math.round(save.volume * 100));
 }
-function togglePanel() { const p = $('#timePanel'); p.hidden = !p.hidden; if (!p.hidden) syncPanel(); }
+function togglePanel() { const p = $('#timePanel'); p.hidden = !p.hidden; if (!p.hidden) { syncPanel(); panelAd('adSet'); } }
 function toggleSound() { setSound(!soundOn()); save.sound = soundOn(); store(); $('#soundBtn').setAttribute('aria-pressed', String(soundOn())); }
 function setSeason(s: Season) { season = s; flora.setSeason(s); world.ground.paint(s); food.setSeason(s); store(); syncPanel(); }
 function setWeather(w: Weather) { weather = w; store(); syncPanel(); }
@@ -712,7 +712,7 @@ $('#noticeGo').addEventListener('click', () => { const f = noticeAct; hideNotice
 $('#noticeX').addEventListener('click', hideNotice);
 
 // ---- 벗 목록: friends from links I opened and those who came through mine, with how we suit and where we meet
-function openFriends() { if (screen !== 'walk') return; $('#timePanel').hidden = true; toggleGreet(false); syncName(); renderFriends(); $('#friendsPanel').hidden = false; }
+function openFriends() { if (screen !== 'walk') return; $('#timePanel').hidden = true; toggleGreet(false); syncName(); renderFriends(); $('#friendsPanel').hidden = false; panelAd('adFriends'); }
 function renderFriends() {
   const me = TYPES[save.type];
   $('#fMe').textContent = me ? `나의 산수 유형 · ${me.name}` : '나의 산수 유형을 알아보면 벗과의 궁합이 나와요';
