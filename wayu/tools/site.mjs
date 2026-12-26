@@ -120,7 +120,7 @@ dl.words{display:grid;grid-template-columns:auto 1fr;gap:2px 12px;font-size:15px
 dl.words dt{font-weight:700}dl.words dd{margin:0;color:var(--ink2)}
 .note{font-size:15px;color:var(--ink2);background:rgba(255,255,255,.3);border:1px dashed var(--line);border-radius:4px;padding:8px 12px}
 .pn{display:flex;justify-content:space-between;gap:12px;margin-top:28px;font-size:15px}
-.ad{margin:30px 0 0;text-align:center}.ad small{display:block;font-size:11px;letter-spacing:.2em}.ad[hidden]{display:none}.pg{margin:34px 0}
+.pg>div{width:fit-content;margin:0 auto}.ad{margin:30px 0 0;text-align:center}.ad small{display:block;font-size:11px;letter-spacing:.2em}.ad[hidden]{display:none}.pg{margin:34px 0}
 footer{border-top:1px solid var(--line);background:var(--paper2);font-size:14px;color:var(--mute)}
 footer .in{max-width:760px;margin:0 auto;padding:16px 18px;display:flex;flex-wrap:wrap;gap:6px 16px}
 footer a{color:var(--ink2)}

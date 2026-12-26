@@ -324,17 +324,21 @@ kbd{font-family:var(--f-body);font-size:11px;color:var(--ink);background:var(--p
 .adRest{position:absolute;left:0;right:0;top:max(60px,calc(env(safe-area-inset-top,0px) + 52px));margin:0 auto;min-height:0;pointer-events:auto}
 .adRest small{width:max-content;margin:0 auto 3px;padding:0 6px 0 8px;background:var(--glass);border-radius:8px;color:var(--ink2);visibility:hidden}
 .restAd .adRest small{visibility:visible}
-.restAd .notice{top:calc(max(60px,env(safe-area-inset-top,0px) + 52px) + 84px)}
+.restAd .notice{top:calc(max(60px,env(safe-area-inset-top,0px) + 52px) + var(--ra,72px) + 12px)}
 .restAd .toast{top:30%}
-@media (max-width:700px){.restAd .poem{top:calc(max(60px,env(safe-area-inset-top,0px) + 52px) + 84px)}}
-@media (min-width:800px){.restAd .notice{top:190px}}
-@media (max-height:520px){.adRest{top:6px}.restAd .notice{top:86px}}
+@media (max-width:700px){.restAd .poem{top:calc(max(60px,env(safe-area-inset-top,0px) + 52px) + var(--ra,72px) + 12px)}}
+@media (max-height:520px){.adRest{top:6px}.restAd .notice{top:calc(var(--ra,72px) + 16px)}.restAd .toast{top:36%}}
+#adCheck{position:fixed;left:6px;bottom:6px;z-index:99;max-width:70vw;padding:6px 10px;background:#fff;color:#111;font:12px/1.5 sans-serif;white-space:pre-line;border:1px solid #111;pointer-events:none}
 .readType{align-self:flex-start;font-size:14px;color:var(--seal);text-underline-offset:3px}
 /* ads in the settings and the friends' list: at the foot, set apart from the buttons, and in sight without scrolling */
 .adPanel{flex:none;width:auto;max-width:none;margin:6px -14px -12px;padding:8px 0;min-height:0;border-top:1px solid var(--line);background:var(--paper);position:sticky;bottom:-12px;z-index:1}
 .adPanel small{margin:0 0 3px}.fpanel .adPanel{margin:4px -12px -10px}
-.panel:has(#adSet:not([hidden])){max-height:calc(100% - 100px)}
+.panel:has(#adSet:not([hidden])){max-height:calc(100% - 70px)}
 @media (max-height:520px){.adPanel{display:none}}
 /* on a phone the settings reach down to the buttons below: those step aside until it is closed */
 @media (max-width:700px){.hud:has(#timePanel:not([hidden]) #adSet:not([hidden])) :is(.prompt,.acts,.greetBtn){opacity:0;pointer-events:none}}
 @media (max-height:520px){.hud:has(#timePanel:not([hidden])) :is(.prompt,.acts,.greetBtn){opacity:0;pointer-events:none}}
+/* their banner is as wide as its own picture: keep it in the middle of the box */
+.adbox>div{width:fit-content;margin:0 auto}
+/* a poem being written waits behind an opened panel */
+#app:has(#timePanel:not([hidden]),#friendsPanel:not([hidden])) .poem{opacity:0}
