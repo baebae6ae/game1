@@ -327,7 +327,7 @@ kbd{font-family:var(--f-body);font-size:11px;color:var(--ink);background:var(--p
 .restAd .notice{top:calc(max(60px,env(safe-area-inset-top,0px) + 52px) + var(--ra,72px) + 12px)}
 .restAd .toast{top:30%}
 @media (max-width:700px){.restAd .poem{top:calc(max(60px,env(safe-area-inset-top,0px) + 52px) + var(--ra,72px) + 12px)}}
-@media (max-height:520px){.adRest{top:6px}.restAd .notice{top:calc(var(--ra,72px) + 16px)}.restAd .toast{top:36%}}
+@media (max-height:520px){.adRest{top:52px;left:max(14px,env(safe-area-inset-left,0px));right:auto}.restAd .notice{top:calc(var(--ra,72px) + 60px)}.restAd .toast{top:36%}}
 #adCheck{position:fixed;left:6px;bottom:6px;z-index:99;max-width:70vw;padding:6px 10px;background:#fff;color:#111;font:12px/1.5 sans-serif;white-space:pre-line;border:1px solid #111;pointer-events:none}
 .readType{align-self:flex-start;font-size:14px;color:var(--seal);text-underline-offset:3px}
 /* ads in the settings and the friends' list: at the foot, set apart from the buttons, and in sight without scrolling */
