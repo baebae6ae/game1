@@ -19,7 +19,7 @@ for (let i = 0; i < 12; i++) {
 <meta property="og:site_name" content="와유 臥遊">
 <meta property="og:title" content="${esc(title)}">
 <meta property="og:description" content="${esc(desc)}">
-<meta property="og:image" content="${SITE}og/t${i}.jpg">
+<meta property="og:image" content="${SITE}og/t${i}.jpg?v=2">
 <meta property="og:image:width" content="1200"><meta property="og:image:height" content="630">
 <meta property="og:url" content="${SITE}t/${i}/">
 <meta name="twitter:card" content="summary_large_image">

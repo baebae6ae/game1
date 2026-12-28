@@ -283,16 +283,16 @@ document.addEventListener('click', e => {
   else if (a === 'toFriend') { toggleGreet(false); toFriend(); }
   else if (a === 'retake') beginQuiz();
   else if (a === 'enter') enterFromResult();
-  else if (a === 'shareType') inviteFriends(true);
+  else if (a === 'shareType') inviteFriends();
   else if (a === 'invite') {
     // from the greeting panel with no name yet: offer the name field once, right before sending
     const fromGreet = !!b.closest('#greet'); toggleGreet(false); $('#friendsPanel').hidden = true;
-    if (fromGreet && !save.name && !save.askedName) { syncName(); $('#askName').hidden = false; } else inviteFriends(false);
+    if (fromGreet && !save.name && !save.askedName) { syncName(); $('#askName').hidden = false; } else inviteFriends();
   }
-  else if (a === 'askSend') { const box = $('#askName').querySelector('input') as HTMLInputElement; save.name = cleanName(box.value); save.askedName = true; store(); syncName(); $('#askName').hidden = true; inviteFriends(false); }
+  else if (a === 'askSend') { const box = $('#askName').querySelector('input') as HTMLInputElement; save.name = cleanName(box.value); save.askedName = true; store(); syncName(); $('#askName').hidden = true; inviteFriends(); }
   else if (a === 'askClose') { $('#askName').hidden = true; }
   else if (a === 'toPublic') { toggleGreet(false); if (inFriend) leaveFriend('모두의 고원으로 왔다'); }
-  else if (a === 'saveCard') cardWanted = 'save';
+  else if (a === 'saveCard') cardWanted = true;
   else if (a === 'renick') { LOOK.na = Math.floor(Math.random() * NICK_A.length); LOOK.nb = Math.floor(Math.random() * NICK_B.length); try { localStorage.setItem('wayu.look', JSON.stringify({ robe: LOOK.robe, sash: LOOK.sash, na: LOOK.na, nb: LOOK.nb })); } catch { /* blocked */ } $('#myNick').textContent = nickName(LOOK.na, LOOK.nb);
  net.renick(); watch.refresh(); if (!$('#friendsPanel').hidden) renderFriends(); }
 });
@@ -441,7 +441,7 @@ function frame(now: number) {
   guard(tick);
   guard(() => post.render(scene, camera));
   if (pendingPhoto) { pendingPhoto = false; guard(photo); }
-  if (cardWanted) { const w = cardWanted; cardWanted = null; guard(() => { void cardReady(w, cardShot()); }); }
+  if (cardWanted) { cardWanted = false; guard(() => { void cardReady(cardShot()); }); }
 }
 let tickCount = 0, lastIx = 0, lastIz = 0;
 function tick() {
@@ -600,7 +600,7 @@ function homeSpot() {
 const invite: Invite | null = readInvite();
 if (invite) { rememberFriend(invite); net.relabel(); }
 let resultType: WType | null = null, resultSpot: { x: number; z: number } | null = null, resultPair: Pair | null = null;
-let cardWanted: 'save' | 'share' | null = null, shareAfterCard: { url: string; text: string } | null = null;
+let cardWanted = false;
 whenFriendRoomFull(() => { inFriend = ''; toast('', '벗의 고원이 가득 차서 모두의 고원으로 왔다', 3000); });
 
 // ------------------------------------------------------------ friends: whose highlands I hold links to, who is there now, who came by
@@ -960,17 +960,16 @@ function enterFromResult() {
   // one quiet line: whose landscape, and what it is
   if (meet && resultPair) toast(meet.name, `${resultPair.with} 님과 나의 풍경`, 3600); else toast(sceneLine(t), `${t.name}의 풍경`, 3600);
 }
-/** share an invitation; from the result card it carries the picture too. Sharing also moves me to my own friends'
+/** share an invitation. Sharing also moves me to my own friends'
  *  highland so whoever opens the link finds me there. */
 /** the friends' highland my links lead to: the one I came to through a link, or the one I am in with friends right
  *  now, or else my own */
 const myRoom = () => invite ? invite.code : inFriend && net.count > 0 ? inFriend : save.code;
-function inviteFriends(withCard: boolean) {
+function inviteFriends() {
   const url = inviteLink(myRoom(), save.type >= 0 ? save.type : null, LOOK.na, LOOK.nb, save.name);
   const me = TYPES[save.type];
   const text = me ? `나는 「${me.name}」래. 너는 어떤 풍경이야? 와유에서 같이 거닐자` : '와유에서 같이 거닐자. 너는 어떤 풍경이야?';
-  if (withCard && resultType) { shareAfterCard = { url, text }; cardWanted = 'share'; }
-  else void share(url, text).then(r => afterShare(r));
+  void share(url, text).then(r => afterShare(r));
 }
 function afterShare(r: string) {
   if (r === 'cancelled') return;
@@ -1021,12 +1020,10 @@ function cardShot() {
   post.render(scene, camera);
   return out;
 }
-async function cardReady(what: 'save' | 'share', shot: HTMLCanvasElement) {
+async function cardReady(shot: HTMLCanvasElement) {
   if (!resultType) return;
   const t = resultType; await fontsFor(t.name + t.line + t.seal + sceneLine(t) + t.keys.join('#') + '나의 산수 유형와유臥遊 너는 어떤 풍경이야?·님과 나●○둘이 만나는 풍경내가 남기는 흔적' + traceKind(t.id).name + (resultPair ? resultPair.with + resultPair.title + resultPair.meet.name : ''));
-  const card = composeCard(resultType, shot, resultPair);
-  if (what === 'save') { savePicture(card); toast('畵', '결과 그림을 저장했다', 1800); }
-  else if (shareAfterCard) { const s2 = shareAfterCard; shareAfterCard = null; void share(s2.url, s2.text, card).then(r => afterShare(r)); }
+  savePicture(composeCard(resultType, shot, resultPair)); toast('畵', '결과 그림을 저장했다', 1800);
 }
 function startSound() {
   setVolume(save.volume); const heard = initAudio(); setSound(save.sound); setMusic(save.music); $('#soundBtn').setAttribute('aria-pressed', String(save.sound && heard));

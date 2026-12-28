@@ -92,17 +92,17 @@ export function composeCard(t: WType, scene: HTMLCanvasElement, pair: Pair | nul
   g.save(); g.beginPath(); g.rect(0, 0, W, PH); g.clip(); g.drawImage(scene, (W - dw) / 2, (PH - dh) / 2, dw, dh); g.restore();
   const fade = g.createLinearGradient(0, PH - 160, 0, PH); fade.addColorStop(0, 'rgba(235,227,209,0)'); fade.addColorStop(1, 'rgba(235,227,209,1)'); g.fillStyle = fade; g.fillRect(0, PH - 160, W, 160);
   const ink = '#1b1820', seal = '#b3262b';
-  g.textAlign = 'left'; g.fillStyle = '#6d6676'; g.font = '30px "Gowun Batang", serif'; g.fillText('나의 산수 유형', 80, PH + 30);
-  g.fillStyle = ink; g.font = '108px "Nanum Brush Script", serif'; g.fillText(t.name, 80, PH + 140);
-  g.fillStyle = '#4a4552'; g.font = '36px "Gowun Batang", serif'; g.fillText(t.line, 84, PH + 200);
-  g.fillText(sceneLine(t), 84, PH + 255);
-  g.fillStyle = seal; g.font = '700 34px "Gowun Batang", serif'; g.fillText(t.keys.map(k => '#' + k).join('  '), 84, PH + 312);
+  g.textAlign = 'left'; g.fillStyle = '#6d6676'; g.font = '30px "Gowun Batang", serif'; g.fillText('나의 산수 유형', 80, PH + 14);
+  g.fillStyle = ink; g.font = '108px "Nanum Brush Script", serif'; g.fillText(t.name, 80, PH + 122);   // the brush letters hang well below their line
+  g.fillStyle = '#4a4552'; g.font = '36px "Gowun Batang", serif'; g.fillText(t.line, 84, PH + 210);
+  g.fillText(sceneLine(t), 84, PH + 264);
+  g.fillStyle = seal; g.font = '700 34px "Gowun Batang", serif'; g.fillText(t.keys.map(k => '#' + k).join('  '), 84, PH + 320);
   if (pair) {
-    g.fillStyle = '#6d6676'; g.font = '30px "Gowun Batang", serif'; g.fillText(`${pair.with} 님과 나`, 84, PH + 375);
-    g.fillStyle = ink; g.font = '66px "Nanum Brush Script", serif'; g.fillText(pair.title, 82, PH + 440);
+    g.fillStyle = '#6d6676'; g.font = '30px "Gowun Batang", serif'; g.fillText(`${pair.with} 님과 나`, 84, PH + 374);
+    g.fillStyle = ink; g.font = '66px "Nanum Brush Script", serif'; g.fillText(pair.title, 82, PH + 430);
     const tw = g.measureText(pair.title).width;
-    g.fillStyle = seal; g.font = '30px "Gowun Batang", serif'; g.fillText('●'.repeat(pair.tier + 1) + '○'.repeat(4 - pair.tier), 82 + tw + 24, PH + 432);
-    g.fillStyle = '#4a4552'; g.font = '28px "Gowun Batang", serif'; g.fillText(`둘이 만나는 풍경 · ${pair.meet.name}`, 84, PH + 490, W - 170);
+    g.fillStyle = seal; g.font = '30px "Gowun Batang", serif'; g.fillText('●'.repeat(pair.tier + 1) + '○'.repeat(4 - pair.tier), 82 + tw + 24, PH + 422);
+    g.fillStyle = '#4a4552'; g.font = '28px "Gowun Batang", serif'; g.fillText(`둘이 만나는 풍경 · ${pair.meet.name}`, 84, PH + 488, W - 170);
   }
   // the trace this type leaves, under the seal
   g.textAlign = 'right'; g.fillStyle = '#6d6676'; g.font = '24px "Gowun Batang", serif'; g.fillText('내가 남기는 흔적', W - 80, PH + 282);
@@ -114,13 +114,9 @@ export function composeCard(t: WType, scene: HTMLCanvasElement, pair: Pair | nul
   return c;
 }
 
-/** share a link (and the picture where the phone allows it); falls back to copying the link */
-export async function share(url: string, text: string, picture?: HTMLCanvasElement) {
+/** share a link; falls back to copying it. No picture goes along: chat apps draw the type's own card from the link */
+export async function share(url: string, text: string) {
   try {
-    if (picture && navigator.canShare) {
-      const blob: Blob | null = await new Promise(r => picture.toBlob(r, 'image/png'));
-      if (blob) { const file = new File([blob], '와유-나의-산수-유형.png', { type: 'image/png' }); if (navigator.canShare({ files: [file] })) { await navigator.share({ files: [file], text: `${text}\n${url}`, title: '와유' }); return 'shared'; } }
-    }
     if (navigator.share) { await navigator.share({ title: '와유', text, url }); return 'shared'; }
   } catch (e) { if ((e as Error)?.name === 'AbortError') return 'cancelled'; }
   try { await navigator.clipboard.writeText(`${text}\n${url}`); return 'copied'; } catch { /* no clipboard */ }

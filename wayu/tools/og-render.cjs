@@ -26,7 +26,7 @@ const OUT = path.join(__dirname, '../public/og/'), DATA = path.join(__dirname, '
       const W = 1200, H = 630, c = document.createElement('canvas'); c.width = W; c.height = H; const g = c.getContext('2d');
       g.drawImage(img, 0, 0, W, H);
       // a wash of paper on the left for the words
-      const gr = g.createLinearGradient(0, 0, W * .62, 0); gr.addColorStop(0, 'rgba(235,227,209,.95)'); gr.addColorStop(.7, 'rgba(235,227,209,.75)'); gr.addColorStop(1, 'rgba(235,227,209,0)');
+      const gr = g.createLinearGradient(0, 0, W * .7, 0); gr.addColorStop(0, 'rgba(235,227,209,.96)'); gr.addColorStop(.74, 'rgba(235,227,209,.88)'); gr.addColorStop(1, 'rgba(235,227,209,0)');
       g.fillStyle = gr; g.fillRect(0, 0, W, H);
       const ink = '#1b1820', seal = '#b3262b';
       const stamp = (chars, x, y, s) => { g.fillStyle = seal; g.fillRect(x, y, s * 1.2, s * 1.2 * chars.length + s * .3); g.fillStyle = '#f2ead6'; g.font = `700 ${s}px "Gowun Batang", serif`; g.textAlign = 'center'; [...chars].forEach((ch, i) => g.fillText(ch, x + s * .6, y + s * 1.08 + i * s * 1.2)); g.textAlign = 'left'; };
@@ -38,10 +38,10 @@ const OUT = path.join(__dirname, '../public/og/'), DATA = path.join(__dirname, '
         g.fillStyle = '#6d6676'; g.font = '26px "Gowun Batang", serif'; g.fillText('수묵화 속을 함께 거니는 산책', 82, 540);
       } else {
         stamp(info.seal, 70, 70, 52);
-        g.fillStyle = '#6d6676'; g.font = '30px "Gowun Batang", serif'; g.fillText('나의 산수 유형', 160, 105);
+        g.fillStyle = '#6d6676'; g.font = '30px "Gowun Batang", serif'; g.fillText('나의 산수 유형', 160, 98);
         g.fillStyle = ink; let fs = 96; g.font = `${fs}px "Nanum Brush Script", serif`; while (g.measureText(info.name).width > 600 && fs > 60) { fs -= 4; g.font = `${fs}px "Nanum Brush Script", serif`; }
-        g.fillText(info.name, 160, 200);
-        g.fillStyle = '#4a4552'; g.font = '34px "Gowun Batang", serif'; g.fillText(info.line, 164, 262); g.fillText(info.scene, 164, 312);
+        g.fillText(info.name, 160, 188);
+        g.fillStyle = '#4a4552'; g.font = '34px "Gowun Batang", serif'; g.fillText(info.line, 164, 274); g.fillText(info.scene, 164, 326);
         g.fillStyle = seal; g.font = '64px "Nanum Brush Script", serif'; g.fillText('너는 어떤 풍경이야?', 160, 450);
         g.fillStyle = '#6d6676'; g.font = '26px "Gowun Batang", serif'; g.fillText('와유 臥遊 · 나의 산수 유형 알아보고 함께 거닐기', 164, 540);
       }
