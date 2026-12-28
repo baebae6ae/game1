@@ -23,10 +23,10 @@ export function readInvite(): Invite | null {
   const t = parseInt(q.get('t') || '', 10), n = (q.get('n') || '').split('.').map(x => parseInt(x, 10));
   return { code, type: TYPES[t] || null, na: Number.isInteger(n[0]) && n[0] >= 0 ? n[0] : 0, nb: Number.isInteger(n[1]) && n[1] >= 0 ? n[1] : 0, name: cleanName(q.get('w') || '') };
 }
-/** With a type, the link goes through a tiny page of that type (t/<n>/) whose link preview shows the type's own
+/** With a type, the link goes through a tiny page of that type (i/<n>/; older links use t/<n>/) whose link preview shows the type's own
  *  picture and title; it forwards straight on to the game with the same invitation. */
 export function inviteLink(code: string, type: number | null, na: number, nb: number, name = '') {
-  const u = new URL(type !== null && type >= 0 ? `t/${type}/` : './', new URL('./', location.href)); u.search = ''; u.hash = '';
+  const u = new URL(type !== null && type >= 0 ? `i/${type}/` : './', new URL('./', location.href)); u.search = ''; u.hash = '';
   u.searchParams.set('m', code); if (type !== null && type >= 0) u.searchParams.set('t', String(type)); u.searchParams.set('n', `${na}.${nb}`);
   const w = cleanName(name); if (w) u.searchParams.set('w', w);
   return u.toString();
@@ -114,12 +114,13 @@ export function composeCard(t: WType, scene: HTMLCanvasElement, pair: Pair | nul
   return c;
 }
 
-/** share a link; falls back to copying it. No picture goes along: chat apps draw the type's own card from the link */
-export async function share(url: string, text: string) {
+/** share a link; falls back to copying it. The link goes alone, with no words or picture: chat apps draw the card from
+ *  it, and KakaoTalk would send any words as a second message saying the same thing under the card */
+export async function share(url: string) {
   try {
-    if (navigator.share) { await navigator.share({ title: '와유', text, url }); return 'shared'; }
+    if (navigator.share) { await navigator.share({ url }); return 'shared'; }
   } catch (e) { if ((e as Error)?.name === 'AbortError') return 'cancelled'; }
-  try { await navigator.clipboard.writeText(`${text}\n${url}`); return 'copied'; } catch { /* no clipboard */ }
+  try { await navigator.clipboard.writeText(url); return 'copied'; } catch { /* no clipboard */ }
   prompt('이 링크를 복사해서 보내세요', url); return 'shown';
 }
 export function savePicture(c: HTMLCanvasElement) { const a = document.createElement('a'); a.download = '와유-나의-산수-유형.png'; a.href = c.toDataURL('image/png'); a.click(); }

@@ -967,9 +967,7 @@ function enterFromResult() {
 const myRoom = () => invite ? invite.code : inFriend && net.count > 0 ? inFriend : save.code;
 function inviteFriends() {
   const url = inviteLink(myRoom(), save.type >= 0 ? save.type : null, LOOK.na, LOOK.nb, save.name);
-  const me = TYPES[save.type];
-  const text = me ? `나는 「${me.name}」래. 너는 어떤 풍경이야? 와유에서 같이 거닐자` : '와유에서 같이 거닐자. 너는 어떤 풍경이야?';
-  void share(url, text).then(r => afterShare(r));
+  void share(url).then(r => afterShare(r));
 }
 function afterShare(r: string) {
   if (r === 'cancelled') return;

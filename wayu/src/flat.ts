@@ -56,6 +56,6 @@ document.addEventListener('click', e => {
   else if (a === 'saveCard' && shown) card(shown).then(savePicture).catch(() => toast('그림을 저장하지 못했어요'));
   else if (a === 'shareType' && shown) {
     const url = inviteLink(invite ? invite.code : save.code, shown.id, look.na, look.nb, cleanName(nameBox.value));
-    void share(url, `나는 「${shown.name}」래. 너는 어떤 풍경이야? 와유에서 같이 거닐자`).then(r => { if (r === 'copied') toast('링크를 복사했어요. 벗에게 붙여 보내세요'); });
+    void share(url).then(r => { if (r === 'copied') toast('링크를 복사했어요. 벗에게 붙여 보내세요'); });
   }
 });
