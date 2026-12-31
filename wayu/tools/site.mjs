@@ -1,5 +1,5 @@
 // Writes 와유's reading pages, all plain HTML beside the game so people (and search engines and ad reviewers) can read
-// them: 소개, 즐기는 법, 고원 안내 (a map and every named place), the twelve 산수 유형, a reading of every 시조 in the
+// them: 소개, 즐기는 법, 고원 안내 (a map and every named place), the twelve 쉼 유형, a reading of every 시조 in the
 // game, a few essays, the privacy policy, plus sitemap.xml, robots.txt and ads.txt.
 // Every page shares one header menu and one footer. Ads (once approved) sit only at the end of a page's own content,
 // never on the game's menu screens.
@@ -38,20 +38,19 @@ function midAd(body) {
 // ---- the game's own data (types, compatibility, poems), bundled for node
 const tmp = new URL('./.data.mjs', import.meta.url).pathname;
 buildSync({ stdin: { contents: "export * from '../src/types.ts'; export { SIJO } from '../src/poems.ts'; export { PAVS, PATHS, SPOT, BRIDGE, GROVE, HUT, FIELD, LAKE, KNOLL, HILL, FLOWER, rx, edgeR } from '../src/terrain.ts';", resolveDir: new URL('.', import.meta.url).pathname, loader: 'ts' }, bundle: true, format: 'esm', platform: 'node', outfile: tmp, logLevel: 'error' });
-const { TYPES, TRACE_KINDS, compat, SEASON_K, WEATHER_K, hourK, SIJO, PAVS, PATHS, SPOT, BRIDGE, GROVE, HUT, FIELD, LAKE, KNOLL, HILL, FLOWER, rx, edgeR } = await import(tmp + '?' + Date.now());
+const { TYPES, TRACE_KINDS, compat, bestWith, farFrom, SEASON_K, WEATHER_K, hourK, SIJO, PAVS, PATHS, SPOT, BRIDGE, GROVE, HUT, FIELD, LAKE, KNOLL, HILL, FLOWER, rx, edgeR } = await import(tmp + '?' + Date.now());
 rmSync(tmp);
 
 const esc = s => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 const ACT_K = { look: '풍경 바라보기', tea: '차 한 잔', zither: '거문고 타기', poem: '시 한 수 읊기', book: '책 읽기', nap: '낮잠' };
 const sceneLine = t => `${SEASON_K[t.season]} ${hourK(t.hour)} · ${WEATHER_K[t.weather]} · ${t.place}`;
-const stars = n => '●'.repeat(n + 1) + '○'.repeat(4 - n);
 const SEASON_PAGES = [['spring', '봄'], ['summer', '여름'], ['autumn', '가을'], ['winter', '겨울'], ['any', '사철']];
 const sijoPage = s => s.season || 'any';
 const pages = [];   // for the sitemap
 
 // ---- what to read next, at the foot of a page: [title, a line, picture]
 const READ = {
-  '/places/': ['고원 안내', '안내도와 이름 붙은 열세 곳', '/places/bridge.jpg'], '/types/': ['나의 산수 유형', '열두 유형의 하루와 궁합', '/og/t3.jpg'], '/guide/': ['즐기는 법', '걷고, 앉고, 벗을 부르는 법', '/places/ferry.jpg'],
+  '/places/': ['고원 안내', '안내도와 이름 붙은 열세 곳', '/places/bridge.jpg'], '/types/': ['나는 어떻게 쉬는 사람일까', '열두 쉼 유형과 벗과의 궁합', '/og/t3.jpg?v=3'], '/guide/': ['즐기는 법', '걷고, 앉고, 벗을 부르는 법', '/places/ferry.jpg'],
   '/sijo/spring/': ['봄의 시조', '꽃과 달, 새벽 종달새', '/home/spring.jpg'], '/sijo/summer/': ['여름의 시조', '초당의 한가로움과 맑은 물', '/home/summer.jpg'], '/sijo/autumn/': ['가을의 시조', '빈 배와 달빛', '/home/autumn.jpg'], '/sijo/winter/': ['겨울의 시조', '눈 속의 소나무', '/home/winter.jpg'], '/sijo/any/': ['사철의 시조', '어느 계절에나 어울리는 노래', '/places/pine.jpg'],
   '/story/wayu/': ['누워서 노니는 산수', '와유라는 이름의 유래', '/places/north.jpg'], '/story/sansuhwa/': ['산수화를 보는 법', '천천히 걸어 들어가는 그림', '/places/falls.jpg'], '/story/jeongja/': ['정자에 앉아 노는 법', '시와 차, 거문고', '/places/lakeside.jpg'], '/story/meokgeori/': ['길에서 만나는 먹거리', '화전부터 군밤까지', '/places/field.jpg'], '/story/notes/': ['와유를 만들며', '목표도 점수도 없는 까닭', '/places/hut.jpg'],
 };
@@ -63,7 +62,7 @@ const NEXT = {
 const readOn = path => NEXT[path] ? `<nav class="on" aria-label="이어서 읽기"><h2>이어서 읽기</h2><ul class="cards">${NEXT[path].map(p => { const [t, l, img] = READ[p]; return `<li><a href="${p}"><img src="${img}" alt="" loading="lazy" width="960" height="600"><b>${t}</b><span>${l}</span></a></li>`; }).join('')}</ul></nav>` : '';
 
 // ---- one page
-const NAV = [['/', '와유'], ['/places/', '고원 안내'], ['/types/', '산수 유형'], ['/sijo/', '시조'], ['/story/', '이야기'], ['/guide/', '즐기는 법'], ['/about/', '소개']];
+const NAV = [['/', '와유'], ['/places/', '고원 안내'], ['/types/', '쉼 유형'], ['/sijo/', '시조'], ['/story/', '이야기'], ['/guide/', '즐기는 법'], ['/about/', '소개']];
 function page(path, title, desc, body, { ad = true, image = '/og/wayu.jpg', crumbs = [] } = {}) {
   const url = SITE + path;
   pages.push(path);
@@ -140,30 +139,33 @@ ${readOn(path)}
   mkdirSync(dir, { recursive: true }); writeFileSync(dir + 'index.html', html);
 }
 const P = paras => paras.map(t => `<p>${esc(t)}</p>`).join('\n');
-const typeCard = t => `<li><a href="/types/#t${t.id}"><img src="/og/t${t.id}.jpg" alt="${esc(t.name)}의 풍경" loading="lazy" width="1200" height="630"><b>${esc(t.name)}</b><span>${esc(t.line)}</span><span class="mute">${esc(sceneLine(t))}</span></a></li>`;
+const typeCard = t => `<li><a href="/types/#t${t.id}"><img src="/og/t${t.id}.jpg?v=3" alt="${esc(t.name)}의 풍경" loading="lazy" width="1200" height="630"><b>${esc(t.name)}</b><span>${esc(t.line)}</span><span class="mute">${esc(sceneLine(t))}</span></a></li>`;
 
-// ---- 산수 유형: one page for each, and an index
-page('/types/', '나의 산수 유형 12가지 · 와유', '와유의 산수 유형 열두 가지를 소개해요. 좋아하는 계절과 시간, 장소, 남기는 흔적, 다른 유형과의 궁합까지 볼 수 있어요.', `
-<h1>나의 산수 유형</h1>
-<p class="lead">어느 계절, 어느 시간, 어떤 풍경 속에 있을 때 가장 마음이 편한가요? 와유의 산수 유형은 그 답으로 사람을 열두 가지 풍경에 비유해요.</p>
-<p>와유에서 여덟 가지 가벼운 질문에 답하면 열두 유형 가운데 하나가 나와요. 유형마다 좋아하는 계절과 시간, 날씨, 머물고 싶은 장소가 있고, 차림새와 고원에 남기는 흔적도 달라요. 테스트는 정답이 있는 시험이 아니라 지금의 나를 한 폭의 산수화로 그려 보는 놀이예요.</p>
-<p>결과를 벗에게 보내면 벗도 자기 유형을 알아볼 수 있어요. 두 유형이 만나면 서로 얼마나 잘 맞는지와 함께, 두 사람의 풍경을 섞은 "둘이 만나는 풍경"이 나와요. 아래에서 열두 유형을 하나씩 읽어 보세요.</p>
-<a class="go" href="/">와유에서 내 유형 알아보기</a>
+// ---- 쉼 유형: one page for each, and an index
+page('/types/', '나는 어떻게 쉬는 사람일까? 쉼 유형 12가지 · 와유', '약속이 취소되면 신나는 서생부터 쉬는 법을 까먹은 고수까지, 와유의 쉼 유형 열두 가지를 소개해요. 쉬는 날의 버릇, 필요한 쉼의 풍경, 벗과의 궁합을 읽어 보세요.', `
+<h1>나는 어떻게 쉬는 사람일까</h1>
+<p class="lead">분명히 쉬었는데 왜 더 피곤할까요? 사람마다 쉬는 방식이 다르고, 필요한 쉼도 다르기 때문인지 몰라요.</p>
+<p>누구는 약속이 취소되면 속으로 만세를 부르고, 누구는 바로 다른 친구에게 전화해요. 누구는 쉬러 가서 이만 보를 걷고, 누구는 가만히 있으면 오히려 불안해져요. 와유의 쉼 유형은 쉬는 날의 여덟 장면으로 이런 버릇을 알아보고, 열두 나그네 가운데 하나로 그려 주는 놀이예요. 정답이 있는 시험도, 심리 검사도 아니에요.</p>
+<p>결과에는 그 사람에게 필요한 쉼의 풍경이 하나씩 딸려 있어요. 밤늦게까지 영상을 보는 몽상가에게는 화면 대신 반딧불이 떠다니는 나무다리를, 쉬는 법을 까먹은 고수에게는 눈 덮인 소나무 아래를 권해요. 그 풍경은 와유의 고원에서 직접 걸어 볼 수 있어요.</p>
+<a class="go" href="/">내 쉼 유형 알아보기</a>
 <ul class="toc">${TYPES.map(t => `<li><a href="#t${t.id}">${esc(t.name)}</a></li>`).join('')}</ul>
-${TYPES.map((t, i) => { const best = TYPES.filter(o => o.id !== t.id).map(o => ({ o, k: compat(t, o).tier })).sort((a, b) => b.k - a.k).slice(0, 3).map(r => r.o); return `<section id="t${i}">
+${TYPES.map((t, i) => { const near = bestWith(t), far = farFrom(t); return `<section id="t${i}">
 <h2>${esc(t.name)} <span class="seal">${t.seal}</span></h2>
 <p class="lead">${esc(t.line)}</p>
-<figure class="hero"><img src="/og/t${i}.jpg" alt="${esc(t.name)}의 풍경: ${esc(sceneLine(t))}" width="1200" height="630" loading="lazy"></figure>
+<p class="poem">“${esc(t.said)}”</p>
+<figure class="hero"><img src="/og/t${i}.jpg?v=3" alt="${esc(t.name)}의 풍경: ${esc(sceneLine(t))}" width="1200" height="630" loading="lazy"></figure>
 <p>${esc(t.desc)}</p>
 <p>${esc(TYPE_MORE[i].day)}</p>
 <p>${esc(TYPE_MORE[i].friends)}</p>
-<dl class="words"><dt>풍경</dt><dd><a href="/places/#${PLACES.find(p => p.name === t.place).id}">${esc(sceneLine(t))}</a></dd><dt>좋아하는 일</dt><dd>${esc(ACT_K[t.act])}</dd><dt>남기는 흔적</dt><dd>${esc(TRACE_KINDS[i].name)}</dd><dt>잘 맞는 벗</dt><dd>${best.map(o => `<a href="#t${o.id}">${esc(o.name)}</a>`).join(', ')}</dd></dl>
+<dl class="words"><dt>필요한 쉼</dt><dd>${esc(t.need)}</dd><dt>그 풍경</dt><dd><a href="/places/#${PLACES.find(p => p.name === t.place).id}">${esc(sceneLine(t))}</a></dd><dt>좋아하는 일</dt><dd>${esc(ACT_K[t.act])}</dd><dt>남기는 흔적</dt><dd>${esc(TRACE_KINDS[i].name)}</dd></dl>
+<h3>벗과 함께 쉬면</h3>
+<dl class="words">${[...near, far].map(o => { const c = compat(t, o); return `<dt><a href="#t${o.id}">${esc(o.nick)}</a></dt><dd>${esc(c.title)}. ${esc(c.text)}</dd>`; }).join('')}</dl>
 </section>`; }).join('\n')}
-<h2>흔적은 무엇인가요</h2>
-<p>이름 있는 장소에 앉아 쉬다 일어나면 그 자리에 내 유형의 흔적이 남아요. 링크로 이어진 벗은 고원에서 이 흔적을 발견하고, 누가 언제 무엇을 하다 갔는지 읽은 뒤 답례를 남길 수 있어요.</p>
 <h2>궁합은 어떻게 정해질까</h2>
-<p>두 유형의 궁합은 네 가지를 견주어 정해요. 좋아하는 시간대가 같은지, 물가·높은 곳·꽃길 가운데 끌리는 풍경이 같은지, 한 사람은 고요하고 한 사람은 활기찬지, 좋아하는 계절이 같은지예요. 닮은 점이 많을수록 쉽게 통하고, 고요한 사람과 활기찬 사람은 서로의 균형이 되어 준다고 보았어요. 와유에서는 어떤 두 유형이든 "보통 이상"의 좋은 사이로 나와요. 다름은 부딪힘이 아니라 서로에게 새 풍경을 보여 주는 일이라고 생각하기 때문이에요.</p>
-`, { crumbs: [['/', '와유'], [null, '산수 유형']] });
+<p>유형과 유형이 만나는 일흔여덟 가지 경우마다 짧은 장면을 하나씩 직접 써 두었어요. 쉬는 속도가 비슷하면 곁에 있기만 해도 편하고, 속도가 다르면 티격태격하는 이야깃거리가 생겨요. 어떤 두 사람이 만나도 나쁜 사이로는 나오지 않아요. 다르게 쉬는 벗은 내가 몰랐던 쉼을 보여 주는 사람이라고 생각하기 때문이에요.</p>
+<h2>흔적은 무엇인가요</h2>
+<p>이름 있는 장소에 앉아 쉬다 일어나면 그 자리에 내 유형의 흔적이 남아요. 링크로 이어진 벗은 고원에서 이 흔적과 함께 먹으로 그린 내 모습을 만나고, 곁에 앉아 쉬거나 한마디를 남길 수 있어요.</p>
+`, { crumbs: [['/', '와유'], [null, '쉼 유형']] });
 
 // ---- 고원 안내: a map drawn from the game's own terrain, and every named place with a picture taken there
 {
@@ -254,7 +256,7 @@ ${s.body.map(([h, t]) => `<h2>${esc(h)}</h2>\n<p>${esc(t)}</p>`).join('\n')}
 });
 
 // ---- 즐기는 법
-page('/guide/', '와유 즐기는 법 · 조작과 놀거리', '와유에서 걷고 둘러보는 법, 정자에 앉아 노는 법, 때와 날씨 바꾸기, 먹거리와 배, 그림 남기기, 산수 유형, 함께 거닐기와 흔적.', `
+page('/guide/', '와유 즐기는 법 · 조작과 놀거리', '와유에서 걷고 둘러보는 법, 정자에 앉아 노는 법, 때와 날씨 바꾸기, 먹거리와 배, 그림 남기기, 쉼 유형, 함께 거닐기와 흔적.', `
 <h1>즐기는 법</h1>
 <p class="lead">와유에는 해야 할 일이 없어요. 그래도 알아 두면 더 즐거운 것들을 정리했어요.</p>
 ${GUIDE.map(([h, t]) => `<h2>${esc(h)}</h2>\n<p>${esc(t)}</p>`).join('\n')}
@@ -262,7 +264,7 @@ ${GUIDE.map(([h, t]) => `<h2>${esc(h)}</h2>\n<p>${esc(t)}</p>`).join('\n')}
 `, { crumbs: [['/', '와유'], [null, '즐기는 법']] });
 
 // ---- 소개
-page('/about/', '와유 소개 · 누워서 노니는 산수', '와유는 수묵 산수화 속 구름 위 고원을 천천히 거니는 웹 산책이에요. 만든 뜻, 거닐 곳, 산수 유형, 함께 거닐기, 문의처.', `
+page('/about/', '와유 소개 · 누워서 노니는 산수', '와유는 수묵 산수화 속 구름 위 고원을 천천히 거니는 웹 산책이에요. 만든 뜻, 거닐 곳, 쉼 유형, 함께 거닐기, 문의처.', `
 <h1>와유 <span class="seal">臥<br>遊</span></h1>
 <p class="lead">누워서 노니는 산수</p>
 <p>옛사람들은 산수화를 방에 걸어 두고 누워서 그 그림 속을 거닐었어요. 이를 와유(臥遊)라고 해요. 와유는 그 마음을 빌려 와, 수묵화로 그린 구름 위 고원을 천천히 거니는 웹 산책으로 만들었어요. 설치나 회원 가입 없이 휴대폰과 컴퓨터의 브라우저에서 바로 열 수 있어요.</p>
@@ -271,11 +273,11 @@ page('/about/', '와유 소개 · 누워서 노니는 산수', '와유는 수묵
 <h2>거닐 곳</h2>
 <p>사방이 트인 고원 가장자리 벼랑에 서면 발아래로 구름바다가 깔리고, 구름 위로 먼 봉우리들이 겹겹이 솟아 있어요. 바위 언덕에서 떨어지는 폭포, 개울과 나무다리, 징검다리, 연꽃 피는 호수와 나룻배, 대숲과 천년송, 호숫가 초당, 그리고 언덕과 벼랑 끝에 놓인 일곱 채의 정자가 있어요.</p>
 <p>계절마다 풍경이 바뀌어요. 봄에는 진달래와 유채, 벚꽃길이 피고, 여름에는 수국과 메밀꽃, 연꽃과 반딧불이, 가을에는 코스모스와 억새, 단풍이, 겨울에는 눈 덮인 소나무 사이로 붉은 매화가 피어요. 새벽 안개, 한낮, 노을, 달밤, 비와 눈까지 시간과 날씨도 직접 고를 수 있어요.</p>
-<h2>나의 산수 유형</h2>
-<p>여덟 가지 질문에 답하면 열두 유형 가운데 나의 산수 유형이 나와요. 결과를 벗에게 보내면 둘의 궁합과 "둘이 만나는 풍경"을 볼 수 있어요. <a href="/types/">열두 유형 모두 보기</a></p>
+<h2>나의 쉼 유형</h2>
+<p>약속이 갑자기 취소됐을 때 드는 마음처럼, 쉬는 날의 여덟 장면으로 나는 어떻게 쉬는 사람인지 알아봐요. 결과를 벗에게 보내면 둘의 궁합과 "둘이 만나는 풍경"을 볼 수 있어요. <a href="/types/">열두 유형 모두 보기</a></p>
 <ul class="cards">${TYPES.slice(0, 4).map(typeCard).join('')}</ul>
 <h2>함께 거닐기</h2>
-<p>같은 고원에 들어온 다른 사람들이 작은 선비의 모습으로 보여요. 자유로운 채팅 대신 읍하기, 손 흔들기, 고개 숙이기와 정해진 몇 마디("좋은 날이오", "쉬어 가시오")로 인사를 나눠요. 벗이 고원에 오면 알림이 뜨고, 정자에 앉았다 간 자리에는 유형마다 다른 흔적이 남아 벗이 나중에 찾아볼 수 있어요.</p>
+<p>같은 고원에 들어온 다른 사람들이 작은 선비의 모습으로 보여요. 자유로운 채팅 대신 읍하기, 손 흔들기, 고개 숙이기와 정해진 몇 마디("좋은 날이오", "쉬어 가시오")로 인사를 나눠요. 벗이 고원에 오면 알림이 뜨고, 정자에 앉았다 간 자리에는 유형마다 다른 흔적이 남아요. 시간이 어긋나도 괜찮아요. 벗은 먹으로 그린 그림이 되어 쉬던 자리에 앉아 있고, 곁에 앉았다 가면 다음에 그 벗에게 전해져요.</p>
 <h2>더 읽을거리</h2>
 <p><a href="/places/">고원 안내</a> · <a href="/guide/">즐기는 법</a> · <a href="/sijo/">시조 해설</a> · <a href="/story/wayu/">와유라는 말의 유래</a> · <a href="/story/notes/">와유를 만들며</a></p>
 <h2>문의</h2>
@@ -287,17 +289,17 @@ page('/privacy/', '와유 개인정보처리방침', '와유(wayuwalk.com)의 �
 <h1>개인정보처리방침</h1>
 <p class="lead">와유(wayuwalk.com, 이하 "와유")는 이용자의 개인정보를 소중히 여깁니다. 와유는 회원 가입이나 로그인 없이 이용할 수 있으며, 이름·연락처·생년월일 같은 개인정보를 직접 수집하지 않습니다.</p>
 <h2>1. 이용자의 기기에만 저장되는 정보</h2>
-<p>다음 정보는 다음 방문 때 이어서 즐길 수 있도록 이용자의 브라우저 저장소(localStorage)에만 저장되며, 와유의 서버로 보내지지 않습니다: 마지막으로 있던 위치, 계절·시간·날씨·소리 등의 설정, 나의 산수 유형 결과, 무작위로 정해진 옷 색과 이름(정해진 단어 조합), 벗 초대용 짧은 코드, 직접 적은 "벗에게 불릴 이름", 알고 지내는 벗과 다녀간 벗의 목록. 브라우저의 사이트 데이터를 지우면 모두 삭제됩니다.</p>
+<p>다음 정보는 다음 방문 때 이어서 즐길 수 있도록 이용자의 브라우저 저장소(localStorage)에만 저장되며, 와유의 서버로 보내지지 않습니다: 마지막으로 있던 위치, 계절·시간·날씨·소리 등의 설정, 나의 쉼 유형 결과, 무작위로 정해진 옷 색과 이름(정해진 단어 조합), 벗 초대용 짧은 코드, 직접 적은 "벗에게 불릴 이름", 알고 지내는 벗과 다녀간 벗의 목록. 브라우저의 사이트 데이터를 지우면 모두 삭제됩니다.</p>
 <p>"벗에게 불릴 이름"을 적으면 그 이름은 이용자가 직접 보내는 초대 링크에 담겨 링크를 받은 벗의 화면에만 보이며, 와유의 서버로는 보내지지 않습니다.</p>
 <h2>2. 함께 거닐기에서 주고받는 정보</h2>
-<p>"함께 걷기"를 켜 두면, 같은 고원에 있는 다른 이용자에게 보여 주기 위해 다음 정보가 와유의 중계 서버(api.wayuwalk.com, Cloudflare에서 운영)를 거쳐 전달됩니다: 고원 안의 위치와 방향, 앉음·걷기 등의 자세, 고른 인사 몸짓과 정해진 문구의 번호, 옷 색, 이름 단어의 번호, 산수 유형 번호. 자유롭게 입력한 글은 주고받지 않습니다.</p>
+<p>"함께 걷기"를 켜 두면, 같은 고원에 있는 다른 이용자에게 보여 주기 위해 다음 정보가 와유의 중계 서버(api.wayuwalk.com, Cloudflare에서 운영)를 거쳐 전달됩니다: 고원 안의 위치와 방향, 앉음·걷기 등의 자세, 고른 인사 몸짓과 정해진 문구의 번호, 옷 색, 이름 단어의 번호, 쉼 유형 번호. 자유롭게 입력한 글은 주고받지 않습니다.</p>
 <p>벗에게 받은 초대 링크를 열어 두면, 다른 곳을 걷는 동안에도 그 벗의 고원에 지금 누가 있는지(이름 단어의 번호와 유형 번호)를 중계 서버를 통해 전해 듣습니다. 벗이 고원에 오면 알려 드리기 위해서입니다.</p>
-<p>중계 서버는 과도한 접속을 막기 위해 접속한 인터넷 주소(IP)를 접속해 있는 동안에만 메모리에서 확인하며, 접속이 끝나면 사라집니다. 서버에 보관되는 것은 다음 두 가지입니다. 첫째, 초대 링크로 벗의 고원에 다녀간 사람의 이름 단어 번호·유형 번호·다녀간 시각을 링크를 보낸 벗에게 "다녀간 벗"으로 보여 주기 위해 고원마다 최대 40개까지 보관하며, 45일이 지나면 지워집니다. 둘째, 벗의 고원에서 앉았다 일어나면 남는 "흔적"(이름 단어 번호·유형 번호·장소 번호·하던 일·고른 쪽지 문구의 번호·계절과 시각·답례 대상)을 그 고원의 링크를 가진 벗들에게 보여 주기 위해 고원마다 최대 60개(한 사람당 4개)까지 보관하며, 30일이 지나면 지워집니다. 이 기록에는 이름, 직접 적은 글, IP 주소가 들어가지 않습니다. 설정에서 "홀로 걷기"를 고르면 이 정보를 주고받지 않습니다.</p>
+<p>중계 서버는 과도한 접속을 막기 위해 접속한 인터넷 주소(IP)를 접속해 있는 동안에만 메모리에서 확인하며, 접속이 끝나면 사라집니다. 서버에 보관되는 것은 다음 두 가지입니다. 첫째, 초대 링크로 벗의 고원에 다녀간 사람의 이름 단어 번호·유형 번호·다녀간 시각을 링크를 보낸 벗에게 "다녀간 벗"으로 보여 주기 위해 고원마다 최대 40개까지 보관하며, 45일이 지나면 지워집니다. 둘째, 벗의 고원에서 앉았다 일어나면 남는 "흔적"과 그 자리에 앉아 있는 "먹그림"을 그리는 데 쓰는 정보(이름 단어 번호·유형 번호·장소 번호·하던 일·고른 쪽지 문구의 번호·계절과 시각·답례 대상)을 그 고원의 링크를 가진 벗들에게 보여 주기 위해 고원마다 최대 60개(한 사람당 4개)까지 보관하며, 30일이 지나면 지워집니다. 이 기록에는 이름, 직접 적은 글, IP 주소가 들어가지 않습니다. 설정에서 "홀로 걷기"를 고르면 이 정보를 주고받지 않습니다.</p>
 <h2>3. 쿠키, 웹 비콘과 광고</h2>
 <p>와유는 운영 비용을 위해 Google 애드센스 광고를 게재합니다. Google을 비롯한 제3자 광고 업체는 광고를 게재하는 과정에서 이용자의 브라우저에 쿠키를 저장하거나 읽을 수 있고, 웹 비콘이나 IP 주소 등을 사용해 정보를 수집할 수 있습니다. 이 정보는 광고를 보여 주고, 광고 성과를 측정하고, 부정한 클릭을 막는 데 쓰입니다.</p>
 <p>Google은 광고 쿠키를 사용하여 이용자가 와유나 다른 웹사이트를 방문한 기록을 바탕으로 맞춤 광고를 게재할 수 있습니다. 이용자는 <a href="https://adssettings.google.com/" rel="noopener">Google 광고 설정</a>에서 맞춤 광고를 끌 수 있고, <a href="https://www.aboutads.info/choices/" rel="noopener">www.aboutads.info</a>에서 제3자 업체의 맞춤 광고용 쿠키 사용을 거부할 수 있습니다. Google이 파트너 사이트에서 데이터를 사용하는 방식은 <a href="https://policies.google.com/technologies/partner-sites?hl=ko" rel="noopener">Google 파트너 사이트의 데이터 사용 방식</a>에서 확인할 수 있습니다. 브라우저 설정에서 쿠키 저장을 거부할 수도 있습니다.</p>
 <p>법이 정하는 지역(유럽 경제 지역, 영국, 스위스 등)의 이용자에게는 맞춤 광고와 쿠키 사용에 앞서 Google의 동의 관리 도구를 통해 동의를 구합니다. 한 번 고른 동의는 각 페이지 아래의 "개인정보·쿠키 설정"에서 언제든 바꾸거나 거둘 수 있습니다.</p>
-${CLID ? `<p>와유는 웹게임 광고 서비스인 Playgama Ad(LeadToChanges L.L.C-FZ, 아랍에미리트)의 광고도 게재합니다. 이 광고를 불러오고 성과를 측정하고 부정한 이용을 막는 과정에서 이용자의 IP 주소, 접속 국가와 도시, 기기와 브라우저 정보, 보고 있는 페이지 주소, 광고를 보거나 누른 기록이 Playgama와 그 광고 협력사에 전달될 수 있습니다. 와유는 이용자의 이름이나 산수 유형 결과를 광고 업체에 보내지 않습니다. 자세한 내용은 <a href="https://playgama.com/confidential" rel="noopener">Playgama 개인정보처리방침</a>에서 확인할 수 있습니다.</p>
+${CLID ? `<p>와유는 웹게임 광고 서비스인 Playgama Ad(LeadToChanges L.L.C-FZ, 아랍에미리트)의 광고도 게재합니다. 이 광고를 불러오고 성과를 측정하고 부정한 이용을 막는 과정에서 이용자의 IP 주소, 접속 국가와 도시, 기기와 브라우저 정보, 보고 있는 페이지 주소, 광고를 보거나 누른 기록이 Playgama와 그 광고 협력사에 전달될 수 있습니다. 와유는 이용자의 이름이나 쉼 유형 결과를 광고 업체에 보내지 않습니다. 자세한 내용은 <a href="https://playgama.com/confidential" rel="noopener">Playgama 개인정보처리방침</a>에서 확인할 수 있습니다.</p>
 ` : ''}<h2>4. 이용하는 외부 서비스</h2>
 <p>와유는 다음 외부 서비스를 이용하며, 이 과정에서 이용자의 IP 주소와 브라우저 정보가 해당 서비스에 전달될 수 있습니다: Cloudflare(웹사이트와 중계 서버 운영), Google Fonts(글꼴 제공), Google 애드센스${CLID ? ', Playgama Ad' : ''}(광고). 각 서비스의 처리 방식은 해당 회사의 개인정보처리방침을 따릅니다.</p>
 <p>또한 방문자 수와 같은 전체 통계를 보기 위해 Cloudflare Web Analytics를 사용합니다. 이 통계는 페이지에 들어 있는 작은 스크립트(웹 비콘)로 페이지 주소·유입 경로·기기 종류 같은 정보를 모으지만, 쿠키나 브라우저 저장소를 쓰지 않고 개별 이용자를 식별하거나 추적하지 않으며 익명의 합계로만 보여 줍니다.</p>
@@ -314,7 +316,7 @@ ${CLID ? `<p>와유는 웹게임 광고 서비스인 Playgama Ad(LeadToChanges L
 page('/404/', '찾는 페이지가 없어요 · 와유', '와유에 없는 주소예요.', `
 <h1>길이 끊겼어요</h1>
 <p class="lead">찾는 페이지가 없어요. 주소가 바뀌었거나 잘못 적혔을 수 있어요.</p>
-<p><a href="/places/">고원 안내</a> · <a href="/types/">산수 유형</a> · <a href="/sijo/">시조 해설</a> · <a href="/story/">이야기</a> · <a href="/guide/">즐기는 법</a></p>
+<p><a href="/places/">고원 안내</a> · <a href="/types/">쉼 유형</a> · <a href="/sijo/">시조 해설</a> · <a href="/story/">이야기</a> · <a href="/guide/">즐기는 법</a></p>
 <a class="go" href="/">와유 첫 화면으로</a>
 `, { ad: false });
 pages.pop();

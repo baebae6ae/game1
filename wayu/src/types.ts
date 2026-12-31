@@ -1,44 +1,68 @@
-// 나의 산수(山水) 유형: eight light questions about taste settle on one of twelve kinds of wanderer, each with a
-// landscape of its own (season, hour, weather and a favourite spot on the highland). Two types make a pair whose
-// compatibility is read from when they like to be out, where, and in what mood.
+// 나의 쉼 유형: eight everyday moments (a plan falls through, thirty-seven unread messages...) settle on one of twelve
+// ways of resting, each drawn as a wanderer with a landscape of their own on the highland: the rest they need. Two types
+// make a pair with a small scene of its own (pairs.ts).
 import type { Season } from './paint';
 import type { Weather } from './sky';
 import type { Act } from './walker';
+import { PAIRS } from './pairs';
 
-type Time = 'dawn' | 'day' | 'dusk' | 'night';
-type Elem = 'water' | 'peak' | 'bloom';
 export type WType = {
-  id: number; name: string; seal: string; line: string; desc: string; keys: string[];
+  /** name: a no-break space (\u00a0) keeps words together where a long name goes over two lines */
+  /** nick: the noun the pair scenes call them by; said: what they are always saying; need: the rest that would do them good */
+  id: number; name: string; nick: string; seal: string; line: string; said: string; desc: string; need: string; keys: string[];
   season: Season; hour: number; weather: Weather; place: string; act: Act;
-  time: Time; elem: Elem; calm: boolean;
 };
 
-/** where each type likes to be; resolved to coordinates by the game (pavilion names or a few named spots) */
+/** `place` is where the rest they need is found; resolved to coordinates by the game (pavilion names or a few named spots) */
 export const TYPES: WType[] = [
-  { id: 0, name: '새벽 폭포형 나그네', seal: '晨瀑', line: '남보다 먼저 길을 나서는 사람', desc: '모두가 잠든 새벽, 물소리를 따라 먼저 길을 나서요. 시작을 좋아하고, 맑은 머리로 하루를 여는 데서 힘을 얻어요. 혼자서도 잘 걷지만 같이 걸으면 길을 잘 찾아 줘요.', keys: ['부지런함', '맑음', '첫걸음'], season: 'spring', hour: 5.7, weather: 'clear', place: '폭포 정자', act: 'look', time: 'dawn', elem: 'water', calm: true },
-  { id: 1, name: '달밤 거문고형 은자', seal: '月琴', line: '조용히 깊어지는 사람', desc: '달이 뜨면 비로소 마음이 열려요. 말수는 적지만 한 번 마음을 주면 오래 가고, 남들이 지나치는 작은 아름다움을 알아봐요.', keys: ['깊이', '고요', '취향'], season: 'autumn', hour: 21.5, weather: 'clear', place: '호숫가 정자', act: 'zither', time: 'night', elem: 'water', calm: true },
-  { id: 2, name: '꽃그늘 낮잠형 한량', seal: '花眠', line: '서두르지 않는 행복을 아는 사람', desc: '볕 좋은 날 꽃그늘이면 그걸로 충분해요. 느긋한 마음이 주변까지 편하게 만들어서, 곁에 있으면 다들 어깨에 힘이 빠져요.', keys: ['여유', '다정', '느긋함'], season: 'spring', hour: 13, weather: 'clear', place: '꽃동산 정자', act: 'nap', time: 'day', elem: 'bloom', calm: false },
-  { id: 3, name: '벼랑 끝 운해형 시인', seal: '雲詩', line: '높은 곳에서 멀리 보는 사람', desc: '구름이 발아래 깔리는 곳에서 생각이 가장 잘 떠올라요. 큰 그림을 보는 눈이 있고, 가끔 엉뚱하지만 그 엉뚱함이 길을 열어요.', keys: ['상상력', '시야', '자유'], season: 'summer', hour: 6.4, weather: 'mist', place: '북쪽 벼랑 정자', act: 'poem', time: 'dawn', elem: 'peak', calm: false },
-  { id: 4, name: '대숲 바람형 선비', seal: '竹風', line: '곧고 시원한 사람', desc: '댓잎 스치는 소리처럼 담백하고 곧아요. 할 말은 하지만 날이 서지 않고, 흔들려도 부러지지 않는 단단함이 있어요.', keys: ['곧음', '담백함', '단단함'], season: 'summer', hour: 15, weather: 'cloudy', place: '대숲', act: 'book', time: 'day', elem: 'bloom', calm: true },
-  { id: 5, name: '노을 차 한 잔형 벗', seal: '霞茶', line: '하루 끝을 함께 나누는 사람', desc: '해 질 녘 차 한 잔을 같이 마시고 싶은 사람이에요. 이야기를 잘 들어 주고, 같이 있는 시간을 따뜻하게 만드는 재주가 있어요.', keys: ['따뜻함', '경청', '정'], season: 'autumn', hour: 18.2, weather: 'clear', place: '서쪽 벼랑 정자', act: 'tea', time: 'dusk', elem: 'peak', calm: false },
-  { id: 6, name: '첫눈 매화형 기다림', seal: '梅雪', line: '차갑지만 먼저 피어나는 사람', desc: '겨울 끝자락에 가장 먼저 피는 매화처럼, 조용히 견디다 누구보다 먼저 봄을 알려요. 약속을 잘 지키고 한결같아요.', keys: ['한결같음', '인내', '기품'], season: 'winter', hour: 10, weather: 'snow', place: '초당', act: 'tea', time: 'day', elem: 'bloom', calm: true },
-  { id: 7, name: '빗소리 책읽기형 서생', seal: '雨書', line: '비 오는 날을 좋아하는 사람', desc: '빗소리가 들리면 책을 펴요. 혼자만의 시간에서 힘을 얻고, 알게 된 것을 조용히 나누는 걸 좋아해요. 생각이 깊고 차분해요.', keys: ['사색', '차분함', '배움'], season: 'summer', hour: 14, weather: 'rain', place: '언덕 정자', act: 'book', time: 'day', elem: 'water', calm: true },
-  { id: 8, name: '단풍길 산책형 유람객', seal: '楓遊', line: '발길 닿는 대로 즐기는 사람', desc: '계획보다 발길을 믿어요. 새로운 길, 새로운 사람에게 쉽게 마음을 열고, 어디를 가든 그곳의 좋은 점을 먼저 찾아내요.', keys: ['호기심', '활기', '개방'], season: 'autumn', hour: 11, weather: 'clear', place: '들꽃 들판', act: 'look', time: 'day', elem: 'bloom', calm: false },
-  { id: 9, name: '나룻배 물안개형 어부', seal: '舟霧', line: '흐름에 몸을 맡기는 사람', desc: '안개 낀 물 위를 천천히 노 저어 가요. 서두르지 않고 흐름을 읽을 줄 알아서, 어려운 순간에도 차분하게 길을 찾아요.', keys: ['유연함', '침착함', '흐름'], season: 'spring', hour: 7, weather: 'mist', place: '나루', act: 'look', time: 'dawn', elem: 'water', calm: false },
-  { id: 10, name: '반딧불 여름밤형 몽상가', seal: '螢夢', line: '작은 빛을 쫓는 사람', desc: '여름밤 반딧불을 따라가다 길을 잃어도 좋아해요. 상상이 많고 감수성이 풍부해서, 평범한 하루도 이야기로 만들어요.', keys: ['감수성', '상상', '설렘'], season: 'summer', hour: 21.8, weather: 'clear', place: '나무다리', act: 'look', time: 'night', elem: 'water', calm: false },
-  { id: 11, name: '눈 덮인 솔숲형 고수', seal: '雪松', line: '말없이 곁을 지키는 사람', desc: '눈이 쌓여도 푸른 소나무처럼, 상황이 어떻든 제자리를 지켜요. 겉으론 무뚝뚝해도 가장 힘들 때 곁에 있는 사람이에요.', keys: ['듬직함', '의리', '침묵'], season: 'winter', hour: 16, weather: 'snow', place: '천년송', act: 'poem', time: 'dusk', elem: 'peak', calm: true },
+  { id: 0, name: '쉬는 날 더 일찍 깨는 나그네', nick: '나그네', seal: '晨瀑', line: '알람은 껐는데 눈은 떠졌다', said: '벌써 일어났냐고? 응, 빨래도 돌렸어',
+    desc: '출근하는 날엔 그렇게 힘들더니 쉬는 날엔 새벽에 눈이 번쩍 떠져요. 남들이 일어날 즈음이면 하루치 일을 다 해 놓고 뿌듯해하죠. 대신 저녁 아홉 시면 말수가 줄어요.',
+    need: '할 일 없이 맞는 아침. 폭포 소리만 듣고 아무것도 시작하지 않기', keys: ['새벽형', '혼자 뿌듯', '아홉 시 방전'], season: 'spring', hour: 5.7, weather: 'clear', place: '폭포 정자', act: 'look' },
+  { id: 1, name: '밤 열한 시에 살아나는 은자', nick: '은자', seal: '月琴', line: '모두 잠들면 비로소 내 하루가 시작된다', said: '지금 자면 하루가 너무 아깝잖아',
+    desc: '낮에는 조용하다가 다들 잠들 때쯤 눈이 맑아져요. 밤의 고요가 아까워서 조금만 더, 조금만 더 하다가 내일의 나에게 미안해지죠. 그래도 그 시간에 듣는 노래 한 곡이 하루를 버티게 해요.',
+    need: '일찍 찾아온 밤. 달 뜬 호숫가에서 거문고 한 줄 듣고 제때 잠들기', keys: ['올빼미', '혼자만의 밤', '내일의 나 미안'], season: 'autumn', hour: 21.5, weather: 'clear', place: '호숫가 정자', act: 'zither' },
+  { id: 2, name: '눕는 데 진심인 한량', nick: '한량', seal: '花眠', line: '앉을 수 있으면 눕고, 누우면 잔다', said: '일단 좀 누워서 생각해 보자',
+    desc: '쉬는 재능만큼은 타고났어요. 침대에서 소파까지가 오늘의 외출이고, "이제 일어나야지"는 세 시간째 말만 하고 있죠. 그런데 곁에 있으면 이상하게 다들 어깨에 힘이 빠져요. 그것도 재주예요.',
+    need: '죄책감 없는 낮잠. 꽃그늘에서 푹 자고 개운하게 일어나기', keys: ['눕기 고수', '느긋함', '세 시간째 일어나는 중'], season: 'spring', hour: 13, weather: 'clear', place: '꽃동산 정자', act: 'nap' },
+  { id: 3, name: '멍 때리다 하루 다 간 시인', nick: '시인', seal: '雲詩', line: '쉬긴 쉬었는데 뭘 했는지 기억이 없다', said: '미안, 방금 뭐라고 했어?',
+    desc: '창밖을 잠깐 봤을 뿐인데 해가 졌어요. 몸은 여기 있어도 생각은 벌써 세 나라쯤 다녀왔죠. 엉뚱해 보여도 좋은 생각은 꼭 그 멍한 시간에 나와요. 잊어버리기 전에 적어 두기만 하면요.',
+    need: '마음껏 멍 때려도 되는 곳. 구름바다 앞에서 아무 생각이나 흘려보내기', keys: ['딴생각', '상상력', '방금 뭐라고?'], season: 'summer', hour: 6.4, weather: 'mist', place: '북쪽 벼랑 정자', act: 'poem' },
+  { id: 4, name: '쉬는 날도 계획표 있는 선비', nick: '선비', seal: '竹風', line: '열한 시부터 한 시까지 휴식, 정각에 시작', said: '그럼 두 시부터 쉬면 되겠다',
+    desc: '쉬는 것도 제대로 해야 마음이 편해요. 동선을 맞추고, 문 여는 시간을 확인하고, 비가 올 때 갈 곳까지 정해 두죠. 덕분에 곁에 있는 사람은 참 편한데, 가게가 임시휴업이면 마음도 잠깐 휴업해요.',
+    need: '계획 없는 한나절. 대숲에 앉아 바람이 부는 대로 두기', keys: ['계획형 휴식', '꼼꼼함', '임시휴업에 약함'], season: 'summer', hour: 15, weather: 'cloudy', place: '대숲', act: 'book' },
+  { id: 5, name: '수다로 충전하는 이야기꾼', nick: '이야기꾼', seal: '霞茶', line: '집에서 쉬면 오히려 더 피곤하다', said: '나와, 딱 차 한 잔만',
+    desc: '혼자 누워 있으면 기운이 빠져요. 얼굴을 보고 밀린 이야기를 쏟아 내야 비로소 쉰 것 같죠. "딱 한 잔만"으로 시작해 막차 시간을 확인하게 만드는 사람이지만, 헤어질 땐 모두 웃고 있어요.',
+    need: '말이 없어도 편한 시간. 노을 앞에 나란히 앉아 차 한 잔', keys: ['사람 충전', '딱 한 잔만', '정이 많음'], season: 'autumn', hour: 18.2, weather: 'clear', place: '서쪽 벼랑 정자', act: 'tea' },
+  { id: 6, name: '나가자마자 집\u00a0가고픈 주인장', nick: '주인장', seal: '梅雪', line: '집에 있어도 집에 가고 싶다', said: '나 지금 집. 앞으로도 집',
+    desc: '신발을 신는 순간부터 돌아올 생각을 해요. 집에는 좋아하는 담요와 컵, 몸에 딱 맞는 자리가 다 있으니까요. 나가기까지가 어렵지 막상 나가면 제일 잘 놀아서, 친구들은 조금 억울해해요.',
+    need: '내 집 같은 바깥. 눈 내린 초당에서 따뜻한 차 앞에 앉기', keys: ['집이 최고', '담요 한 장', '나가면 잘 놂'], season: 'winter', hour: 10, weather: 'snow', place: '초당', act: 'tea' },
+  { id: 7, name: '약속 취소되면 신나는 서생', nick: '서생', seal: '雨書', line: '답장은 “아쉽다”, 마음은 만세', said: '아 정말? 너무 아쉽다. 다음에 꼭 보자!',
+    desc: '약속을 잡을 땐 진심이었어요. 그런데 날이 다가올수록 비가 왔으면 좋겠죠. 취소 연락을 받으면 아쉬운 얼굴로 잠옷을 다시 입어요. 사람이 싫은 게 아니라 혼자 있는 시간이 꼭 필요한 거예요. 만나면 누구보다 다정하니까요.',
+    need: '아무 약속 없는 비 오는 날. 언덕 정자에서 빗소리 들으며 책 읽기', keys: ['속으로 만세', '혼자 충전', '만나면 다정'], season: 'summer', hour: 14, weather: 'rain', place: '언덕 정자', act: 'book' },
+  { id: 8, name: '쉬러 가서 이만\u00a0보 걷는 유람객', nick: '유람객', seal: '楓遊', line: '쉬러 왔는데 왜 다리가 아프지', said: '온 김에 저기까지만 가 보자',
+    desc: '쉬는 날일수록 밖으로 나가요. "온 김에"가 입에 붙어서, 카페 하나 가려다 동네를 한 바퀴 돌죠. 월요일에 제일 피곤한 사람이지만 이야깃거리도 제일 많아요. 같이 간 친구의 발은 조금 걱정해 주세요.',
+    need: '걷다가 멈추는 연습. 들꽃 들판에 앉아 지나온 길 바라보기', keys: ['온 김에', '호기심', '월요일 방전'], season: 'autumn', hour: 11, weather: 'clear', place: '들꽃 들판', act: 'look' },
+  { id: 9, name: '쉬는 날 잠수 타는 어부', nick: '어부', seal: '舟霧', line: '안 읽은 메시지 37개, 마음은 잔잔', said: '미안, 이제 봤어',
+    desc: '쉬는 날엔 휴대폰도 같이 쉬어요. 알림은 쌓이는데 마음은 호수처럼 잔잔하죠. "이제 봤어"는 절반만 사실이지만, 누가 미운 게 아니라 숨을 고르는 중이에요. 물 위로 올라오면 아무 일 없었다는 듯 다정해요.',
+    need: '아무도 찾지 않는 아침. 물안개 낀 나루에서 배에 몸 맡기기', keys: ['연락 두절', '잔잔함', '이제 봤어'], season: 'spring', hour: 7, weather: 'mist', place: '나루', act: 'look' },
+  { id: 10, name: '하나만 더 보다 해 뜬 몽상가', nick: '몽상가', seal: '螢夢', line: '쉬려고 켠 영상이 벌써 서른 개째', said: '이것만 보고 진짜 잘게',
+    desc: '짧은 영상 하나로 시작했는데 어느새 남의 집 고양이 이름까지 알게 됐어요. 작은 빛을 따라가다 보면 시간이 훌쩍 가죠. 재미있는 걸 제일 먼저 찾아 보내 주는 사람이라, 친구들의 대화방은 덕분에 심심할 틈이 없어요.',
+    need: '화면 대신 반딧불. 여름밤 나무다리에서 작은 빛 세어 보기', keys: ['하나만 더', '재미 배달', '충전기 필수'], season: 'summer', hour: 21.8, weather: 'clear', place: '나무다리', act: 'look' },
+  { id: 11, name: '쉬는 법을 까먹은 고수', nick: '고수', seal: '雪松', line: '쉬고 있는데 왜 불안하지', said: '괜찮아, 이것만 하고 쉴게',
+    desc: '가만히 있으면 뭔가 빠뜨린 것 같아요. 쉬는 날에도 괜히 메일을 열어 보고, 남의 일까지 슬쩍 챙기죠. 다들 이 사람에게 기대는데 정작 본인은 "이것만 하고"를 입에 달고 살아요. 오늘은 누가 먼저 챙겨 줄 차례예요.',
+    need: '아무것도 안 해도 괜찮은 오후. 눈 덮인 천년송 아래 가만히 서 있기', keys: ['이것만 하고', '듬직함', '쉬면 불안'], season: 'winter', hour: 16, weather: 'snow', place: '천년송', act: 'poem' },
 ];
 
-/** eight questions; each answer leans toward a few types */
+/** eight questions about real moments; each answer leans toward a few types (the first strongest) */
 export const QUESTIONS: { q: string; a: [string, number[]][] }[] = [
-  { q: '하루 중 가장 좋아하는 때는?', a: [['새벽 안개가 걷힐 무렵', [0, 3, 9]], ['볕 좋은 한낮', [2, 4, 8, 7, 6]], ['노을이 질 무렵', [5, 11]], ['달이 뜬 밤', [1, 10]]] },
-  { q: '마음이 답답할 때 나는', a: [['물소리를 들으러 간다', [0, 9, 10, 7]], ['높은 곳에 올라간다', [3, 5, 11]], ['꽃 핀 길을 걷는다', [2, 8, 6]], ['조용한 숲에 숨는다', [4, 1]]] },
-  { q: '쉬는 날 딱 하나만 한다면', a: [['늘어지게 낮잠', [2, 10]], ['책 한 권', [7, 4]], ['좋아하는 음악', [1, 5]], ['그냥 정처 없이 걷기', [8, 0, 9]]] },
-  { q: '가장 좋아하는 계절은?', a: [['봄', [2, 0, 9]], ['여름', [3, 4, 7, 10]], ['가을', [1, 5, 8]], ['겨울', [6, 11]]] },
-  { q: '여행을 간다면', a: [['계획 없이 발길 닿는 대로', [8, 9, 10]], ['아무도 없는 곳으로', [11, 3, 0]], ['좋아하는 사람과 함께라면 어디든', [5, 2]], ['머물 곳부터 꼼꼼히 고른다', [6, 7, 4, 1]]] },
-  { q: '비가 오는 날이면', a: [['창가에서 빗소리를 듣는다', [7, 6]], ['우산 쓰고 산책을 나간다', [9, 4]], ['낮잠 자기 좋은 날', [2, 10]], ['비 갠 뒤 하늘을 기다린다', [0, 3, 5]]] },
-  { q: '친구들 사이에서 나는', a: [['분위기를 띄우는 쪽', [5, 8, 2]], ['조용히 들어 주는 쪽', [1, 7, 11]], ['엉뚱한 생각을 내는 쪽', [10, 3]], ['든든하게 챙기는 쪽', [6, 4, 0, 9]]] },
-  { q: '가장 마음이 놓이는 소리는', a: [['거문고 한 줄', [1, 5]], ['댓잎 스치는 바람', [4, 11]], ['쏟아지는 폭포', [0, 3]], ['풀벌레와 빗소리', [10, 7, 8, 9, 6, 2]]] },
+  { q: '쉬는 날 아침, 눈을 떴다. 지금 몇 시?', a: [['여섯 시. 왜 깼지…', [0, 11]], ['아홉 시. 딱 계획한 시간', [4, 8]], ['열한 시. 아직 아침이다', [2, 7, 5]], ['모르겠다. 어제 언제 잤더라', [10, 1, 3]]] },
+  { q: '오늘 약속이 갑자기 취소됐다. 솔직한 내 마음은?', a: [['“아쉽다” 보내고 잠옷으로 갈아입는다', [7, 6]], ['바로 다른 사람에게 전화한다', [5, 8]], ['잘됐다, 밀린 일이나 하자', [11, 4, 0]], ['약속이 있었나? 깜빡 잊고 있었다', [3, 9]]] },
+  { q: '누워서 휴대폰을 켰다. 한 시간 뒤 나는?', a: [['아직 보고 있다. 하나만 더', [10, 1]], ['얼굴에 떨어뜨리고 잠들었다', [2]], ['알림만 지우고 도로 껐다', [9, 6]], ['누워 있기 찔려서 일어났다', [11, 0, 8]]] },
+  { q: '친구가 묻는다. “주말에 뭐 했어?”', a: [['“집에 있었어.” 사실 제일 행복했다', [6, 7]], ['“잠깐 나갔다가 이만 보 걸었어”', [8, 0]], ['“어… 나 뭐 했지?”', [3, 2, 9]], ['“말도 마, 들어 봐.” 한 시간짜리다', [5, 10]]] },
+  { q: '단체 대화방에 안 읽은 메시지가 37개', a: [['내일의 내가 읽을 것이다', [9, 7]], ['그중 스무 개는 내가 보냈다', [5, 10]], ['다 읽고 답장하는 걸 잊었다', [3, 1, 2]], ['밀린 것부터 차례로 답한다', [4, 11, 0]]] },
+  { q: '드디어 여행! 첫날 아침의 나는?', a: [['이미 동네 한 바퀴 돌고 왔다', [0, 8]], ['오늘 일정표를 다시 확인한다', [4, 11]], ['숙소가 너무 좋다. 꼭 나가야 하나', [6, 2, 7]], ['발길 닿는 대로. 어디든 되겠지', [9, 3, 5]]] },
+  { q: '일요일 밤 열한 시', a: [['이제야 내 시간이다. 잠이 안 온다', [1, 10]], ['벌써 깊이 잠들었다', [0, 2]], ['내일 할 일을 미리 적고 있다', [11, 4]], ['주말이 왜 벌써 끝났는지 따지는 중', [6, 8, 5]]] },
+  { q: '하루가 통째로 비었다. 아무도 안 말리면?', a: [['불 끄고 좋아하는 노래나 책', [1, 7]], ['사람들을 불러 모은다', [5, 8]], ['물이나 산을 보며 가만히 있는다', [9, 3]], ['이불 속에서 나오지 않는다', [2, 6, 10]]] },
 ];
 
 /** the answers (one index per question) decide the type; ties go to whichever the last answers favoured */
@@ -53,37 +77,10 @@ export function decide(answers: number[]) {
   return TYPES[best];
 }
 
-/** how well two types walk together. Every pair is at least a good match (tier 2..4 of 0..4); each tier has several
- *  kind phrasings, chosen by the pair so the same two types always read the same way. */
-const PAIR_WORDS: { title: string; text: string }[][] = [
-  [],
-  [],
-  [ // tier 2 · 보통 이상
-    { title: '차 한 잔 나눌 벗', text: '같이 있으면 마음이 편안해져요. 말이 없어도 어색하지 않은 사이예요.' },
-    { title: '산책길이 즐거운 사이', text: '서로 다른 걸 좋아해서 함께 걸으면 늘 새로운 길이 열려요.' },
-    { title: '서로를 물들이는 벗', text: '닮지 않은 듯 닮은 둘. 만날수록 서로의 좋은 점이 스며들어요.' },
-    { title: '은은하게 오래 가는 사이', text: '요란하지 않지만 오래 곁에 두고 싶은, 은은한 인연이에요.' },
-  ],
-  [ // tier 3
-    { title: '한 정자에 앉을 벗', text: '서로의 빈 곳을 채워 주는 짝이에요. 같이 걸으면 먼 길도 짧게 느껴져요.' },
-    { title: '같은 노을을 보는 사이', text: '좋아하는 순간이 닮았어요. 아무 말 없이 같은 곳을 바라보기만 해도 좋아요.' },
-    { title: '서로의 쉼터', text: '지칠 때 가장 먼저 생각나는 사이예요. 곁에 있으면 숨이 고르게 쉬어져요.' },
-    { title: '웃음이 많은 벗', text: '만나면 시간 가는 줄 모르는 사이예요. 사소한 이야기도 즐거워져요.' },
-  ],
-  [ // tier 4
-    { title: '오래 함께 거닐 벗', text: '좋아하는 때와 곳이 꼭 맞아요. 오래오래 함께 거닐 사이예요.' },
-    { title: '천생연분 길동무', text: '발걸음 속도까지 꼭 맞는 길동무예요. 어디를 가도 함께라면 좋은 풍경이 돼요.' },
-    { title: '마음이 통하는 지음(知音)', text: '거문고 소리만 듣고도 마음을 안다는 그런 벗이에요. 말하지 않아도 알아요.' },
-    { title: '서로의 봄', text: '서로에게 봄 같은 사람이에요. 함께 있으면 꽃이 피듯 마음이 환해져요.' },
-  ],
-];
 // ------------------------------------------------------------ words for seasons, hours, weather (cards, toasts, pairs)
 export const SEASON_K: Record<Season, string> = { spring: '봄', summer: '여름', autumn: '가을', winter: '겨울' };
 export const WEATHER_K: Record<Weather, string> = { clear: '맑은 날', cloudy: '흐린 날', mist: '안개 낀 날', rain: '비 오는 날', snow: '눈 오는 날' };
 export const hourK = (h: number) => h < 4.5 ? '깊은 밤' : h < 6.2 ? '새벽' : h < 9 ? '아침' : h < 11.5 ? '오전' : h < 13.5 ? '한낮' : h < 17 ? '오후' : h < 19.2 ? '해질녘' : h < 21.5 ? '저녁' : '밤';
-const ACT_DOING: Record<Act, string> = { look: '풍경을 바라보는', tea: '차를 끓이는', zither: '거문고를 타는', poem: '시를 읊는', book: '책을 읽는', nap: '낮잠을 자는' };
-const ACT_LIKE: Record<Act, string> = { look: '풍경 바라보기를', tea: '차 한 잔을', zither: '거문고 소리를', poem: '시 한 수를', book: '책 읽기를', nap: '낮잠을' };
-const ELEM_BOTH: Record<Elem, string> = { water: '둘 다 물가를 좋아해서, 물소리만 있으면 말이 없어도 편해요.', peak: '둘 다 높은 곳을 좋아해서, 나란히 서서 같은 먼 산을 바라봐요.', bloom: '둘 다 꽃길을 좋아해서, 걷다 보면 발길이 자꾸 겹쳐요.' };
 const SEASONS: Season[] = ['spring', 'summer', 'autumn', 'winter'];
 /** 을/를 after a word, by whether its last syllable ends in a consonant */
 export const eul = (w: string) => { const c = w.charCodeAt(w.length - 1) - 0xac00; return w + (c >= 0 && c < 11172 && c % 28 ? '을' : '를'); };
@@ -110,36 +107,25 @@ export function meetScene(a: WType, b: WType): Meet {
   return { season, hour, weather, place, name: `${seasonName} ${hourK(hour)} · ${WEATHER_K[weather]} · ${place}` };
 }
 
-/** How well two types walk together, and why. `me` is whoever is reading. Every pair is at least a good match
- *  (tier 2..4 of 0..4); the title is one of several kind phrasings, chosen by the pair so it never changes. */
+/** How two ways of resting get on: the pair's own scene (pairs.ts), never below a good match (tier 2..4 of 0..4),
+ *  and the landscape where they meet. The same whichever of the two asks. */
 export function compat(me: WType, friend: WType) {
-  const meet = meetScene(me, friend);
-  if (me.id === friend.id) return { tier: 4, title: '거울 같은 벗', why: `둘 다 「${me.name}」. 좋아하는 때도, 곳도, 하는 일도 같아요.`, text: '말하지 않아도 같은 풍경을 보고 있는 사이예요.', meet };
-  let s = 0;
-  if (me.time === friend.time) s++;
-  if (me.elem === friend.elem) s++;
-  if (me.calm !== friend.calm) s++;                     // a quiet one and a lively one balance each other
-  if (me.season === friend.season) s++;
-  const tier = s >= 2 ? 4 : s === 1 ? 3 : 2 + ((me.id + friend.id) % 2);   // never below 2: even the most different pairs read well
-  const words = PAIR_WORDS[tier], pick = words[(Math.min(me.id, friend.id) * 7 + Math.max(me.id, friend.id) * 3) % words.length];
-  // why: when each likes to be out, then the one thing that matters most between them
-  const when = me.season === friend.season && me.time === friend.time ? `둘 다 ${eul(SEASON_K[me.season] + ' ' + hourK(me.hour))} 기다려요.`
-    : `${SEASON_K[me.season]} ${hourK(me.hour)}의 나, ${SEASON_K[friend.season]} ${hourK(friend.hour)}의 벗.`;
-  const most = me.elem === friend.elem ? ELEM_BOTH[me.elem]
-    : me.calm !== friend.calm ? `${me.calm ? '고요한 나와 활기찬 벗' : '활기찬 나와 고요한 벗'}, 서로의 걸음 속도를 배워 가요.`
-    : me.act === friend.act ? `둘 다 ${ACT_LIKE[me.act]} 좋아해서, 한 정자에 앉으면 시간 가는 줄 몰라요.`
-    : `나는 ${ACT_DOING[me.act].replace(/는$/, '고')}, 벗은 ${ACT_DOING[friend.act]} 사이. 한 정자에 앉아도 심심할 틈이 없어요.`;
-  return { tier, title: pick.title, why: `${when} ${most}`, text: pick.text, meet };
+  const [tier, title, text] = PAIRS[`${Math.min(me.id, friend.id)}-${Math.max(me.id, friend.id)}`];
+  return { tier, title, text, meet: meetScene(me, friend) };
 }
-/** the types that walk best with this one (for a result without a friend) */
-export const bestWith = (a: WType) => TYPES.filter(b => b.id !== a.id).map(b => ({ b, c: compat(a, b) })).sort((x, y) => y.c.tier - x.c.tier).slice(0, 2).map(x => x.b);
+const byTier = (a: WType, sign: number) => TYPES.filter(b => b.id !== a.id).sort((x, y) => sign * (compat(a, x).tier - compat(a, y).tier) || (x.id - a.id + 12) % 12 - (y.id - a.id + 12) % 12);
+/** the types that rest best beside this one, and the one whose pace is the most different (for a result without a friend) */
+export const bestWith = (a: WType) => byTier(a, -1).slice(0, 2);
+export const farFrom = (a: WType) => byTier(a, 1)[0];
+/** 이래 / 래 after a name ("나는 「…」이래") */
+export const irae = (w: string) => { const c = w.charCodeAt(w.length - 1) - 0xac00; return c >= 0 && c < 11172 && c % 28 ? '이래' : '래'; };
 
 // ------------------------------------------------------------ nicknames: two words from fixed lists, so nothing unkind can be made
 export const NICK_A = ['졸린', '느긋한', '수줍은', '배부른', '꿈꾸는', '콧노래 하는', '산책하는', '달 보는', '차 마시는', '낮잠 자는', '노래하는', '동그란', '말랑한', '바람 타는', '꽃 든', '책 읽는'];
 export const NICK_B = ['두루미', '다람쥐', '고양이', '수달', '너구리', '참새', '거북이', '사슴', '토끼', '부엉이', '오리', '반딧불이', '청설모', '까치', '잉어', '곰'];
 export const nickName = (a: number, b: number) => `${NICK_A[a % NICK_A.length]} ${NICK_B[b % NICK_B.length]}`;
 
-/** one kind per 산수 유형 (the same order as TYPES) */
+/** one kind per 쉼 유형 (the same order as TYPES) */
 export const TRACE_KINDS: { name: string; seal: string }[] = [
   { name: '돌탑', seal: '石' }, { name: '거문고 한 줄', seal: '琴' }, { name: '꽃잎 방석', seal: '花' }, { name: '바위에 적은 시 한 구절', seal: '詩' },
   { name: '대나무에 매단 글귀', seal: '竹' }, { name: '김이 나는 찻잔', seal: '茶' }, { name: '매화 가지', seal: '梅' }, { name: '펼쳐 둔 책', seal: '書' },

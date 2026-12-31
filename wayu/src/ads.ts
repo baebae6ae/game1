@@ -1,4 +1,4 @@
-// The ads of the game page: at the foot of the title, halfway down the introduction below it, and under the 산수 유형
+// The ads of the game page: at the foot of the title, halfway down the introduction below it, and under the 쉼 유형
 // result; a small one at the top while sitting down to rest, and at the foot of the settings and the friends' list. Never while walking or between the test's questions. The reading pages carry their own (tools/site.mjs).
 // Which service fills them is decided by ads.config.json: Playgama Ad once it has a client id, otherwise AdSense (which
 // allows none on a menu screen, so it only gets the result card).

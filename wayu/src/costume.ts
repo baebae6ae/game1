@@ -1,4 +1,4 @@
-// What each 산수 유형 wears: a hat (or hair), a beard, something in the hand, something on the back, a few touches,
+// What each 쉼 유형 wears: a hat (or hair), a beard, something in the hand, something on the back, a few touches,
 // and the colours of the robe and sash. The 한량 lets his hair down and chews a reed; the 어부 wears a straw cape
 // and carries a rod; the 서생 walks under an oiled-paper umbrella; and so on.
 import * as THREE from 'three';
@@ -11,18 +11,18 @@ export type Costume = { robe: number; sash: number; hat: Hat; beard: 'none' | 's
 
 /** by type id (see types.ts) */
 export const COSTUMES: Costume[] = [
-  { robe: 0xd4d6cf, sash: 0x5a6a7a, hat: 'satgat', beard: 'short', hold: 'staff', back: 'bundle', extra: [] },                 // 새벽 폭포형 나그네
-  { robe: 0xf2efe6, sash: 0x8a8a8a, hat: 'topknot', beard: 'long', hold: 'staff', back: 'zither', extra: [] },                // 달밤 거문고형 은자
-  { robe: 0xe9c9cf, sash: 0x4f8a7a, hat: 'loose', beard: 'none', hold: 'fan', back: 'none', extra: ['reed'] },                // 꽃그늘 낮잠형 한량
-  { robe: 0xdfe6ea, sash: 0x3f4a7a, hat: 'jeongja', beard: 'short', hold: 'brush', back: 'none', extra: ['scarf'] },           // 벼랑 끝 운해형 시인
-  { robe: 0x50648a, sash: 0xe8e2d0, hat: 'gat', beard: 'short', hold: 'staff', back: 'none', extra: [] },                     // 대숲 바람형 선비
-  { robe: 0xd9b48a, sash: 0x8a3a2a, hat: 'bokgeon', beard: 'none', hold: 'staff', back: 'none', extra: ['gourd'] },           // 노을 차 한 잔형 벗
-  { robe: 0xf0e6e6, sash: 0xb3262b, hat: 'nambawi', beard: 'none', hold: 'plum', back: 'none', extra: [] },                  // 첫눈 매화형 기다림
-  { robe: 0xe6e1d2, sash: 0x2f3f5a, hat: 'yugeon', beard: 'none', hold: 'umbrella', back: 'none', extra: [] },               // 빗소리 책읽기형 서생
-  { robe: 0xc7955a, sash: 0x6a3a22, hat: 'paeraengi', beard: 'none', hold: 'staff', back: 'bundle', extra: ['leaf'] },       // 단풍길 산책형 유람객
-  { robe: 0xb8b2a0, sash: 0x5a5040, hat: 'satgat', beard: 'short', hold: 'rod', back: 'none', extra: ['cape'] },              // 나룻배 물안개형 어부
-  { robe: 0xe8eedf, sash: 0x5a7ab0, hat: 'braid', beard: 'none', hold: 'lantern', back: 'none', extra: [] },                 // 반딧불 여름밤형 몽상가
-  { robe: 0x45484e, sash: 0x8a7a5a, hat: 'fur', beard: 'long', hold: 'gnarled', back: 'none', extra: ['collar'] },             // 눈 덮인 솔숲형 고수
+  { robe: 0xd4d6cf, sash: 0x5a6a7a, hat: 'satgat', beard: 'short', hold: 'staff', back: 'bundle', extra: [] },                 // 0 나그네
+  { robe: 0xf2efe6, sash: 0x8a8a8a, hat: 'topknot', beard: 'long', hold: 'staff', back: 'zither', extra: [] },                // 1 은자
+  { robe: 0xe9c9cf, sash: 0x4f8a7a, hat: 'loose', beard: 'none', hold: 'fan', back: 'none', extra: ['reed'] },                // 2 한량
+  { robe: 0xdfe6ea, sash: 0x3f4a7a, hat: 'jeongja', beard: 'short', hold: 'brush', back: 'none', extra: ['scarf'] },           // 3 시인
+  { robe: 0x50648a, sash: 0xe8e2d0, hat: 'gat', beard: 'short', hold: 'staff', back: 'none', extra: [] },                     // 4 선비
+  { robe: 0xd9b48a, sash: 0x8a3a2a, hat: 'bokgeon', beard: 'none', hold: 'staff', back: 'none', extra: ['gourd'] },           // 5 이야기꾼
+  { robe: 0xf0e6e6, sash: 0xb3262b, hat: 'nambawi', beard: 'none', hold: 'plum', back: 'none', extra: [] },                  // 6 주인장
+  { robe: 0xe6e1d2, sash: 0x2f3f5a, hat: 'yugeon', beard: 'none', hold: 'umbrella', back: 'none', extra: [] },               // 7 서생
+  { robe: 0xc7955a, sash: 0x6a3a22, hat: 'paeraengi', beard: 'none', hold: 'staff', back: 'bundle', extra: ['leaf'] },       // 8 유람객
+  { robe: 0xb8b2a0, sash: 0x5a5040, hat: 'satgat', beard: 'short', hold: 'rod', back: 'none', extra: ['cape'] },              // 9 어부
+  { robe: 0xe8eedf, sash: 0x5a7ab0, hat: 'braid', beard: 'none', hold: 'lantern', back: 'none', extra: [] },                 // 10 몽상가
+  { robe: 0x45484e, sash: 0x8a7a5a, hat: 'fur', beard: 'long', hold: 'gnarled', back: 'none', extra: ['collar'] },             // 11 고수
 ];
 
 const lam = (c: number, o: THREE.MeshLambertMaterialParameters = {}) => new THREE.MeshLambertMaterial({ color: c, ...o });

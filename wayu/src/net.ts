@@ -170,7 +170,7 @@ export function edgeOf(el: HTMLElement, at: THREE.Vector3 | null, dist: number, 
   (el.firstElementChild as HTMLElement).style.transform = `rotate(${Math.atan2(x, y)}rad)`;
 }
 const blobGeo = new THREE.CircleGeometry(.45, 20), blobMat = new THREE.MeshBasicMaterial({ color: 0x1b1820, transparent: true, opacity: .18, depthWrite: false });
-function place2d(el: HTMLElement, at: THREE.Vector3, camera: THREE.Camera, w: number, h: number) {
+export function place2d(el: HTMLElement, at: THREE.Vector3, camera: THREE.Camera, w: number, h: number) {
   if (!el.classList.contains('on')) return;
   pv.copy(at).project(camera);
   const vis = pv.z < 1 && Math.abs(pv.x) < 1.1 && Math.abs(pv.y) < 1.1;

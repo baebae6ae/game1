@@ -1,4 +1,4 @@
-// 자취: what friends leave behind where they sat. Each 산수 유형 leaves its own kind of thing (a cairn, a cup still
+// 자취: what friends leave behind where they sat. Each 쉼 유형 leaves its own kind of thing (a cairn, a cup still
 // steaming, a jar of fireflies...), always at one of the named places so it can be found and told of by name.
 // A trace not yet looked at sends up a thin column of light that can be seen from far off.
 import * as THREE from 'three';

@@ -13,8 +13,8 @@
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="와유 臥遊">
 <meta property="og:title" content="와유 · 누워서 노니는 산수">
-<meta property="og:description" content="수묵화 속 구름 위 고원을 함께 거니는 산책. 나의 산수 유형을 알아보고, 벗과 정자에 앉아 차 한 잔.">
-<meta property="og:image" content="https://wayuwalk.com/og/wayu.jpg">
+<meta property="og:description" content="수묵화 속 구름 위 고원을 함께 거니는 산책. 나는 어떻게 쉬는 사람일까? 질문 8개로 알아보고, 벗과 정자에 앉아 차 한 잔.">
+<meta property="og:image" content="https://wayuwalk.com/og/wayu.jpg?v=3">
 <meta property="og:image:width" content="1200"><meta property="og:image:height" content="630">
 <meta property="og:url" content="https://wayuwalk.com/">
 <meta name="twitter:card" content="summary_large_image">
@@ -26,7 +26,7 @@
 <noscript><div style="max-width:640px;margin:40px auto;padding:0 18px;font:17px/1.8 serif;background:#ebe3d1">
 <h1>와유 臥遊 · 누워서 노니는 산수</h1>
 <p>와유는 수묵 산수화 속 구름 위 고원을 천천히 거니는 웹 산책이에요. 정자에 앉아 차를 마시고, 옛 시조를 읽고, 길가에서 계절 먹거리를 주워 먹으며 쉬어 가는 곳이에요. 그림을 보려면 JavaScript를 켜 주세요.</p>
-<p><a href="/about/">소개</a> · <a href="/places/">고원 안내</a> · <a href="/types/">나의 산수 유형</a> · <a href="/sijo/">시조 해설</a> · <a href="/story/">이야기</a> · <a href="/guide/">즐기는 법</a> · <a href="/privacy/">개인정보처리방침</a></p>
+<p><a href="/about/">소개</a> · <a href="/places/">고원 안내</a> · <a href="/types/">나의 쉼 유형</a> · <a href="/sijo/">시조 해설</a> · <a href="/story/">이야기</a> · <a href="/guide/">즐기는 법</a> · <a href="/privacy/">개인정보처리방침</a></p>
 </div></noscript>
 <div id="app" data-screen="title">
   <canvas id="gl" tabindex="-1"></canvas>
@@ -50,7 +50,7 @@
       <div class="row"><span class="lbl">시점</span><div class="seg" id="lookSeg"><button data-look="grab">풍경 끌기</button><button data-look="look">고개 돌리기</button></div></div>
       <div class="row"><span class="lbl">화질</span><div class="seg" id="qualitySeg"><button data-quality="saver">절전</button><button data-quality="high">고화질</button></div></div>
       <div class="row"><span class="lbl">안내</span><div class="seg"><a class="lnk" href="./about/" target="_blank">소개</a><a class="lnk" href="./privacy/" target="_blank">개인정보처리방침</a></div></div>
-      <div class="row"><span class="lbl">유형</span><div class="seg"><button data-act="quiz" id="typeBtn">나의 산수 유형</button></div></div>
+      <div class="row"><span class="lbl">유형</span><div class="seg"><button data-act="quiz" id="typeBtn">나의 쉼 유형</button></div></div>
       <div class="row" id="togetherRow"><span class="lbl">함께</span><div class="seg" id="togetherSeg"><button data-together="1">함께 걷기</button><button data-together="0">홀로 걷기</button></div></div>
       <div class="row"><span class="lbl">가락</span><div class="seg" id="musicSeg"><button data-music="1">켬</button><button data-music="0">끔</button></div></div>
       <div class="row"><span class="lbl">수묵</span><div class="seg" id="lineSeg"><button data-line="0">옅게</button><button data-line="1">보통</button><button data-line="2">진하게</button></div></div>
@@ -111,15 +111,15 @@
     <div class="tHero">
     <div class="logo"><h1>와유</h1><span class="seal"><i>臥</i><i>遊</i></span></div>
     <p class="sub">누워서 노니는 산수</p>
-    <p class="invite" id="invite" hidden><b id="inviteName"></b><span>님이 함께 거닐자고 합니다</span><small id="inviteHow">먼저 나의 산수 유형을 알아보세요</small></p>
+    <p class="invite" id="invite" hidden><span id="inviteWho"></span><b id="inviteName"></b><small id="inviteHow"></small></p>
     <div class="titleBtns">
       <button type="button" class="go" data-act="start" id="startBtn">그림 속으로</button>
-      <button type="button" class="go2" data-act="quiz" id="quizBtn">나의 산수 유형 알아보기</button>
+      <button type="button" class="go2" data-act="quiz" id="quizBtn">나는 어떻게 쉬는 사람일까?</button>
     </div>
     <p class="inapp" id="inapp" hidden><span id="inappT"></span><button type="button" id="inappGo">브라우저로 열기</button></p>
     <p class="hint">소리를 켜고, 천천히 걸어 보세요.</p>
     <p class="hint flatNote" id="flatNote" hidden>이 브라우저에서는 3D 그림을 그릴 수 없어, 거닐기 대신 유형 테스트와 풍경, 읽을거리를 보여 드려요.</p>
-    <nav class="links" aria-label="읽을거리"><a href="/places/">고원 안내</a> · <a href="/types/">산수 유형</a> · <a href="/sijo/">시조 해설</a> · <a href="/story/">이야기</a> · <a href="/guide/">즐기는 법</a> · <a href="/about/">소개</a> · <a href="/privacy/">개인정보처리방침</a></nav>
+    <nav class="links" aria-label="읽을거리"><a href="/places/">고원 안내</a> · <a href="/types/">쉼 유형</a> · <a href="/sijo/">시조 해설</a> · <a href="/story/">이야기</a> · <a href="/guide/">즐기는 법</a> · <a href="/about/">소개</a> · <a href="/privacy/">개인정보처리방침</a></nav>
     <a class="down" href="#home" id="homeDown">와유는 어떤 곳인가요 ↓</a>
     <div class="adbox adTitle" id="adTitle" hidden></div>
     </div>
@@ -133,8 +133,8 @@
       <figure><img src="./home/winter.jpg" width="960" height="600" loading="lazy" alt="털모자를 쓴 작은 인물이 눈 내리는 고원의 소나무 곁에 서 있는 겨울 풍경"><figcaption><b>겨울</b> 눈 내리는 천년송 곁이에요. 고원 가장자리 너머로 구름바다와 먼 봉우리가 보여요.</figcaption></figure>
       <p>계절과 시간, 날씨는 화면 위의 "時"에서 언제든 바꿀 수 있어요. <a href="/places/">고원 안내</a>에서 안내도와 열세 곳의 풍경을 미리 볼 수 있고, 걷는 법은 <a href="/guide/">즐기는 법</a>에 있어요.</p>
       <i id="adHomeAt"></i><div class="adbox" id="adHome" hidden></div>
-      <h2>나는 어떤 풍경일까</h2>
-      <p>여덟 가지 질문에 답하면 열두 산수 유형 가운데 하나가 나와요. 유형마다 어울리는 계절과 장소, 옷차림이 달라요. 결과를 벗에게 보내면 두 사람의 궁합과 둘이 만나는 풍경을 볼 수 있어요.</p>
+      <h2>나는 어떻게 쉬는 사람일까</h2>
+      <p>약속이 갑자기 취소되면 어떤 마음이 드나요? 쉬는 날의 여덟 장면을 고르면 열두 쉼 유형 가운데 하나와, 나에게 필요한 쉼의 풍경이 나와요. 결과를 벗에게 보내면 둘이 함께 쉴 때 어떤 사이인지도 볼 수 있어요.</p>
       <p><button type="button" class="go2" data-act="quiz">유형 테스트</button> <a href="/types/">열두 유형 모두 읽기</a></p>
       <h2>정자에서 읽는 시조</h2>
       <blockquote>이화에 월백하고 은한이 삼경인 제<br>일지춘심을 자규야 알랴마는<br>다정도 병인 양하여 잠 못 들어 하노라<cite>이조년, 다정가</cite></blockquote>
@@ -155,21 +155,23 @@
   </div>
   <div class="screen s-result" id="sResult">
     <div class="rcard">
-      <small>나의 산수 유형</small>
+      <small>나의 쉼 유형</small>
       <div class="rt"><span class="seal big" id="resSeal"></span><div><h2 id="resName"></h2><p id="resLine"></p></div></div>
+      <p class="said" id="resSaid"></p>
+      <p class="desc" id="resDesc"></p>
       <ul class="tags" id="resKeys"></ul>
-      <p class="pairLine" id="resPairLine" hidden></p>
-      <a class="readType" id="resRead" href="/types/" target="_blank" rel="noopener"></a>
-      <button type="button" class="moreBtn" id="resMoreBtn" aria-expanded="false">풀이 더 보기</button>
+      <div class="pairLine" id="resPairLine"></div>
+      <div class="need"><small>나에게 필요한 쉼</small><p id="resNeed"></p></div>
+      <button type="button" class="moreBtn" id="resMoreBtn" aria-expanded="false"></button>
       <div class="more" id="resMore" hidden>
-        <p class="desc" id="resDesc"></p>
         <div class="where" id="resWhere"></div>
         <div class="compat" id="resCompat"></div>
+        <a class="readType" id="resRead" href="/types/" target="_blank" rel="noopener"></a>
         <label class="myname"><span>벗에게 불릴 이름</span><input id="myName" class="nameIn" type="text" maxlength="16" autocomplete="nickname" enterkeyhint="done" placeholder="선택 · 8자까지"></label>
       </div>
       <div class="rbtns">
-        <button type="button" class="go" data-act="enter" id="enterBtn">고원으로 들어가기</button>
-        <button type="button" class="go2" data-act="shareType">벗에게 보내기</button>
+        <button type="button" class="go" data-act="enter" id="enterBtn">이 풍경에서 쉬기</button>
+        <button type="button" class="go2" data-act="shareType">벗에게도 시켜 보기</button>
         <button type="button" class="ghost" data-act="saveCard">결과 그림 저장</button>
         <button type="button" class="ghost" data-act="retake">다시 하기</button>
       </div>

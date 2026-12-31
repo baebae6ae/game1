@@ -113,7 +113,7 @@ kbd{font-family:var(--f-body);font-size:11px;color:var(--ink);background:var(--p
 .titleBtns{display:flex;flex-direction:column;align-items:center;gap:10px;margin-top:8px}
 .go2{font-family:var(--f-brush);font-size:27px;line-height:1;padding:8px 26px 6px;border:1px solid var(--ink);border-radius:4px 2px 6px 2px;background:var(--glass);color:var(--ink)}
 .invite{margin:4px 0 0;font-size:16px;line-height:1.5;word-break:keep-all;max-width:min(420px,90vw);background:var(--glass);border:1px solid var(--line);border-radius:4px;padding:10px 18px}
-.invite b{display:block;font-family:var(--f-brush);font-weight:400;font-size:30px;line-height:1.1;color:var(--seal)}
+.invite b{display:block;margin:2px 0 4px;word-break:keep-all;font-family:var(--f-brush);font-weight:400;font-size:30px;line-height:1.1;color:var(--seal)}
 .invite small{display:block;color:var(--mute);font-size:13px}
 .titleBtns.invited .go2{order:-1;font-size:34px;padding:9px 34px 7px;background:var(--seal);color:var(--paper);border-color:var(--seal);box-shadow:3px 3px 0 rgba(27,24,32,.3)}
 .titleBtns.invited .go{font-size:22px;padding:6px 20px 4px;background:var(--glass);color:var(--ink);box-shadow:none;border:1px solid var(--line)}
@@ -342,3 +342,16 @@ kbd{font-family:var(--f-body);font-size:11px;color:var(--ink);background:var(--p
 .adbox>div{width:fit-content;margin:0 auto}
 /* a poem being written waits behind an opened panel */
 #app:has(#timePanel:not([hidden]),#friendsPanel:not([hidden])) .poem{opacity:0}
+
+/* the result: what they always say, how the two get on, the rest they need */
+.rt h2{line-height:1.02;text-wrap:balance}
+.said{margin:0;font-weight:700;color:var(--seal);font-size:16px;line-height:1.45}
+.tags{flex-wrap:wrap}
+.pairLine p{margin:0;width:100%;font-size:15px;line-height:1.6}
+.pairLine .who{font-size:14px;color:var(--ink2)}.pairLine .who i{font-style:normal;color:var(--seal);font-size:12px;margin-right:8px}
+.need{border-top:1px solid var(--line);padding-top:8px}.need small{color:var(--mute);font-size:12px}.need p{margin:0;font-size:15px;line-height:1.55}
+.compat[hidden]{display:none}
+/* a friend's painting: whose, and when they were here */
+.nametag.shade{text-align:center;color:rgba(27,24,32,.8)}.nametag.shade b{display:block;font-weight:400}.nametag.shade small{display:block;font:12px/1.3 "Gowun Batang",serif;color:var(--mute)}
+.pairLine.first{order:-1}.rcard > small,.rcard > .rt,.rcard > .said{order:-2}
+.qbox h2,.invite small,.invite b{text-wrap:balance}

@@ -1,6 +1,6 @@
-// 와유 without 3D: the title, the 산수 유형 test with its result, sharing, and the pictures and reading further down the
+// 와유 without 3D: the title, the 쉼 유형 test with its result, sharing, and the pictures and reading further down the
 // title page. Only walking needs the 3D highland. Uses the same saved records as the game (wayu.v2, wayu.look).
-import { readInvite, inviteLink, runQuiz, showResult, composeCard, share, savePicture, callName, cleanName, Pair } from './quiz';
+import { readInvite, inviteLink, runQuiz, showResult, composeCard, share, savePicture, cardText, showInvite, cleanName, Pair } from './quiz';
 import { TYPES, WType, NICK_A, NICK_B } from './types';
 import { showAd, titleAds } from './ads';
 import { $ } from './util';
@@ -21,14 +21,11 @@ const toast = (t: string) => { $('#toastK').textContent = ''; $('#toastT').textC
 app.classList.add('flat');
 $('#flatNote').hidden = false;
 function labels() {
-  $('#quizBtn').textContent = mine() ? (invite ? '벗과 나의 궁합 보기' : '나의 산수 유형 보기') : '나의 산수 유형 알아보기';
+  $('#quizBtn').textContent = mine() ? '내 쉼 유형 보기' : '나는 어떻게 쉬는 사람일까?';
   $('#startBtn').textContent = '풍경 둘러보기';
 }
 labels(); titleAds();
-if (invite) {
-  $('#invite').hidden = false; $('#inviteName').textContent = callName(invite); $('.titleBtns').classList.add('invited');
-  $('#inviteHow').textContent = mine() ? `나는 「${mine()!.name}」. 바로 궁합을 볼 수 있어요` : '먼저 나의 산수 유형을 알아보세요';
-}
+if (invite) showInvite(invite, mine() || null);
 const nameBox = $('#myName') as HTMLInputElement; nameBox.value = cleanName(save.name || '');
 nameBox.addEventListener('change', () => { save.name = nameBox.value = cleanName(nameBox.value); write('wayu.v2', save); });
 
@@ -37,14 +34,14 @@ function result(t: WType) {
   $('.s-result').style.backgroundImage = `url(./home/${t.season}.jpg)`;
   $('#enterBtn').textContent = '풍경 둘러보기'; go('result');
 }
-function quiz() { go('quiz'); runQuiz(t => { save.type = t.id; write('wayu.v2', save); labels(); result(t); }); }
+function quiz() { go('quiz'); runQuiz(t => { save.type = t.id; write('wayu.v2', save); labels(); if (invite) showInvite(invite, t); result(t); }); }
 function lookAround() { go('title'); $('#home').scrollIntoView({ behavior: 'smooth' }); }
 
 /** the result as a picture, over the season's landscape */
 async function card(t: WType) {
   const img = new Image(); img.src = `./home/${t.season}.jpg`; await img.decode();
   const c = document.createElement('canvas'); c.width = img.naturalWidth; c.height = img.naturalHeight; c.getContext('2d')!.drawImage(img, 0, 0);
-  const text = t.name + t.line + t.keys.join('') + '나의 산수 유형내가 남기는 흔적와유臥遊너는 어떤 풍경이야?' + t.seal + (pair ? pair.with + pair.title + pair.meet.name : '');
+  const text = cardText(t, pair);
   try { await Promise.all(['48px "Nanum Brush Script"', '48px "Gowun Batang"', '700 48px "Gowun Batang"'].map(f => document.fonts.load(f, text))); } catch { /* draw anyway */ }
   return composeCard(t, c, pair);
 }

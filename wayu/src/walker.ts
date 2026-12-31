@@ -16,7 +16,7 @@ export const SASHES = [0x6d7f9a, 0x8a4a3c, 0x4f6f5a, 0x6a5a7a, 0x9a7a3a, 0x3f4a5
 export const CUTE = !(typeof location !== 'undefined' && new URLSearchParams(location.search).has('classic'));   // ?classic shows the old tall figures
 /** how high above the feet the head, the name tag and a speech bubble sit, for whichever figure is in use */
 export const FIG = CUTE ? { head: .95, tag: 1.42, bubble: 1.56, sitDrop: .28, cam: .66 } : { head: 1.45, tag: 1.95, bubble: 2.1, sitDrop: .5, cam: 1 };
-/** ty: the 산수 유형 (0..11) whose costume to wear, or -1 / undefined for the plain white 도포 and 갓 */
+/** ty: the 쉼 유형 (0..11) whose costume to wear, or -1 / undefined for the plain white 도포 and 갓 */
 export type Look = { robe: number; sash: number; ty?: number };
 
 export function figure(look: Look = { robe: 0, sash: 0 }) {
@@ -240,7 +240,7 @@ export function buildWalker(scene: THREE.Scene, look: Look) {
       return out;
     },
     sit(a: Act = 'look') { if (s.mode === 'walk' || s.mode === 'sit') { s.mode = 'sit'; s.act = a; } },
-    /** change clothes (after the 산수 유형 test): the figure is rebuilt in place */
+    /** change clothes (after the 쉼 유형 test): the figure is rebuilt in place */
     setLook(l: Look) { const old = f; f = figure(l); scene.add(f.root); f.root.position.copy(old.root.position); f.root.rotation.copy(old.root.rotation); scene.remove(old.root); },
     greet(e: Emote) { s.emote = e; s.emoteT = EMOTE_TIME; },
     eat(col: number) { (f.food.material as THREE.MeshLambertMaterial).color.setHex(col); s.eatT = 2.4; },
