@@ -1,7 +1,7 @@
 // The 나의 쉼 유형 test: the questions one by one, the result card (with compatibility against the friend whose link
 // brought you here, or the types that suit you best), the shareable picture, and the invitation link itself.
 // Answering paints a landscape (scroll.ts); a friend's link carries theirs, and the two are joined into one scroll.
-import { QUESTIONS, TYPES, WType, Meet, decide, compat, bestWith, farFrom, nickName, SEASON_K, WEATHER_K, hourK, irae, twist } from './types';
+import { QUESTIONS, TYPES, SLUGS, WType, Meet, decide, compat, bestWith, farFrom, nickName, SEASON_K, WEATHER_K, hourK, irae, twist } from './types';
 import { $ } from './util';
 import { traceKind } from './traces';
 import { Scroll, encode, decode, answersOf, sayOf, titleOf, single, joined, figure, castOf } from './scroll';
@@ -91,7 +91,7 @@ export function showResult(t: WType, invite: Invite | null, answers: number[]) {
   $('#resName').textContent = t.name;
   $('#resLine').textContent = `${t.no}, `; el($('#resLine'), 'b', t.but);
   $('#resSaid').textContent = `“${t.said}”`;
-  $('#resRead').textContent = '내 유형의 하루 더 읽기'; ($('#resRead') as HTMLAnchorElement).href = `/types/#t${t.id}`;
+  $('#resRead').textContent = '내 유형의 하루 더 읽기'; ($('#resRead') as HTMLAnchorElement).href = `/types/${SLUGS[t.id]}/`;
   $('#resDesc').textContent = t.desc;
   $('#resNeed').textContent = t.need;
   $('#resKeys').innerHTML = t.keys.map(k => `<li>${k}</li>`).join('');

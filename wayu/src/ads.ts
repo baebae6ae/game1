@@ -1,4 +1,4 @@
-// The ads of the game page: at the foot of the title, halfway down the introduction below it, and under the 쉼 유형
+// The ads of the game page: between the parts of the front page's reading (none beside the title's buttons), and under the 쉼 유형
 // result; a small one at the top while sitting down to rest, and at the foot of the settings and the friends' list. Never while walking or between the test's questions. The reading pages carry their own (tools/site.mjs).
 // Which service fills them is decided by ads.config.json: Playgama Ad once it has a client id, otherwise AdSense (which
 // allows none on a menu screen, so it only gets the result card).
@@ -99,13 +99,12 @@ function note(where: string, what: string) {
   if (!el) { el = document.createElement('div'); el.id = 'adCheck'; document.body.appendChild(el); }
   el.textContent = '광고 확인\n' + Object.entries(notes).map(([k, v]) => `${k}: ${v}`).join('\n');
 }
-/** the title's foot is kept free from the very start, so nothing moves under a finger when the ad arrives */
-export function reserveAds() { if (CLID) document.getElementById('app')!.classList.add('withAds'); }
-/** the title page's two ads, asked for once the painting is up */
+/** the front page's two ads, each asked for when its place in the reading is about to be seen */
 export function titleAds() {
   if (!CLID) return;
-  const app = document.getElementById('app')!, home = document.getElementById('home')!;
-  setTimeout(() => { if (app.dataset.screen === 'title') showAd('adTitle'); }, 1200);
-  const at = document.getElementById('adHomeAt');
-  if (at) new IntersectionObserver((e, o) => { if (e.some(x => x.isIntersecting)) { o.disconnect(); showAd('adHome'); } }, { root: home.parentElement, rootMargin: '200px' }).observe(at);
+  const root = document.getElementById('home')!.parentElement;
+  for (const [id, box] of [['adTitleAt', 'adTitle'], ['adHomeAt', 'adHome']] as const) {
+    const at = document.getElementById(id);
+    if (at) new IntersectionObserver((e, o) => { if (e.some(x => x.isIntersecting)) { o.disconnect(); showAd(box); } }, { root, rootMargin: '200px' }).observe(at);
+  }
 }

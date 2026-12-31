@@ -31,9 +31,9 @@ h3{font-size:18px;margin:1.3em 0 .2em}
 .go{display:inline-block;font:400 26px/1 "Nanum Brush Script",serif;background:var(--seal);color:var(--paper);text-decoration:none;padding:9px 22px 7px;border-radius:4px 2px 6px 2px;margin:10px 8px 10px 0}
 .go2{display:inline-block;font-size:15px;border:1px solid var(--line);background:var(--paper2);color:var(--ink);text-decoration:none;padding:7px 14px;border-radius:3px;margin:10px 0}
 .cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:12px;margin:12px 0;padding:0;list-style:none}
-.cards li{border:1px solid var(--line);border-radius:5px;background:rgba(255,255,255,.3);overflow:hidden}
+.two{grid-template-columns:repeat(auto-fill,minmax(155px,1fr))}.cards li{border:1px solid var(--line);border-radius:5px;background:rgba(255,255,255,.3);overflow:hidden}
 .cards a{display:block;color:var(--ink);text-decoration:none;padding:0 0 10px}
-.cards img{width:100%;height:auto;display:block;aspect-ratio:1200/630;object-fit:cover}
+.cards img{width:100%;height:auto;display:block;aspect-ratio:8/5;object-fit:cover}
 .cards b{display:block;font:400 25px/1.15 "Nanum Brush Script",serif;padding:8px 12px 0}
 .cards span{display:block;font-size:14px;color:var(--ink2);padding:2px 12px 0;line-height:1.5}
 section{scroll-margin-top:70px}@media (max-width:600px){section{scroll-margin-top:145px}}figcaption{font-size:14px;color:var(--mute);margin-top:4px}.map{display:block;width:100%;height:auto;background:#dcdcd4;border-radius:5px}.map text{font:700 11px 'Gowun Batang',serif;fill:#1b1820;paint-order:stroke;stroke:#f3ecdc;stroke-width:3px}.map .s{font-weight:400;font-size:10px}.toc{columns:2;padding-left:18px;font-size:15px}figure.hero{margin:12px 0}figure.hero img{width:100%;height:auto;border-radius:5px;display:block}
@@ -46,6 +46,7 @@ td .st{color:var(--seal);letter-spacing:.1em;font-size:12px;white-space:nowrap}
 dl.words{display:grid;grid-template-columns:auto 1fr;gap:2px 12px;font-size:15px;margin:8px 0}
 dl.words dt{font-weight:700}dl.words dd{margin:0;color:var(--ink2)}
 .note{font-size:15px;color:var(--ink2);background:rgba(255,255,255,.3);border:1px dashed var(--line);border-radius:4px;padding:8px 12px}
+.pairs{list-style:none;padding:0;margin:12px 0}.pairs li{border-top:1px solid var(--line);padding:10px 0}.pairs li[hidden],section[hidden]{display:none}.pairs b{display:block;font:400 25px/1.2 "Nanum Brush Script",serif}.pairs p{margin:2px 0 0}.pick{display:flex;flex-wrap:wrap;gap:6px;margin:16px 0}.pick button{font:15px/1.4 "Gowun Batang",serif;color:var(--ink);background:var(--paper2);border:1px solid var(--line);border-radius:3px;padding:7px 11px;cursor:pointer}.pick button[aria-pressed=true]{background:var(--seal);color:var(--paper);border-color:var(--seal)}.src{font-size:14px;padding-left:18px;overflow-wrap:anywhere}
 .pn{display:flex;justify-content:space-between;gap:12px;margin-top:28px;font-size:15px}
 .pg>div{width:fit-content;margin:0 auto}.ad{margin:30px 0 0;text-align:center}.ad small{display:block;font-size:11px;letter-spacing:.2em}.ad[hidden]{display:none}.pg{margin:34px 0}
 footer{border-top:1px solid var(--line);background:var(--paper2);font-size:14px;color:var(--mute)}
@@ -67,7 +68,7 @@ footer a{color:var(--ink2)}
 <aside class="ad pg" data-n="1"><small>광고</small><div id="ad1"></div></aside>
 <h2>나의 쉼 유형</h2>
 <p>약속이 갑자기 취소됐을 때 드는 마음처럼, 쉬는 날의 여덟 장면으로 나는 어떻게 쉬는 사람인지 알아봐요. 답할 때마다 빈 한지에 산수화가 하나씩 그려지고, 링크를 받은 벗은 그 옆에 자기 그림을 이어 그려 둘의 궁합을 볼 수 있어요. <a href="/types/">열두 유형 모두 보기</a></p>
-<ul class="cards"><li><a href="/types/#t0"><img src="/og/t0.jpg?v=5" alt="조조 나그네의 풍경" loading="lazy" width="1200" height="630"><b>조조 나그네</b><span>삼국지 조조는 아니고, 쉬는 날에도 조조할인 시간에 눈떠</span><span class="mute">봄 새벽 · 맑은 날 · 폭포 정자</span></a></li><li><a href="/types/#t1"><img src="/og/t1.jpg?v=5" alt="할증 은자의 풍경" loading="lazy" width="1200" height="630"><b>할증 은자</b><span>돈 더 받는 건 아니고, 밤 11시부터 기운에 할증 붙어</span><span class="mute">가을 밤 · 맑은 날 · 호숫가 정자</span></a></li><li><a href="/types/#t2"><img src="/og/t2.jpg?v=5" alt="대자 한량의 풍경" loading="lazy" width="1200" height="630"><b>대자 한량</b><span>큰사람은 아니고, 집에 오면 큰대자로 뻗어</span><span class="mute">봄 한낮 · 맑은 날 · 꽃동산 정자</span></a></li><li><a href="/types/#t3"><img src="/og/t3.jpg?v=5" alt="부재 시인의 풍경" loading="lazy" width="1200" height="630"><b>부재 시인</b><span>어디 간 건 아니고, 몸은 여기 있는데 정신만 외출했어</span><span class="mute">여름 아침 · 안개 낀 날 · 북쪽 벼랑 정자</span></a></li></ul>
+<ul class="cards"><li id="t0"><a href="/types/jojo/"><img src="/home/t0.jpg" alt="조조 나그네의 풍경" loading="lazy" width="530" height="332"><b>조조 나그네</b><span>삼국지 조조는 아니고, 쉬는 날에도 조조할인 시간에 눈떠</span><span class="mute">봄 새벽 · 맑은 날 · 폭포 정자</span></a></li><li id="t1"><a href="/types/haljeung/"><img src="/home/t1.jpg" alt="할증 은자의 풍경" loading="lazy" width="530" height="332"><b>할증 은자</b><span>돈 더 받는 건 아니고, 밤 11시부터 기운에 할증 붙어</span><span class="mute">가을 밤 · 맑은 날 · 호숫가 정자</span></a></li><li id="t2"><a href="/types/daeja/"><img src="/home/t2.jpg" alt="대자 한량의 풍경" loading="lazy" width="530" height="332"><b>대자 한량</b><span>큰사람은 아니고, 집에 오면 큰대자로 뻗어</span><span class="mute">봄 한낮 · 맑은 날 · 꽃동산 정자</span></a></li><li id="t3"><a href="/types/bujae/"><img src="/home/t3.jpg" alt="부재 시인의 풍경" loading="lazy" width="530" height="332"><b>부재 시인</b><span>어디 간 건 아니고, 몸은 여기 있는데 정신만 외출했어</span><span class="mute">여름 아침 · 안개 낀 날 · 북쪽 벼랑 정자</span></a></li></ul>
 <h2>함께 거닐기</h2>
 <p>같은 고원에 들어온 다른 사람들이 작은 선비의 모습으로 보여요. 자유로운 채팅 대신 읍하기, 손 흔들기, 고개 숙이기와 정해진 몇 마디("좋은 날이오", "쉬어 가시오")로 인사를 나눠요. 벗이 고원에 오면 알림이 뜨고, 정자에 앉았다 간 자리에는 유형마다 다른 흔적이 남아요. 시간이 어긋나도 괜찮아요. 벗은 먹으로 그린 그림이 되어 쉬던 자리에 앉아 있고, 곁에 앉았다 가면 다음에 그 벗에게 전해져요.</p>
 <h2>더 읽을거리</h2>

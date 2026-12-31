@@ -54,6 +54,9 @@ export const TYPES: WType[] = [
     need: '아무것도 안 해도 괜찮은 오후. 눈 덮인 천년송 아래 가만히 서 있기', keys: ['이것만 하고', '듬직함', '쉬면 불안'], season: 'winter', hour: 16, weather: 'snow', place: '천년송', act: 'poem' },
 ];
 
+/** each type's reading page: /types/<slug>/ */
+export const SLUGS = ['jojo', 'haljeung', 'daeja', 'bujae', 'jeonggak', 'seoron', 'jaga', 'ucheon', 'manbo', 'jamjam', 'ilpyeon', 'muhyu'];
+
 /** eight questions about real moments; each answer leans toward a few types (the first strongest) */
 export const QUESTIONS: { q: string; a: [string, number[]][] }[] = [
   { q: '쉬는 날 아침, 눈을 떴다. 지금 몇 시?', a: [['여섯 시. 왜 깼지…', [0, 11]], ['아홉 시. 딱 계획한 시간', [4, 8]], ['열한 시. 아직 아침이다', [2, 7, 5]], ['모르겠다. 어제 언제 잤더라', [10, 1, 3]]] },

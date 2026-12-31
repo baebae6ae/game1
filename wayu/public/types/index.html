@@ -31,9 +31,9 @@ h3{font-size:18px;margin:1.3em 0 .2em}
 .go{display:inline-block;font:400 26px/1 "Nanum Brush Script",serif;background:var(--seal);color:var(--paper);text-decoration:none;padding:9px 22px 7px;border-radius:4px 2px 6px 2px;margin:10px 8px 10px 0}
 .go2{display:inline-block;font-size:15px;border:1px solid var(--line);background:var(--paper2);color:var(--ink);text-decoration:none;padding:7px 14px;border-radius:3px;margin:10px 0}
 .cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:12px;margin:12px 0;padding:0;list-style:none}
-.cards li{border:1px solid var(--line);border-radius:5px;background:rgba(255,255,255,.3);overflow:hidden}
+.two{grid-template-columns:repeat(auto-fill,minmax(155px,1fr))}.cards li{border:1px solid var(--line);border-radius:5px;background:rgba(255,255,255,.3);overflow:hidden}
 .cards a{display:block;color:var(--ink);text-decoration:none;padding:0 0 10px}
-.cards img{width:100%;height:auto;display:block;aspect-ratio:1200/630;object-fit:cover}
+.cards img{width:100%;height:auto;display:block;aspect-ratio:8/5;object-fit:cover}
 .cards b{display:block;font:400 25px/1.15 "Nanum Brush Script",serif;padding:8px 12px 0}
 .cards span{display:block;font-size:14px;color:var(--ink2);padding:2px 12px 0;line-height:1.5}
 section{scroll-margin-top:70px}@media (max-width:600px){section{scroll-margin-top:145px}}figcaption{font-size:14px;color:var(--mute);margin-top:4px}.map{display:block;width:100%;height:auto;background:#dcdcd4;border-radius:5px}.map text{font:700 11px 'Gowun Batang',serif;fill:#1b1820;paint-order:stroke;stroke:#f3ecdc;stroke-width:3px}.map .s{font-weight:400;font-size:10px}.toc{columns:2;padding-left:18px;font-size:15px}figure.hero{margin:12px 0}figure.hero img{width:100%;height:auto;border-radius:5px;display:block}
@@ -46,6 +46,7 @@ td .st{color:var(--seal);letter-spacing:.1em;font-size:12px;white-space:nowrap}
 dl.words{display:grid;grid-template-columns:auto 1fr;gap:2px 12px;font-size:15px;margin:8px 0}
 dl.words dt{font-weight:700}dl.words dd{margin:0;color:var(--ink2)}
 .note{font-size:15px;color:var(--ink2);background:rgba(255,255,255,.3);border:1px dashed var(--line);border-radius:4px;padding:8px 12px}
+.pairs{list-style:none;padding:0;margin:12px 0}.pairs li{border-top:1px solid var(--line);padding:10px 0}.pairs li[hidden],section[hidden]{display:none}.pairs b{display:block;font:400 25px/1.2 "Nanum Brush Script",serif}.pairs p{margin:2px 0 0}.pick{display:flex;flex-wrap:wrap;gap:6px;margin:16px 0}.pick button{font:15px/1.4 "Gowun Batang",serif;color:var(--ink);background:var(--paper2);border:1px solid var(--line);border-radius:3px;padding:7px 11px;cursor:pointer}.pick button[aria-pressed=true]{background:var(--seal);color:var(--paper);border-color:var(--seal)}.src{font-size:14px;padding-left:18px;overflow-wrap:anywhere}
 .pn{display:flex;justify-content:space-between;gap:12px;margin-top:28px;font-size:15px}
 .pg>div{width:fit-content;margin:0 auto}.ad{margin:30px 0 0;text-align:center}.ad small{display:block;font-size:11px;letter-spacing:.2em}.ad[hidden]{display:none}.pg{margin:34px 0}
 footer{border-top:1px solid var(--line);background:var(--paper2);font-size:14px;color:var(--mute)}
@@ -65,175 +66,34 @@ footer a{color:var(--ink2)}
 <p>테스트는 빈 한지 한 장에서 시작해요. 답을 하나 고를 때마다 해나 달이 뜨고, 비가 오거나 안개가 끼고, 나무와 집과 짐승이 하나씩 그려져요. 여덟 번째 답을 고르면 그림 속에 내가 앉아요. 답을 고르는 방법이 65,536가지라서, 유형이 같아도 그림은 사람마다 달라요.</p>
 <p>완성된 그림은 저장할 수 있고, "내 그림 속으로"를 누르면 같은 계절과 시간의 고원을 걸을 수 있어요. 링크를 보내면 벗의 화면에 내 그림과 빈 반쪽이 함께 나타나요. 벗이 답을 마치면 두 그림이 한 폭으로 이어져요.</p>
 <a class="go" href="/">내 쉼 유형 알아보기</a>
-<ul class="toc"><li><a href="#t0">조조 나그네</a></li><li><a href="#t1">할증 은자</a></li><li><a href="#t2">대자 한량</a></li><li><a href="#t3">부재 시인</a></li><li><a href="#t4">정각 선비</a></li><li><a href="#t5">서론 이야기꾼</a></li><li><a href="#t6">자가 주인장</a></li><li><a href="#t7">우천 서생</a></li><li><a href="#t8">만보 유람객</a></li><li><a href="#t9">잠잠 어부</a></li><li><a href="#t10">일편 몽상가</a></li><li><a href="#t11">무휴 고수</a></li></ul>
-<section id="t0">
-<h2>조조 나그네 <span class="seal">早朝</span></h2>
-<p class="lead">삼국지 조조는 아니고, <b>쉬는 날에도 조조할인 시간에 눈떠</b></p>
-<p>알람은 껐는데 눈은 떠졌다.</p>
-<p class="poem">“벌써 일어났냐고? 응, 빨래도 돌렸어”</p>
-<figure class="hero"><img src="/og/t0.jpg?v=5" alt="조조 나그네이 그린 산수화" width="1200" height="630" loading="lazy"></figure>
-<p>출근하는 날엔 그렇게 힘들더니 쉬는 날엔 새벽에 눈이 번쩍 떠져요. 남들이 일어날 즈음이면 하루치 일을 다 해 놓고 뿌듯해하죠. 대신 저녁 아홉 시면 말수가 줄어요.</p>
-<p>해가 뜨기도 전에 짚신 끈을 매고 물소리가 나는 쪽으로 걸어요. 폭포 정자에 닿을 즈음 안개가 걷히는데, 이 순간을 혼자 다 가진 것 같아 조금 우쭐해져요. 문제는 그다음이에요. 가만히 앉아 있으려니 벌써 다음 할 일이 떠올라요.</p>
-<p>아침 약속이라면 이 사람만큼 믿음직한 벗이 없어요. 대신 밤 아홉 시가 넘으면 대답이 짧아지는데, 화난 게 아니라 졸린 거예요. 가끔은 &quot;오늘은 아무것도 하지 말자&quot;고 먼저 말해 주세요.</p>
-<dl class="words"><dt>필요한 쉼</dt><dd>할 일 없이 맞는 아침. 폭포 소리만 듣고 아무것도 시작하지 않기</dd><dt>그 풍경</dt><dd><a href="/places/#falls">봄 새벽 · 맑은 날 · 폭포 정자</a></dd><dt>좋아하는 일</dt><dd>풍경 바라보기</dd><dt>남기는 흔적</dt><dd>돌탑</dd></dl>
-<h3>벗과 함께 쉬면</h3>
-<dl class="words"><dt><a href="#t4">선비</a></dt><dd>약속보다 십 분 먼저 만나는 사이. 일찍 왔더니 상대가 벌써 와 있어요. 남들이 일어날 때쯤이면 둘은 하루를 다 썼어요.</dd><dt><a href="#t8">유람객</a></dt><dd>숙소가 제일 아까운 사이. 한 명은 새벽부터 나가고 한 명은 늦게까지 걸어요. 둘이 여행 가면 숙소엔 짐만 묵어요.</dd><dt><a href="#t1">은자</a></dt><dd>교대 근무 하는 사이. 은자가 잠들 때 나그네가 눈을 떠요. 하루에 한 번, 새벽 다섯 시에 스치듯 인사해요.</dd></dl>
-</section>
-<section id="t1">
-<h2>할증 은자 <span class="seal">割增</span></h2>
-<p class="lead">돈 더 받는 건 아니고, <b>밤 11시부터 기운에 할증 붙어</b></p>
-<p>모두 잠들면 비로소 내 하루가 시작된다.</p>
-<p class="poem">“지금 자면 하루가 너무 아깝잖아”</p>
-<figure class="hero"><img src="/og/t1.jpg?v=5" alt="할증 은자이 그린 산수화" width="1200" height="630" loading="lazy"></figure>
-<p>낮에는 조용하다가 다들 잠들 때쯤 눈이 맑아져요. 밤의 고요가 아까워서 조금만 더, 조금만 더 하다가 내일의 나에게 미안해지죠. 그래도 그 시간에 듣는 노래 한 곡이 하루를 버티게 해요.</p>
-<p>낮 동안 아껴 둔 기운을 달이 뜨면 꺼내요. 호숫가 정자에 앉아 거문고 줄을 하나씩 울려 보고, 물에 비친 달이 자리를 옮기는 것까지 다 지켜봐요. &quot;한 곡만 더&quot;가 세 번쯤 이어지면 어느새 새벽이에요.</p>
-<p>먼저 연락하는 편은 아니지만 밤에 보낸 메시지에는 제일 빨리 답해요. 깊은 이야기는 늦은 시간에 꺼내 보세요. 다만 오전 약속은 서로를 위해 피하는 게 좋아요.</p>
-<dl class="words"><dt>필요한 쉼</dt><dd>일찍 찾아온 밤. 달 뜬 호숫가에서 거문고 한 줄 듣고 제때 잠들기</dd><dt>그 풍경</dt><dd><a href="/places/#lakeside">가을 밤 · 맑은 날 · 호숫가 정자</a></dd><dt>좋아하는 일</dt><dd>거문고 타기</dd><dt>남기는 흔적</dt><dd>거문고 한 줄</dd></dl>
-<h3>벗과 함께 쉬면</h3>
-<dl class="words"><dt><a href="#t3">시인</a></dt><dd>세 시간 동안 세 마디. 한 명은 음악을 듣고 한 명은 멍하니 있어요. 거의 말을 안 했는데 최고의 하루였대요.</dd><dt><a href="#t6">주인장</a></dt><dd>안 만나도 친한 사이. 각자 집에서 같은 노래를 듣고 있어요. 일 년에 두 번 보는데 둘 다 그걸로 충분해요.</dd><dt><a href="#t4">선비</a></dt><dd>&quot;이제 자야지&quot;와 &quot;이제 시작인데&quot;. 밤 열한 시, 한 명은 이불을 펴고 한 명은 눈이 맑아져요. 그래서 둘의 약속은 늘 해 질 녘이에요.</dd></dl>
-</section>
+<h2>열두 나그네</h2>
+<p>이름은 진지한데 뜻은 조금 엉뚱해요. 그림을 누르면 그 유형의 하루와 벗, 그리고 잘 쉬는 법에 대한 글을 읽을 수 있어요.</p>
+<ul class="cards two"><li id="t0"><a href="/types/jojo/"><img src="/home/t0.jpg" alt="조조 나그네의 풍경" loading="lazy" width="530" height="332"><b>조조 나그네</b><span>삼국지 조조는 아니고, 쉬는 날에도 조조할인 시간에 눈떠</span><span class="mute">봄 새벽 · 맑은 날 · 폭포 정자</span></a></li><li id="t1"><a href="/types/haljeung/"><img src="/home/t1.jpg" alt="할증 은자의 풍경" loading="lazy" width="530" height="332"><b>할증 은자</b><span>돈 더 받는 건 아니고, 밤 11시부터 기운에 할증 붙어</span><span class="mute">가을 밤 · 맑은 날 · 호숫가 정자</span></a></li><li id="t2"><a href="/types/daeja/"><img src="/home/t2.jpg" alt="대자 한량의 풍경" loading="lazy" width="530" height="332"><b>대자 한량</b><span>큰사람은 아니고, 집에 오면 큰대자로 뻗어</span><span class="mute">봄 한낮 · 맑은 날 · 꽃동산 정자</span></a></li><li id="t3"><a href="/types/bujae/"><img src="/home/t3.jpg" alt="부재 시인의 풍경" loading="lazy" width="530" height="332"><b>부재 시인</b><span>어디 간 건 아니고, 몸은 여기 있는데 정신만 외출했어</span><span class="mute">여름 아침 · 안개 낀 날 · 북쪽 벼랑 정자</span></a></li><li id="t4"><a href="/types/jeonggak/"><img src="/home/t4.jpg" alt="정각 선비의 풍경" loading="lazy" width="530" height="332"><b>정각 선비</b><span>바쁜 건 아니고, 지금 1시 58분이라 두 시 정각부터 쉬려고</span><span class="mute">여름 오후 · 흐린 날 · 대숲</span></a></li><li id="t5"><a href="/types/seoron/"><img src="/home/t5.jpg" alt="서론 이야기꾼의 풍경" loading="lazy" width="530" height="332"><b>서론 이야기꾼</b><span>논문 쓰는 건 아니고, 두 시간째 수다가 아직 서론이야</span><span class="mute">가을 해질녘 · 맑은 날 · 서쪽 벼랑 정자</span></a></li><li id="t6"><a href="/types/jaga/"><img src="/home/t6.jpg" alt="자가 주인장의 풍경" loading="lazy" width="530" height="332"><b>자가 주인장</b><span>집을 산 건 아니고, 집에서 안 나가</span><span class="mute">겨울 오전 · 눈 오는 날 · 초당</span></a></li><li id="t7"><a href="/types/ucheon/"><img src="/home/t7.jpg" alt="우천 서생의 풍경" loading="lazy" width="530" height="332"><b>우천 서생</b><span>비 온다는 건 아니고, 약속 날 우천 취소만 기다려</span><span class="mute">여름 오후 · 비 오는 날 · 언덕 정자</span></a></li><li id="t8"><a href="/types/manbo/"><img src="/home/t8.jpg" alt="만보 유람객의 풍경" loading="lazy" width="530" height="332"><b>만보 유람객</b><span>운동하는 건 아니고, 쉬러 가서 이만 보 걸었어</span><span class="mute">가을 오전 · 맑은 날 · 들꽃 들판</span></a></li><li id="t9"><a href="/types/jamjam/"><img src="/home/t9.jpg" alt="잠잠 어부의 풍경" loading="lazy" width="530" height="332"><b>잠잠 어부</b><span>자는 건 아니고, 단톡방에서만 잠잠해</span><span class="mute">봄 아침 · 안개 낀 날 · 나루</span></a></li><li id="t10"><a href="/types/ilpyeon/"><img src="/home/t10.jpg" alt="일편 몽상가의 풍경" loading="lazy" width="530" height="332"><b>일편 몽상가</b><span>일편단심은 아니고, 딱 한 편만 더 보다 해 떴어</span><span class="mute">여름 밤 · 맑은 날 · 나무다리</span></a></li><li id="t11"><a href="/types/muhyu/"><img src="/home/t11.jpg" alt="무휴 고수의 풍경" loading="lazy" width="530" height="332"><b>무휴 고수</b><span>무술 고수는 아니고, 쉬는 날에도 연중무휴야</span><span class="mute">겨울 오후 · 눈 오는 날 · 천년송</span></a></li></ul>
 <aside class="ad pg" data-n="1"><small>광고</small><div id="ad1"></div></aside>
-<section id="t2">
-<h2>대자 한량 <span class="seal">大字</span></h2>
-<p class="lead">큰사람은 아니고, <b>집에 오면 큰대자로 뻗어</b></p>
-<p>앉을 수 있으면 눕고, 누우면 잔다.</p>
-<p class="poem">“일단 좀 누워서 생각해 보자”</p>
-<figure class="hero"><img src="/og/t2.jpg?v=5" alt="대자 한량이 그린 산수화" width="1200" height="630" loading="lazy"></figure>
-<p>쉬는 재능만큼은 타고났어요. 침대에서 소파까지가 오늘의 외출이고, &quot;이제 일어나야지&quot;는 세 시간째 말만 하고 있죠. 그런데 곁에 있으면 이상하게 다들 어깨에 힘이 빠져요. 그것도 재주예요.</p>
-<p>점심을 먹고 꽃그늘에 누우면 오늘 일정은 끝이에요. 부채를 두어 번 부치다 그대로 잠들고, 꽃잎이 얼굴에 떨어지면 잠깐 눈을 떴다가 반대쪽으로 돌아누워요. 그런데도 신기하게 꼭 해야 할 일은 다 해 놔요.</p>
-<p>바쁘게 사는 벗일수록 이 사람 곁이 필요해요. 같이 누워 있으면 급하던 일이 별로 급하지 않아져요. 약속 시간은 한 번 더 알려 주고, 만날 곳은 앉을 데가 있는 곳으로 골라 주세요.</p>
-<dl class="words"><dt>필요한 쉼</dt><dd>죄책감 없는 낮잠. 꽃그늘에서 푹 자고 개운하게 일어나기</dd><dt>그 풍경</dt><dd><a href="/places/#flower">봄 한낮 · 맑은 날 · 꽃동산 정자</a></dd><dt>좋아하는 일</dt><dd>낮잠</dd><dt>남기는 흔적</dt><dd>꽃잎 방석</dd></dl>
-<h3>벗과 함께 쉬면</h3>
-<dl class="words"><dt><a href="#t3">시인</a></dt><dd>눈 떠 보니 저녁인 사이. 하나는 누워 있고 하나는 멍하니 있어요. 배가 고파서 시계를 보니 여덟 시였대요.</dd><dt><a href="#t6">주인장</a></dt><dd>일어날 이유가 없는 사이. 만나자고 해 놓고 나란히 누워 있어요. 배달이 오면 누가 나갈지가 오늘의 유일한 고민이에요.</dd><dt><a href="#t4">선비</a></dt><dd>일정표에 낮잠 칸이 생긴 사이. 선비의 계획은 한량을 만나면 두 시간씩 밀려요. 이제는 아예 &quot;한량 눕는 시간&quot;을 적어 둬요.</dd></dl>
-</section>
-<section id="t3">
-<h2>부재 시인 <span class="seal">不在</span></h2>
-<p class="lead">어디 간 건 아니고, <b>몸은 여기 있는데 정신만 외출했어</b></p>
-<p>쉬긴 쉬었는데 뭘 했는지 기억이 없다.</p>
-<p class="poem">“미안, 방금 뭐라고 했어?”</p>
-<figure class="hero"><img src="/og/t3.jpg?v=5" alt="부재 시인이 그린 산수화" width="1200" height="630" loading="lazy"></figure>
-<p>창밖을 잠깐 봤을 뿐인데 해가 졌어요. 몸은 여기 있어도 생각은 벌써 세 나라쯤 다녀왔죠. 엉뚱해 보여도 좋은 생각은 꼭 그 멍한 시간에 나와요. 잊어버리기 전에 적어 두기만 하면요.</p>
-<p>구름이 골짜기를 메우는 아침, 붓을 들고 벼랑 끝 정자에 앉아요. 시를 쓰려고 했는데 구름 모양을 세다가 해가 중천이에요. 종이에는 한 줄뿐이지만 그 한 줄이 꽤 좋아요.</p>
-<p>이야기하다 눈이 먼 데 가 있어도 서운해하지 마세요. 지루한 게 아니라 방금 그 말에서 생각이 뻗어 나간 거예요. 잊지 말아야 할 일은 말보다 글로 남겨 주면 좋아요.</p>
-<dl class="words"><dt>필요한 쉼</dt><dd>마음껏 멍 때려도 되는 곳. 구름바다 앞에서 아무 생각이나 흘려보내기</dd><dt>그 풍경</dt><dd><a href="/places/#north">여름 아침 · 안개 낀 날 · 북쪽 벼랑 정자</a></dd><dt>좋아하는 일</dt><dd>시 한 수 읊기</dd><dt>남기는 흔적</dt><dd>바위에 적은 시 한 구절</dd></dl>
-<h3>벗과 함께 쉬면</h3>
-<dl class="words"><dt><a href="#t7">서생</a></dt><dd>카페에서 네 시간. 한 명은 책, 한 명은 창밖. 헤어질 때 &quot;오늘 얘기 많이 했다&quot; 하는데 사실 거의 안 했어요.</dd><dt><a href="#t9">어부</a></dt><dd>떠내려가도 모르는 사이. 어부는 노를 놓고 시인은 정신을 놓았어요. 정신 차려 보니 처음 보는 강가인데 둘 다 좋대요.</dd><dt><a href="#t11">고수</a></dt><dd>우산을 두 개 챙기는 사이. 고수가 시인의 우산까지 챙겨 왔는데 시인은 비가 오는 줄도 몰랐어요. 그 옆에 있으면 고수도 가끔 멍해져요.</dd></dl>
-</section>
-<section id="t4">
-<h2>정각 선비 <span class="seal">正刻</span></h2>
-<p class="lead">바쁜 건 아니고, <b>지금 1시 58분이라 두 시 정각부터 쉬려고</b></p>
-<p>열한 시부터 한 시까지 휴식, 정각에 시작.</p>
-<p class="poem">“괜찮아, 비 올 때 갈 곳도 정해 뒀어”</p>
-<figure class="hero"><img src="/og/t4.jpg?v=5" alt="정각 선비이 그린 산수화" width="1200" height="630" loading="lazy"></figure>
-<p>쉬는 것도 제대로 해야 마음이 편해요. 동선을 맞추고, 문 여는 시간을 확인하고, 비가 올 때 갈 곳까지 정해 두죠. 덕분에 곁에 있는 사람은 참 편한데, 가게가 임시휴업이면 마음도 잠깐 휴업해요.</p>
-<p>대숲에 앉을 자리, 읽을 책, 일어날 시간까지 정해 두고 쉬기 시작해요. 바람이 책장을 멋대로 넘기면 잠깐 멈칫하지만, 그 장이 뜻밖에 재미있어서 계획보다 오래 앉아 있게 돼요. 사실 그런 날이 제일 잘 쉰 날이에요.</p>
-<p>여행을 같이 가면 이 사람 덕분에 헤맬 일이 없어요. 고맙다는 말을 아끼지 마세요. 계획이 틀어졌을 때 &quot;오히려 좋다&quot;고 웃어 주는 벗이 있으면 한결 편해져요.</p>
-<dl class="words"><dt>필요한 쉼</dt><dd>계획 없는 한나절. 대숲에 앉아 바람이 부는 대로 두기</dd><dt>그 풍경</dt><dd><a href="/places/#grove">여름 오후 · 흐린 날 · 대숲</a></dd><dt>좋아하는 일</dt><dd>책 읽기</dd><dt>남기는 흔적</dt><dd>대나무에 매단 글귀</dd></dl>
-<h3>벗과 함께 쉬면</h3>
-<dl class="words"><dt><a href="#t6">주인장</a></dt><dd>약속은 한 달 전에. 주인장은 마음의 준비가, 선비는 일정 정리가 필요해요. 갑자기 부르지 않아서 서로 참 편해요.</dd><dt><a href="#t11">고수</a></dt><dd>쉬는 것도 회의하는 사이. 만나면 일 이야기는 하지 말자고 규칙부터 정해요. 십 분 만에 어기지만 서로를 제일 잘 알아요.</dd><dt><a href="#t9">어부</a></dt><dd>보낸 일정표를 아직 안 읽은 사이. 선비는 사흘 전에 일정을 보냈고 어부는 오늘 처음 봤대요. 그런데 신기하게 제시간엔 나타나요.</dd></dl>
-</section>
-<section id="t5">
-<h2>서론 이야기꾼 <span class="seal">序論</span></h2>
-<p class="lead">논문 쓰는 건 아니고, <b>두 시간째 수다가 아직 서론이야</b></p>
-<p>집에서 쉬면 오히려 더 피곤하다.</p>
-<p class="poem">“나와, 딱 차 한 잔만”</p>
-<figure class="hero"><img src="/og/t5.jpg?v=5" alt="서론 이야기꾼이 그린 산수화" width="1200" height="630" loading="lazy"></figure>
-<p>혼자 누워 있으면 기운이 빠져요. 얼굴을 보고 밀린 이야기를 쏟아 내야 비로소 쉰 것 같죠. &quot;딱 한 잔만&quot;으로 시작해 막차 시간을 확인하게 만드는 사람이지만, 헤어질 땐 모두 웃고 있어요.</p>
-<p>해 질 녘 서쪽 벼랑 정자에 찻상을 펴고 누가 지나가나 살펴요. 한 사람이 앉으면 잔을 하나 더 꺼내고, 이야기가 시작되면 노을이 다 져도 몰라요. 혼자 있는 날엔 찻잔을 앞에 두고 누구에게 전화할지 골라요.</p>
-<p>우울한 날 불러내 줄 사람이 필요하다면 이 벗이에요. 늘 남의 이야기를 이끌어 내니, 가끔은 &quot;너는 요즘 어때?&quot; 하고 먼저 물어봐 주세요. 막차 시간은 벗이 챙겨 줘야 해요.</p>
-<dl class="words"><dt>필요한 쉼</dt><dd>말이 없어도 편한 시간. 노을 앞에 나란히 앉아 차 한 잔</dd><dt>그 풍경</dt><dd><a href="/places/#west">가을 해질녘 · 맑은 날 · 서쪽 벼랑 정자</a></dd><dt>좋아하는 일</dt><dd>차 한 잔</dd><dt>남기는 흔적</dt><dd>김이 나는 찻잔</dd></dl>
-<h3>벗과 함께 쉬면</h3>
-<dl class="words"><dt><a href="#t8">유람객</a></dt><dd>집에 안 가는 사이. 한 명은 계속 말하고 한 명은 계속 걸어요. 막차가 끊기기 전에 누가 좀 말려야 해요.</dd><dt><a href="#t10">몽상가</a></dt><dd>알림을 꺼 둬야 하는 사이. 몽상가가 영상을 보내면 이야기꾼이 열 줄로 답해요. 둘이 있는 대화방은 쉬는 날이 없어요.</dd><dt><a href="#t6">주인장</a></dt><dd>&quot;나와&quot;와 &quot;네가 와&quot;. 한참 줄다리기하다 늘 주인장이 이겨요. 덕분에 주인장네 집은 모두의 사랑방이 됐어요.</dd></dl>
-</section>
-<aside class="ad pg" data-n="3"><small>광고</small><div id="ad3"></div></aside>
-<section id="t6">
-<h2>자가 주인장 <span class="seal">自家</span></h2>
-<p class="lead">집을 산 건 아니고, <b>집에서 안 나가</b></p>
-<p>집에 있어도 집에 가고 싶다.</p>
-<p class="poem">“나 지금 집. 앞으로도 집”</p>
-<figure class="hero"><img src="/og/t6.jpg?v=5" alt="자가 주인장이 그린 산수화" width="1200" height="630" loading="lazy"></figure>
-<p>신발을 신는 순간부터 돌아올 생각을 해요. 집에는 좋아하는 담요와 컵, 몸에 딱 맞는 자리가 다 있으니까요. 나가기까지가 어렵지 막상 나가면 제일 잘 놀아서, 친구들은 조금 억울해해요.</p>
-<p>눈이 오면 나가지 않아도 될 이유가 하나 더 생겨요. 초당에 불을 때고 담요를 두르고, 매화 가지에 꽃망울이 맺혔는지 창 너머로 살펴요. 마당에 잠깐 나갔다 들어와서는 &quot;오늘 외출했다&quot;고 해요.</p>
-<p>만나고 싶다면 불러내기보다 찾아가는 편이 빨라요. 며칠 전에 미리 말해 주면 마음의 준비를 하고 즐겁게 나와요. 일단 나오면 제일 늦게까지 노는 사람이라는 건 비밀이에요.</p>
-<dl class="words"><dt>필요한 쉼</dt><dd>내 집 같은 바깥. 눈 내린 초당에서 따뜻한 차 앞에 앉기</dd><dt>그 풍경</dt><dd><a href="/places/#hut">겨울 오전 · 눈 오는 날 · 초당</a></dd><dt>좋아하는 일</dt><dd>차 한 잔</dd><dt>남기는 흔적</dt><dd>매화 가지</dd></dl>
-<h3>벗과 함께 쉬면</h3>
-<dl class="words"><dt><a href="#t7">서생</a></dt><dd>&quot;다음에 볼까?&quot; &quot;그럴까?&quot;. 비 소식 하나로 이렇게 빨리 통하는 사이는 드물어요. 각자 집에서 똑같이 행복해하는 중이에요.</dd><dt><a href="#t1">은자</a></dt><dd>안 만나도 친한 사이. 각자 집에서 같은 노래를 듣고 있어요. 일 년에 두 번 보는데 둘 다 그걸로 충분해요.</dd><dt><a href="#t8">유람객</a></dt><dd>사진 보내는 사람과 이불 속에서 보는 사람. 유람객이 세상을 돌면 주인장은 이불 속에서 같이 여행해요. 기념품은 늘 주인장 몫이에요.</dd></dl>
-</section>
-<section id="t7">
-<h2>우천 서생 <span class="seal">雨天</span></h2>
-<p class="lead">비 온다는 건 아니고, <b>약속 날 우천 취소만 기다려</b></p>
-<p>답장은 “아쉽다”, 마음은 만세.</p>
-<p class="poem">“아 정말? 너무 아쉽다. 다음에 꼭 보자!”</p>
-<figure class="hero"><img src="/og/t7.jpg?v=5" alt="우천 서생이 그린 산수화" width="1200" height="630" loading="lazy"></figure>
-<p>약속을 잡을 땐 진심이었어요. 그런데 날이 다가올수록 비가 왔으면 좋겠죠. 취소 연락을 받으면 아쉬운 얼굴로 잠옷을 다시 입어요. 사람이 싫은 게 아니라 혼자 있는 시간이 꼭 필요한 거예요. 만나면 누구보다 다정하니까요.</p>
-<p>아침에 비가 오면 휴대폰부터 봐요. 혹시나 했던 연락이 오면 아쉬운 답장을 보내고, 기름종이 우산을 쓰고 언덕 정자로 가요. 처마에서 떨어지는 빗소리를 들으며 책을 펴면 세상에 이보다 좋은 약속이 없어요.</p>
-<p>약속을 미뤘다고 서운해하지 마세요. 사람이 싫은 게 아니라 혼자 채우는 시간이 조금 더 필요할 뿐이에요. 막상 만나면 이야기를 가장 깊이 들어 주는 벗이에요.</p>
-<dl class="words"><dt>필요한 쉼</dt><dd>아무 약속 없는 비 오는 날. 언덕 정자에서 빗소리 들으며 책 읽기</dd><dt>그 풍경</dt><dd><a href="/places/#hill">여름 오후 · 비 오는 날 · 언덕 정자</a></dd><dt>좋아하는 일</dt><dd>책 읽기</dd><dt>남기는 흔적</dt><dd>펼쳐 둔 책</dd></dl>
-<h3>벗과 함께 쉬면</h3>
-<dl class="words"><dt><a href="#t9">어부</a></dt><dd>반년 만에 봐도 어제 본 사이. 서생은 답을 기다리지 않고 어부는 답을 서두르지 않아요. 세상에서 제일 조용한 우정이에요.</dd><dt><a href="#t1">은자</a></dt><dd>약속 전날이 제일 긴 사이. 서로 상대가 먼저 취소해 주길 바라요. 막상 만나면 밤이 깊도록 안 헤어져요.</dd><dt><a href="#t8">유람객</a></dt><dd>망설이는데 이미 문 앞. 서생이 핑계를 고르는 사이 유람객은 벌써 도착했어요. 끌려 나간 날이 꼭 제일 재미있어요.</dd></dl>
-</section>
-<section id="t8">
-<h2>만보 유람객 <span class="seal">漫步</span></h2>
-<p class="lead">운동하는 건 아니고, <b>쉬러 가서 이만 보 걸었어</b></p>
-<p>쉬러 왔는데 왜 다리가 아프지.</p>
-<p class="poem">“온 김에 저기까지만 가 보자”</p>
-<figure class="hero"><img src="/og/t8.jpg?v=5" alt="만보 유람객이 그린 산수화" width="1200" height="630" loading="lazy"></figure>
-<p>쉬는 날일수록 밖으로 나가요. &quot;온 김에&quot;가 입에 붙어서, 카페 하나 가려다 동네를 한 바퀴 돌죠. 월요일에 제일 피곤한 사람이지만 이야깃거리도 제일 많아요. 같이 간 친구의 발은 조금 걱정해 주세요.</p>
-<p>아침을 먹자마자 패랭이를 쓰고 나서요. 단풍길 끝까지만 가려고 했는데 들꽃 들판이 보이고, 들판에 가니 저 너머가 궁금해요. 돌아올 때쯤 다리는 후들거리는데 표정은 제일 밝아요.</p>
-<p>심심한 날엔 이 벗을 따라나서면 돼요. 다만 &quot;조금만 걸으면 돼&quot;라는 말은 믿지 말고 편한 신발을 신으세요. 중간에 &quot;여기 앉았다 가자&quot;고 말해 줄 사람이 곁에 있으면 완벽해요.</p>
-<dl class="words"><dt>필요한 쉼</dt><dd>걷다가 멈추는 연습. 들꽃 들판에 앉아 지나온 길 바라보기</dd><dt>그 풍경</dt><dd><a href="/places/#field">가을 오전 · 맑은 날 · 들꽃 들판</a></dd><dt>좋아하는 일</dt><dd>풍경 바라보기</dd><dt>남기는 흔적</dt><dd>단풍잎 책갈피</dd></dl>
-<h3>벗과 함께 쉬면</h3>
-<dl class="words"><dt><a href="#t11">고수</a></dt><dd>&quot;우리 쉬러 간 거 맞지?&quot;. 둘의 휴가는 새벽에 시작해 밤에 끝나요. 돌아와서 더 피곤한데 다음 여행을 또 잡아요.</dd><dt><a href="#t0">나그네</a></dt><dd>숙소가 제일 아까운 사이. 한 명은 새벽부터 나가고 한 명은 늦게까지 걸어요. 둘이 여행 가면 숙소엔 짐만 묵어요.</dd><dt><a href="#t1">은자</a></dt><dd>막 일어난 사람과 벌써 걷는 사람. 유람객이 &quot;나와&quot; 할 때 은자는 이제 눈을 떴어요. 대신 야경 보러 가자면 둘 다 신나요.</dd></dl>
-</section>
-<aside class="ad pg" data-n="4"><small>광고</small><div id="ad4"></div></aside>
-<section id="t9">
-<h2>잠잠 어부 <span class="seal">潛潛</span></h2>
-<p class="lead">자는 건 아니고, <b>단톡방에서만 잠잠해</b></p>
-<p>안 읽은 메시지 37개, 마음은 잔잔.</p>
-<p class="poem">“미안, 이제 봤어”</p>
-<figure class="hero"><img src="/og/t9.jpg?v=5" alt="잠잠 어부이 그린 산수화" width="1200" height="630" loading="lazy"></figure>
-<p>쉬는 날엔 휴대폰도 같이 쉬어요. 알림은 쌓이는데 마음은 호수처럼 잔잔하죠. &quot;이제 봤어&quot;는 절반만 사실이지만, 누가 미운 게 아니라 숨을 고르는 중이에요. 물 위로 올라오면 아무 일 없었다는 듯 다정해요.</p>
-<p>물안개 낀 나루에서 배를 밀고 나가면 그걸로 오늘의 연락은 끝이에요. 노를 몇 번 젓다가 물살에 맡기고, 안개가 걷히는 모습을 천천히 바라봐요. 돌아와서 쌓인 메시지를 보고는 살짝 놀라요.</p>
-<p>답이 없어도 걱정하지 마세요. 읽었고, 웃었고, 답장한 줄 알고 있어요. 급한 일이면 전화를, 아니라면 며칠 기다려 주세요. 다시 떠오르면 누구보다 다정해요.</p>
-<dl class="words"><dt>필요한 쉼</dt><dd>아무도 찾지 않는 아침. 물안개 낀 나루에서 배에 몸 맡기기</dd><dt>그 풍경</dt><dd><a href="/places/#ferry">봄 아침 · 안개 낀 날 · 나루</a></dd><dt>좋아하는 일</dt><dd>풍경 바라보기</dd><dt>남기는 흔적</dt><dd>종이배</dd></dl>
-<h3>벗과 함께 쉬면</h3>
-<dl class="words"><dt><a href="#t1">은자</a></dt><dd>사흘 뒤에 답하는 사이. 한 명이 사흘 뒤에 답하면 다른 한 명도 사흘 뒤에 답해요. 그런데 아무도 서운하지 않아요.</dd><dt><a href="#t2">한량</a></dt><dd>아무 일도 일어나지 않는 사이. 배는 떠 있고 사람은 누워 있어요. 세상에서 제일 조용한 나들이예요.</dd><dt><a href="#t10">몽상가</a></dt><dd>영상 마흔 개를 한 달 뒤에. 몽상가가 매일 보낸 영상을 어부는 한꺼번에 몰아서 봐요. 뒤늦게 온 웃음 마흔 개가 제일 커요.</dd></dl>
-</section>
-<section id="t10">
-<h2>일편 몽상가 <span class="seal">一篇</span></h2>
-<p class="lead">일편단심은 아니고, <b>딱 한 편만 더 보다 해 떴어</b></p>
-<p>쉬려고 켠 영상이 벌써 서른 개째.</p>
-<p class="poem">“이것만 보고 진짜 잘게”</p>
-<figure class="hero"><img src="/og/t10.jpg?v=5" alt="일편 몽상가이 그린 산수화" width="1200" height="630" loading="lazy"></figure>
-<p>짧은 영상 하나로 시작했는데 어느새 남의 집 고양이 이름까지 알게 됐어요. 작은 빛을 따라가다 보면 시간이 훌쩍 가죠. 재미있는 걸 제일 먼저 찾아 보내 주는 사람이라, 친구들의 대화방은 덕분에 심심할 틈이 없어요.</p>
-<p>여름밤 나무다리에 서면 반딧불 하나가 지나가고, 따라가면 또 하나가 보여요. 하나만 더 보고 자려고 했는데 동쪽 하늘이 밝아 와요. 그날 본 것 중 제일 예쁜 빛은 꼭 벗에게 이야기해 줘요.</p>
-<p>재미있는 건 늘 이 벗이 먼저 보내 줘요. 다 못 봤어도 &quot;이거 웃겼다&quot; 한마디면 무척 기뻐해요. 늦은 밤 답장이 온다면 &quot;이제 자자&quot;고 다정하게 말해 주세요.</p>
-<dl class="words"><dt>필요한 쉼</dt><dd>화면 대신 반딧불. 여름밤 나무다리에서 작은 빛 세어 보기</dd><dt>그 풍경</dt><dd><a href="/places/#bridge">여름 밤 · 맑은 날 · 나무다리</a></dd><dt>좋아하는 일</dt><dd>풍경 바라보기</dd><dt>남기는 흔적</dt><dd>반딧불 유리병</dd></dl>
-<h3>벗과 함께 쉬면</h3>
-<dl class="words"><dt><a href="#t3">시인</a></dt><dd>&quot;만약에 말이야&quot;로 두 시간. 쓸데없는 상상을 이렇게 진지하게 하는 사이도 드물어요. 결론은 없지만 제일 재미있는 대화예요.</dd><dt><a href="#t5">이야기꾼</a></dt><dd>알림을 꺼 둬야 하는 사이. 몽상가가 영상을 보내면 이야기꾼이 열 줄로 답해요. 둘이 있는 대화방은 쉬는 날이 없어요.</dd><dt><a href="#t0">나그네</a></dt><dd>&quot;좋은 아침&quot;과 &quot;이제 잘게&quot;. 같은 시각에 한 명은 일어나고 한 명은 자러 가요. 그래도 재미있는 영상은 아침마다 도착해 있어요.</dd></dl>
-</section>
-<section id="t11">
-<h2>무휴 고수 <span class="seal">無休</span></h2>
-<p class="lead">무술 고수는 아니고, <b>쉬는 날에도 연중무휴야</b></p>
-<p>쉬고 있는데 왜 불안하지.</p>
-<p class="poem">“괜찮아, 이것만 하고 쉴게”</p>
-<figure class="hero"><img src="/og/t11.jpg?v=5" alt="무휴 고수이 그린 산수화" width="1200" height="630" loading="lazy"></figure>
-<p>가만히 있으면 뭔가 빠뜨린 것 같아요. 쉬는 날에도 괜히 메일을 열어 보고, 남의 일까지 슬쩍 챙기죠. 다들 이 사람에게 기대는데 정작 본인은 &quot;이것만 하고&quot;를 입에 달고 살아요. 오늘은 누가 먼저 챙겨 줄 차례예요.</p>
-<p>눈이 그치면 제일 먼저 나와 길을 쓸어요. 내 집 앞만 쓸려고 했는데 옆집, 그 옆집까지 하고 나니 해가 기울어요. 천년송 아래 잠깐 서서 한숨 돌리다가도, 어디 덜 쓴 데가 없나 둘러봐요.</p>
-<p>힘들 때 가장 먼저 와 주는 사람이지만 정작 자기가 힘들 땐 말을 안 해요. &quot;괜찮아&quot;라고 해도 한 번 더 물어봐 주세요. 도와주겠다는 말보다 따뜻한 차를 손에 쥐여 주는 게 잘 통해요.</p>
-<dl class="words"><dt>필요한 쉼</dt><dd>아무것도 안 해도 괜찮은 오후. 눈 덮인 천년송 아래 가만히 서 있기</dd><dt>그 풍경</dt><dd><a href="/places/#pine">겨울 오후 · 눈 오는 날 · 천년송</a></dd><dt>좋아하는 일</dt><dd>시 한 수 읊기</dd><dt>남기는 흔적</dt><dd>솔방울 더미</dd></dl>
-<h3>벗과 함께 쉬면</h3>
-<dl class="words"><dt><a href="#t4">선비</a></dt><dd>쉬는 것도 회의하는 사이. 만나면 일 이야기는 하지 말자고 규칙부터 정해요. 십 분 만에 어기지만 서로를 제일 잘 알아요.</dd><dt><a href="#t5">이야기꾼</a></dt><dd>유일하게 불러낼 수 있는 사람. 이야기꾼이 억지로 불러내야 고수가 일을 내려놓아요. &quot;잠깐만&quot; 하고 나와서 제일 크게 웃고 가요.</dd><dt><a href="#t2">한량</a></dt><dd>&quot;좀 누워&quot;와 &quot;좀 일어나&quot;. 고수가 치우는 동안 한량은 발만 들어 줘요. 하지만 고수를 진짜로 눕힐 수 있는 사람은 한량뿐이에요.</dd></dl>
-</section>
+<h2>둘 사이에서 헷갈린다면</h2>
+<p>결과를 보고 "나는 저쪽 같기도 한데" 하는 분이 많을 것 같아서, 자주 헷갈릴 만한 유형끼리 견주어 봤어요.</p>
+<h3>우천 서생, 자가 주인장, 잠잠 어부</h3>
+<p>셋 다 쉬는 날 만나기 어려워요. 그런데 이유가 달라요. 서생은 약속이 없어지길 바라고, 주인장은 나가는 게 싫고, 어부는 연락이 온 줄 몰라요. 집 앞에서 보자고 해 보면 바로 알아요. 주인장은 나오고, 서생은 잠깐 망설이고, 어부는 사흘 뒤에 답해요. <small><a href="/types/ucheon/">서생</a> · <a href="/types/jaga/">주인장</a> · <a href="/types/jamjam/">어부</a></small></p>
+<h3>할증 은자와 일편 몽상가</h3>
+<p>둘 다 새벽 두 시에 깨어 있어요. 은자는 고요한 게 좋아서 깨어 있고, 몽상가는 재미있는 게 끝나지 않아서 깨어 있어요. 전기가 나갔을 때 은자는 촛불을 켜고, 몽상가는 잠들어요. <small><a href="/types/haljeung/">은자</a> · <a href="/types/ilpyeon/">몽상가</a></small></p>
+<h3>조조 나그네와 무휴 고수</h3>
+<p>쉬는 날 아침부터 움직이는 건 같아요. 나그네는 할 일을 끝내면 뿌듯해하고 저녁이면 방전돼요. 고수는 끝내도 뿌듯하지 않아요. 다음 할 일이 벌써 보이거든요. <small><a href="/types/jojo/">나그네</a> · <a href="/types/muhyu/">고수</a></small></p>
+<h3>대자 한량과 부재 시인</h3>
+<p>방에 가만히 있는 모습은 똑같아요. 말을 걸어 보세요. 한량은 &quot;응&quot; 하고 대답하는데 눈을 감고 있고, 시인은 눈을 뜨고 있는데 대답이 없어요. <small><a href="/types/daeja/">한량</a> · <a href="/types/bujae/">시인</a></small></p>
+<h3>정각 선비와 만보 유람객</h3>
+<p>둘 다 쉬는 날이면 밖에 나가요. 선비는 지도를 보고 나서 걷고, 유람객은 걷고 나서 지도를 봐요. 함께 가면 선비는 길을 책임지고 유람객은 길을 잃을 기회를 줘요. <small><a href="/types/jeonggak/">선비</a> · <a href="/types/manbo/">유람객</a></small></p>
+<h3>서론 이야기꾼과 만보 유람객</h3>
+<p>집에 늦게 들어가는 건 같지만 이야기꾼은 사람 때문에, 유람객은 풍경 때문에 늦어요. 아무도 없는 바닷가에 혼자 두면 유람객은 신나게 걷고, 이야기꾼은 전화를 걸어요. <small><a href="/types/seoron/">이야기꾼</a> · <a href="/types/manbo/">유람객</a></small></p>
 <h2>궁합은 어떻게 정해질까</h2>
 <p>유형과 유형이 만나는 일흔여덟 가지 경우마다 짧은 장면을 하나씩 직접 써 두었어요. 쉬는 속도가 비슷하면 곁에 있기만 해도 편하고, 속도가 다르면 티격태격하는 이야깃거리가 생겨요. 어떤 두 사람이 만나도 나쁜 사이로는 나오지 않아요. 다르게 쉬는 벗은 내가 몰랐던 쉼을 보여 주는 사람이라고 생각하기 때문이에요.</p>
+<p><a href="/types/pairs/">일흔여덟 장면 모두 읽기</a></p>
 <h2>흔적은 무엇인가요</h2>
 <p>이름 있는 장소에 앉아 쉬다 일어나면 그 자리에 내 유형의 흔적이 남아요. 링크로 이어진 벗은 고원에서 이 흔적과 함께 먹으로 그린 내 모습을 만나고, 곁에 앉아 쉬거나 한마디를 남길 수 있어요.</p>
 
 <aside class="ad pg" data-n="2"><small>광고</small><div id="ad2"></div></aside><script>(function(){var P=0,w=window;function sdk(){return P||(P=new Promise(function(ok,no){(w.pgAdsCallbacks=w.pgAdsCallbacks||[]).push(function(){w.pgAds.init({gameId:'wayu-pages'}).then(ok,no)});var s=document.createElement('script');s.async=true;s.onerror=no;s.src='https://playgama.com/ads/v0.3.js?clid=p_75a1ce3a-327b-487f-8ec5-07698b2b5cf7';document.head.appendChild(s)}))}
 function at(){var t=location.hash&&document.getElementById(location.hash.slice(1)),m=document.querySelector('.pg:not([data-n="2"]):not([data-on])'),x=t&&t.nextElementSibling;if(m&&t&&t.tagName==='SECTION'&&!(x&&x.className==='ad pg'))t.after(m)}at();addEventListener('hashchange',at);
 document.querySelectorAll('.pg').forEach(function(b){function x(){b.hidden=true}new IntersectionObserver(function(e,o){if(!e.some(function(i){return i.isIntersecting}))return;o.disconnect();b.dataset.on=1;sdk().then(function(){return w.pgAds.requestPageAd({el:'ad'+b.dataset.n,type:'banner_'+b.dataset.n,sizes:[[300,250],[320,100],[320,50]]})}).then(function(a){if(a.state==='empty')x();else a.addEventListener('empty',x)}).catch(x)},{rootMargin:'200px'}).observe(b)})})()</script>
-<nav class="on" aria-label="이어서 읽기"><h2>이어서 읽기</h2><ul class="cards"><li><a href="/places/"><img src="/places/bridge.jpg" alt="" loading="lazy" width="960" height="600"><b>고원 안내</b><span>안내도와 이름 붙은 열세 곳</span></a></li><li><a href="/sijo/spring/"><img src="/home/spring.jpg" alt="" loading="lazy" width="960" height="600"><b>봄의 시조</b><span>꽃과 달, 새벽 종달새</span></a></li><li><a href="/story/wayu/"><img src="/places/north.jpg" alt="" loading="lazy" width="960" height="600"><b>누워서 노니는 산수</b><span>와유라는 이름의 유래</span></a></li></ul></nav>
+<nav class="on" aria-label="이어서 읽기"><h2>이어서 읽기</h2><ul class="cards"><li><a href="/types/pairs/"><img src="/home/scroll.jpg" alt="" loading="lazy" width="960" height="600"><b>쉼 유형 궁합</b><span>둘이 쉬면 생기는 일흔여덟 장면</span></a></li><li><a href="/places/"><img src="/places/bridge.jpg" alt="" loading="lazy" width="960" height="600"><b>고원 안내</b><span>안내도와 이름 붙은 열세 곳</span></a></li><li><a href="/story/wayu/"><img src="/places/north.jpg" alt="" loading="lazy" width="960" height="600"><b>누워서 노니는 산수</b><span>와유라는 이름의 유래</span></a></li></ul></nav>
 </main>
 <footer><div class="in"><span>와유 臥遊 · 누워서 노니는 산수</span><a href="/about/">소개</a><a href="/guide/">즐기는 법</a><a href="/privacy/">개인정보처리방침</a><a href="mailto:contact@wayuwalk.com">문의 contact@wayuwalk.com</a><a href="#" id="consent">개인정보·쿠키 설정</a></div></footer>
 <script>document.getElementById('consent').addEventListener('click', function (e) { e.preventDefault(); window.googlefc = window.googlefc || {}; googlefc.callbackQueue = googlefc.callbackQueue || []; googlefc.callbackQueue.push({ CONSENT_DATA_READY: function () { googlefc.showRevocationMessage(); } }); });</script>

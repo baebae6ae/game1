@@ -30,7 +30,7 @@ for (let i = 0; i < 12; i++) {
 <script>if (/[?&]m=/.test(location.search)) location.replace('../../' + location.search);</script>
 </head><body style="background:#ebe3d1;font:17px/1.8 serif;max-width:640px;margin:40px auto;padding:0 18px">
 <h1>${esc(t.name)}</h1><p>${esc(t.no)}, ${esc(t.but)} · ${esc(t.scene)}</p>
-<p><a href="../../types/#t${i}">이 유형 자세히 읽기</a> · <a href="../../">와유에서 내 유형 알아보기</a></p>
+<p><a href="../../types/${i}/">이 유형 자세히 읽기</a> · <a href="../../">와유에서 내 유형 알아보기</a></p>
 </body></html>
 `); }
 }
