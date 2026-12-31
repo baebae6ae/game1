@@ -1,7 +1,8 @@
 // 와유 without 3D: the title, the 쉼 유형 test with its result, sharing, and the pictures and reading further down the
 // title page. Only walking needs the 3D highland. Uses the same saved records as the game (wayu.v2, wayu.look).
-import { readInvite, inviteLink, runQuiz, showResult, composeCard, share, savePicture, cardText, showInvite, cleanName, Pair } from './quiz';
+import { readInvite, inviteLink, runQuiz, showResult, resultPicture, share, savePicture, showInvite, cleanName, Pair } from './quiz';
 import { TYPES, WType, NICK_A, NICK_B } from './types';
+import { encode, decode, answersOf } from './scroll';
 import { showAd, titleAds } from './ads';
 import { $ } from './util';
 
@@ -13,6 +14,7 @@ const pick = (v: unknown, n: number) => Number.isInteger(v) && (v as number) >= 
 look.na = pick(look.na, NICK_A.length); look.nb = pick(look.nb, NICK_B.length);
 write('wayu.v2', save); write('wayu.look', look);
 
+const paintOf = (t: WType) => decode(save.paint) || answersOf(t);
 let shown: WType | null = null, pair: Pair | null = null, toastT = 0;
 const mine = (): WType | undefined => TYPES[save.type];
 const go = (s: 'title' | 'quiz' | 'result') => { app.dataset.screen = s; if (s === 'result') showAd('adResult'); };
@@ -30,29 +32,20 @@ const nameBox = $('#myName') as HTMLInputElement; nameBox.value = cleanName(save
 nameBox.addEventListener('change', () => { save.name = nameBox.value = cleanName(nameBox.value); write('wayu.v2', save); });
 
 function result(t: WType) {
-  shown = t; pair = showResult(t, invite);
-  $('.s-result').style.backgroundImage = `url(./home/${t.season}.jpg)`;
+  shown = t; pair = showResult(t, invite, paintOf(t));
   $('#enterBtn').textContent = '풍경 둘러보기'; go('result');
 }
-function quiz() { go('quiz'); runQuiz(t => { save.type = t.id; write('wayu.v2', save); labels(); if (invite) showInvite(invite, t); result(t); }); }
+function quiz() { go('quiz'); runQuiz((t, a) => { save.type = t.id; save.paint = encode(a); write('wayu.v2', save); labels(); if (invite) showInvite(invite, t); result(t); }); }
 function lookAround() { go('title'); $('#home').scrollIntoView({ behavior: 'smooth' }); }
 
-/** the result as a picture, over the season's landscape */
-async function card(t: WType) {
-  const img = new Image(); img.src = `./home/${t.season}.jpg`; await img.decode();
-  const c = document.createElement('canvas'); c.width = img.naturalWidth; c.height = img.naturalHeight; c.getContext('2d')!.drawImage(img, 0, 0);
-  const text = cardText(t, pair);
-  try { await Promise.all(['48px "Nanum Brush Script"', '48px "Gowun Batang"', '700 48px "Gowun Batang"'].map(f => document.fonts.load(f, text))); } catch { /* draw anyway */ }
-  return composeCard(t, c, pair);
-}
 document.addEventListener('click', e => {
   const a = (e.target as HTMLElement).closest<HTMLElement>('[data-act]')?.dataset.act;
   if (a === 'quiz') { const t = mine(); if (t) result(t); else quiz(); }
   else if (a === 'retake') quiz();
   else if (a === 'start' || a === 'enter') lookAround();
-  else if (a === 'saveCard' && shown) card(shown).then(savePicture).catch(() => toast('그림을 저장하지 못했어요'));
+  else if (a === 'saveCard' && shown) resultPicture(shown, paintOf(shown), pair, invite).then(savePicture).catch(() => toast('그림을 저장하지 못했어요'));
   else if (a === 'shareType' && shown) {
-    const url = inviteLink(invite ? invite.code : save.code, shown.id, look.na, look.nb, cleanName(nameBox.value));
+    const url = inviteLink(invite ? invite.code : save.code, shown.id, look.na, look.nb, cleanName(nameBox.value), encode(paintOf(shown)));
     void share(url).then(r => { if (r === 'copied') toast('링크를 복사했어요. 벗에게 붙여 보내세요'); });
   }
 });

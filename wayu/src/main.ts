@@ -12,7 +12,8 @@ import { buildShades, Shade } from './shades';
 import { buildBeacons } from './beacon';
 import { showAd, titleAds, restAd, panelAd } from './ads';
 import { TYPES, WType, NICK_A, NICK_B, nickName, compat, Meet, eul } from './types';
-import { readInvite, inviteLink, runQuiz, showResult, composeCard, cardText, showInvite, share, savePicture, sceneLine, callName, cleanName, Invite, Pair } from './quiz';
+import { readInvite, inviteLink, runQuiz, showResult, resultPicture, showInvite, share, savePicture, sceneLine, callName, cleanName, Invite, Pair } from './quiz';
+import { encode, decode, answersOf, worldOf, titleOf } from './scroll';
 import { buildLife } from './life';
 import { buildFx } from './fx';
 import { buildFood } from './food';
@@ -114,8 +115,8 @@ cv.addEventListener('webglcontextrestored', () => location.reload(), false);
 
 // ------------------------------------------------------------ remembered between visits: where you were, and how you like it
 const KEY = 'wayu.v2';
-const save: { pos: { x: number; z: number; yaw: number } | null; moved?: boolean; askedName?: boolean; season: Season; weather: Weather; hour: number; flow: number; line: number; music: boolean; sound: boolean; seen: boolean; together: boolean; volume: number; quality: Quality; look: 'grab' | 'look'; type: number; code: string; friend: string; name: string; friends: string[]; visits: Visit[]; seenLog: number; seenTraceT: number; trSeen: string[] } =
-  { pos: null, season: 'spring', weather: 'clear', hour: 7.2, flow: 1, line: 1, music: true, sound: true, seen: false, together: true, volume: .6, quality, look: 'grab', type: -1, code: '', friend: '', name: '', friends: [], visits: [], seenLog: 0, seenTraceT: 0, trSeen: [] };
+const save: { paint: string; pos: { x: number; z: number; yaw: number } | null; moved?: boolean; askedName?: boolean; season: Season; weather: Weather; hour: number; flow: number; line: number; music: boolean; sound: boolean; seen: boolean; together: boolean; volume: number; quality: Quality; look: 'grab' | 'look'; type: number; code: string; friend: string; name: string; friends: string[]; visits: Visit[]; seenLog: number; seenTraceT: number; trSeen: string[] } =
+  { pos: null, season: 'spring', weather: 'clear', hour: 7.2, flow: 1, line: 1, music: true, sound: true, seen: false, together: true, volume: .6, quality, look: 'grab', type: -1, paint: '', code: '', friend: '', name: '', friends: [], visits: [], seenLog: 0, seenTraceT: 0, trSeen: [] };
 try { Object.assign(save, JSON.parse(localStorage.getItem(KEY) || '{}')); } catch { /* private mode or nothing saved */ }
 // my own friends' code (the room my invitation links lead to)
 if (!/^[a-z0-9]{6}$/.test(save.code)) save.code = Array.from({ length: 6 }, () => 'abcdefghjkmnpqrstuvwxyz23456789'[Math.floor(Math.random() * 31)]).join('');
@@ -130,6 +131,7 @@ if (!Number.isFinite(save.seenLog)) save.seenLog = 0;
 if (!Number.isFinite(save.seenTraceT)) save.seenTraceT = 0;
 if (!Array.isArray(save.trSeen)) save.trSeen = []; save.trSeen = save.trSeen.filter(x => typeof x === 'string').slice(0, 200);
 if (!TYPES[save.type]) save.type = -1;
+if (typeof save.paint !== 'string' || !decode(save.paint)) save.paint = '';
 save.name = cleanName(typeof save.name === 'string' ? save.name : '');
 function store() {
   if (screen === 'walk' && walker.s.mode !== 'boat') save.pos = { x: walker.s.pos.x, z: walker.s.pos.z, yaw: walker.s.yaw };
@@ -145,7 +147,7 @@ function hourName(h: number) { return h < 4.5 ? '깊은 밤' : h < 6.2 ? '새벽
 // ------------------------------------------------------------ state
 type Screen = 'title' | 'intro' | 'walk' | 'quiz' | 'result';
 let screen: Screen = 'title', season: Season = save.season, weather: Weather = save.weather, hour = save.hour, flow = save.flow;
-let camBlend = 0, tNow = 0, sittingFor = 0, placeName = '', pendingPhoto = false, toastTO = 0, saveT = 0, actT = 0;
+let camBlend = 0, tNow = 0, sittingFor = 0, placeName = '', hushPlace = 0, pendingPhoto = false, toastTO = 0, saveT = 0, actT = 0;
 const cam = { yaw: 0, pitch: .3, dist: 9 * FIG.cam, tYaw: 0, tPitch: .3, tDist: 9 * FIG.cam, target: new THREE.Vector3(), lastTouch: -99, orbit: 0 };
 function go(s: Screen) {
   screen = s; app.dataset.screen = s;
@@ -297,7 +299,7 @@ document.addEventListener('click', e => {
   else if (a === 'askSend') { const box = $('#askName').querySelector('input') as HTMLInputElement; save.name = cleanName(box.value); save.askedName = true; store(); syncName(); $('#askName').hidden = true; inviteFriends(); }
   else if (a === 'askClose') { $('#askName').hidden = true; }
   else if (a === 'toPublic') { toggleGreet(false); if (inFriend) leaveFriend('모두의 고원으로 왔다'); }
-  else if (a === 'saveCard') cardWanted = true;
+  else if (a === 'saveCard') void saveCard();
   else if (a === 'renick') { LOOK.na = Math.floor(Math.random() * NICK_A.length); LOOK.nb = Math.floor(Math.random() * NICK_B.length); try { localStorage.setItem('wayu.look', JSON.stringify({ robe: LOOK.robe, sash: LOOK.sash, na: LOOK.na, nb: LOOK.nb })); } catch { /* blocked */ } $('#myNick').textContent = nickName(LOOK.na, LOOK.nb);
  net.renick(); watch.refresh(); if (!$('#friendsPanel').hidden) renderFriends(); }
 });
@@ -446,9 +448,9 @@ function frame(now: number) {
   // in battery-saving mode draw at most 30 times a second, 20 while sitting still
   if (quality === 'saver') { const gap = 1000 / (walker.s.mode === 'sit' ? 20 : 30) - 2; if (now - lastDraw < gap) return; lastDraw = now; }
   guard(tick);
-  guard(() => post.render(scene, camera));
+  // during the test and its result a painting covers the highland: nothing to draw behind it
+  if ((screen !== 'quiz' && screen !== 'result') || previewShot) guard(() => post.render(scene, camera));
   if (pendingPhoto) { pendingPhoto = false; guard(photo); }
-  if (cardWanted) { cardWanted = false; guard(() => { void cardReady(cardShot()); }); }
 }
 let tickCount = 0, lastIx = 0, lastIz = 0;
 function tick() {
@@ -552,7 +554,7 @@ function tick() {
   if (walking) {
     // place names as you arrive
     const pl = placeAt(p), nm = pl ? pl.name : '';
-    if (nm !== placeName) { placeName = nm; if (pl) toast(pl.k, pl.name, 2600); $('#place').textContent = nm; }
+    if (nm !== placeName) { placeName = nm; if (pl && tNow > hushPlace) toast(pl.k, pl.name, 2600); $('#place').textContent = nm; }
     act = context(); const pr = $('#prompt'); $('#promptT').textContent = act ? act.label : ''; pr.classList.toggle('off', !act);
     $('#acts').classList.toggle('on', walker.s.mode === 'sit');
     $('#whenS').textContent = SEASON_K[season]; $('#whenT').textContent = hourName(hour);
@@ -608,7 +610,6 @@ function homeSpot() {
 const invite: Invite | null = readInvite();
 if (invite) { rememberFriend(invite); net.relabel(); }
 let resultType: WType | null = null, resultSpot: { x: number; z: number } | null = null, resultPair: Pair | null = null;
-let cardWanted = false;
 whenFriendRoomFull(() => { inFriend = ''; toast('', '벗의 고원이 가득 차서 모두의 고원으로 왔다', 3000); });
 
 // ------------------------------------------------------------ friends: whose highlands I hold links to, who is there now, who came by
@@ -874,7 +875,7 @@ function walkMeet(m: Meet, r: { na: number; nb: number; ty: number }) {
   if (walker.s.mode !== 'walk') { if (walker.s.mode === 'sit') standUp(); else return; }
   setSeason(m.season); setWeather(m.weather); hour = m.hour;
   const sp = placeSpot(m.place); walker.s.pos.set(sp.x, floorY(sp.x, sp.z), sp.z);
-  const pv = PAVS.find(p => p.name === m.place); walker.s.yaw = pv ? Math.atan2(pv.x - sp.x, pv.z - sp.z) : Math.atan2(sp.x, sp.z);
+  const f = PAVS.find(p => p.name === m.place) || FACE[m.place]; walker.s.yaw = f ? Math.atan2(f.x - sp.x, f.z - sp.z) : Math.atan2(sp.x, sp.z);
   cam.tYaw = cam.yaw = walker.s.yaw + Math.PI; camBlend = 0;
   meetAt.set(`${r.na}.${r.nb}`, m.place); refreshShades(); const s = shades.get(r.na, r.nb); if (s) standBy(s);
   toast(m.name, `${labelOf(r)} 님과 나의 풍경`, 3200);
@@ -972,8 +973,7 @@ function together(dt: number) {
   if (inFriend && net.connected && screen === 'walk') { if (net.count === 0) { aloneT += dt; if (aloneT > 180) leaveFriend('벗들이 떠나 모두의 고원으로 돌아왔다'); } else aloneT = 0; }
   watch.setOn(screen === 'walk' && save.together); watch.update();
 }
-/** where a type (or a pair) likes to be: a pavilion by name, or one of a few named places; nudged onto walkable ground */
-const typeSpot = (t: WType) => placeSpot(t.place);
+/** where a painting, a type or a pair is set: a pavilion by name, or one of a few named places; nudged onto walkable ground */
 function placeSpot(place: string) {
   const pv = PAVS.find(p => p.name === place);
   let x = 0, z = 0;
@@ -990,10 +990,10 @@ function placeSpot(place: string) {
 function beginQuiz() {
   $('#timePanel').hidden = true; toggleGreet(false);
   if (walker.s.mode === 'sit') standUp();
-  go('quiz'); runQuiz(t => {
-    resultType = t; save.type = t.id; store();
+  go('quiz'); runQuiz((t, a) => {
+    resultType = t; save.type = t.id; save.paint = encode(a); store();
     showTypeScene(t); net.renick(); watch.refresh(); back = null; syncTypeBtn();
-    resultPair = showResult(t, invite); syncName();
+    resultPair = showResult(t, invite, myPaint(t)); syncName();
     go('result');
   });
 }
@@ -1006,20 +1006,25 @@ function showMine() {
   // looked up while walking: the way back is to where I was, as it was
   back = screen === 'walk' && walker.s.mode === 'walk' ? { x: walker.s.pos.x, z: walker.s.pos.z, yaw: walker.s.yaw, season, weather, hour } : null;
   resultType = t; showTypeScene(t);
-  resultPair = showResult(t, invite); syncName();
+  resultPair = showResult(t, invite, myPaint(t)); syncName();
   if (back && !invite) $('#enterBtn').textContent = '고원으로 돌아가기';
   go('result');
 }
-/** the type's landscape with the walker standing in it in the type's clothes (behind the result card) */
+/** the answers my painting is made of (someone who took the test before it painted anything gets their type's own) */
+const myPaint = (t: WType) => decode(save.paint) || answersOf(t);
+/** the landscape of my painting (for a link-preview picture, of the type) with the walker in it in the type's clothes */
 function showTypeScene(t: WType) {
+  const w = previewShot ? t : worldOf(myPaint(t));
   LOOK.ty = t.id; walker.setLook(LOOK);
-  resultSpot = typeSpot(t); cam.orbit = 0;
+  resultSpot = placeSpot(w.place); cam.orbit = 0;
   walker.s.mode = 'walk'; walker.s.vel = 0; walker.s.pos.set(resultSpot.x, floorY(resultSpot.x, resultSpot.z), resultSpot.z);
-  { const pv = PAVS.find(q => q.name === t.place); walker.s.yaw = pv ? Math.atan2(pv.x - resultSpot.x, pv.z - resultSpot.z) : 0; }
-  setSeason(t.season); setWeather(t.weather); hour = t.hour;
+  { const pv = PAVS.find(q => q.name === w.place); walker.s.yaw = pv ? Math.atan2(pv.x - resultSpot.x, pv.z - resultSpot.z) : 0; }
+  setSeason(w.season); setWeather(w.weather); hour = w.hour;
 }
 let previewShot = false;   // development only: no lift, for the link-preview pictures
-/** go walking after the test: in the type's own landscape, beside the friend who sent the link if they are here */
+/** what to look at on arriving somewhere that is not a pavilion: the lake from the ferry, the house, the bridge */
+const FACE: Record<string, { x: number; z: number }> = { '나루': LAKE, '초당': HUT, '나무다리': { x: rx(BRIDGE.z), z: BRIDGE.z } };
+/** go walking after the test: into the landscape I painted, beside the friend who sent the link if they are here */
 function enterFromResult() {
   const t = resultType; if (!t) return;
   if (back && !invite) {
@@ -1029,11 +1034,11 @@ function enterFromResult() {
     go('walk'); return;
   }
   if (invite) { bumpFriend(invite.code); pendingJoin = invite.code; save.together = true; }
-  // with a friend's link: the landscape the two of them make together; otherwise the type's own
-  const meet = resultPair?.meet, scene = meet || t;
+  // with a friend's link: the landscape the two of them make together; otherwise the one I painted
+  const meet = resultPair?.meet, scene = meet || worldOf(myPaint(t));
   setSeason(scene.season); setWeather(scene.weather); hour = scene.hour;
   const sp = placeSpot(scene.place); walker.s.mode = 'walk'; walker.s.pos.set(sp.x, floorY(sp.x, sp.z), sp.z);
-  const pv = PAVS.find(p => p.name === scene.place); walker.s.yaw = pv ? Math.atan2(pv.x - sp.x, pv.z - sp.z) : Math.atan2(sp.x, sp.z);
+  const pv = PAVS.find(p => p.name === scene.place); const f = pv || FACE[scene.place]; walker.s.yaw = f ? Math.atan2(f.x - sp.x, f.z - sp.z) : Math.atan2(sp.x, sp.z);
   cam.tYaw = cam.yaw = walker.s.yaw + Math.PI; camBlend = 0;
   if (!save.seen) save.seen = true;
   startSound(); store();
@@ -1041,8 +1046,9 @@ function enterFromResult() {
   go('walk');
   // the friend who sent the link sits there waiting, in person or as a painting
   if (invite && meet) { meetAt.set(`${invite.na}.${invite.nb}`, meet.place); refreshShades(); const s = hostShade(); if (s) { standBy(s); arriveFrom.copy(walker.s.pos); } }
+  hushPlace = tNow + 4;
   // one quiet line: whose landscape, and what it is
-  if (meet && resultPair) toast(meet.name, `${resultPair.with} 님과 나의 풍경`, 3600); else toast('나에게 필요한 쉼', t.need, 5200);
+  if (meet && resultPair) toast(meet.name, `${resultPair.with} 님과 나의 풍경`, 3600); else { toast('내 그림 속으로', titleOf(myPaint(t)), 4200); cam.tPitch = cam.pitch = .12; cam.tDist = cam.dist = 13 * FIG.cam; }   // eyes on the view, not the ground
 }
 /** share an invitation. Sharing also moves me to my own friends'
  *  highland so whoever opens the link finds me there. */
@@ -1050,7 +1056,7 @@ function enterFromResult() {
  *  now, or else my own */
 const myRoom = () => invite ? invite.code : inFriend && net.count > 0 ? inFriend : save.code;
 function inviteFriends() {
-  const url = inviteLink(myRoom(), save.type >= 0 ? save.type : null, LOOK.na, LOOK.nb, save.name);
+  const url = inviteLink(myRoom(), save.type >= 0 ? save.type : null, LOOK.na, LOOK.nb, save.name, save.type >= 0 ? encode(myPaint(TYPES[save.type])) : '');
   void share(url).then(r => afterShare(r));
 }
 function afterShare(r: string) {
@@ -1059,53 +1065,14 @@ function afterShare(r: string) {
   // no need to wait anywhere: I hear about it wherever I walk when someone comes through the link
   if (netAvailable) { save.together = true; bumpFriend(myRoom()); store(); watch.setOn(true); if (r === 'shared') toast('', '벗이 오면 알려 드릴게요. 그동안은 내 먹그림이 맞이해요', 3600); }
 }
-/** called right after a frame is drawn, so the canvas holds the landscape */
 /** Web fonts arrive in slices of characters, and a canvas does not wait for a missing slice: it quietly draws that
  *  character in another font (a stray '풍'). Fetch just the characters a picture will use, then draw. */
 async function fontsFor(text: string) {
   try { await Promise.all(['48px "Nanum Brush Script"', '48px "Gowun Batang"', '700 48px "Gowun Batang"'].map(f => document.fonts.load(f, text))); } catch { /* draw anyway */ }
 }
-/** The landscape for the result card, drawn as a frame of its own: the card's shape, a wider view, the walker a
- *  little below the middle with their place behind them. It is copied off the canvas and the usual view is drawn
- *  straight back, all before the screen updates, so nobody sees it happen. */
-function cardShot() {
-  const AW = 1080, AH = 860, W = cv.width, H = cv.height, out = document.createElement('canvas'); out.width = AW; out.height = AH;
-  let cw = W, ch = Math.round(W * AH / AW); if (ch > H) { ch = H; cw = Math.round(H * AW / AH); }
-  const sp = resultSpot; if (!sp) { out.getContext('2d')!.drawImage(cv, (W - cw) / 2, (H - ch) / 2, cw, ch, 0, 0, AW, AH); return out; }
-  const keep = { fov: camera.fov, view: camera.view ? { ...camera.view } : null, pos: camera.position.clone(), q: camera.quaternion.clone() };
-  camera.clearViewOffset();
-  camera.fov = 2 * Math.atan(Math.tan(23 * Math.PI / 180) * H / ch) * 180 / Math.PI; camera.updateProjectionMatrix();   // 46° across the card
-  // from behind and to one side of the walker, looking past them toward where they face
-  const y0 = floorY(sp.x, sp.z), R = 7.5 * FIG.cam, fx = Math.sin(walker.s.yaw), fz = Math.cos(walker.s.yaw);
-  // the small round figures are best seen from the front (their faces); the tall ones from behind, looking where they look
-  const front = FIG.cam < 1;
-  const look = front ? new THREE.Vector3(sp.x - fx * .8, y0 + .75, sp.z - fz * .8) : new THREE.Vector3(sp.x + fx * 3, y0 + 1.15, sp.z + fz * 3), pos = new THREE.Vector3();
-  // try a few angles around the back of the walker; take the first with open ground between, else the least blocked
-  let best = -1;
-  for (const da of [-.6, .6, -.3, .3, -1, 1, 0, -1.5, 1.5]) {
-    const a = walker.s.yaw + (front ? 0 : Math.PI) + da, x1 = sp.x + Math.sin(a) * R, z1 = sp.z + Math.cos(a) * R, y1 = Math.max(y0 + 2.4 * FIG.cam, Math.max(floorY(x1, z1), WATER_Y) + 1.4 * FIG.cam);
-    let clear = 1;
-    for (let k = 1; k <= 12; k++) { const f = k / 12, x = sp.x + (x1 - sp.x) * f, z = sp.z + (z1 - sp.z) * f; if (Math.max(floorY(x, z), WATER_Y) + .3 > y0 + 1 + (y1 - y0 - 1) * f || (f > .15 && f < .95 && !walker.free(x, z))) { clear = f; break; } }
-    if (clear > best) { best = clear; pos.set(x1, y1, z1); }
-    if (clear === 1) break;
-  }
-  camera.position.copy(pos); camera.lookAt(look); camera.updateMatrixWorld();
-  const ps = U.pScreen.value.clone(), pd = U.pDepth.value;
-  v3.copy(walker.s.pos).setY(walker.s.pos.y + 1).project(camera);
-  U.pScreen.value.set((v3.x * .5 + .5) * U.res.value.x, (v3.y * .5 + .5) * U.res.value.y); U.pDepth.value = camera.position.distanceTo(walker.s.pos);
-  post.render(scene, camera);
-  out.getContext('2d')!.drawImage(cv, (W - cw) / 2, (H - ch) / 2, cw, ch, 0, 0, AW, AH);
-  // and back to the usual view
-  camera.fov = keep.fov; camera.position.copy(keep.pos); camera.quaternion.copy(keep.q);
-  if (keep.view) camera.setViewOffset(keep.view.fullWidth, keep.view.fullHeight, keep.view.offsetX, keep.view.offsetY, keep.view.width, keep.view.height); else camera.updateProjectionMatrix();
-  camera.updateMatrixWorld(); U.pScreen.value.copy(ps); U.pDepth.value = pd;
-  post.render(scene, camera);
-  return out;
-}
-async function cardReady(shot: HTMLCanvasElement) {
-  if (!resultType) return;
-  const t = resultType; await fontsFor(cardText(t, resultPair));
-  savePicture(composeCard(resultType, shot, resultPair)); toast('畵', '결과 그림을 저장했다', 1800);
+async function saveCard() {
+  const t = resultType; if (!t) return;
+  try { savePicture(await resultPicture(t, myPaint(t), resultPair, invite)); toast('畵', '그림을 저장했다', 1800); } catch { toast('', '그림을 저장하지 못했다', 2200); }
 }
 function startSound() {
   setVolume(save.volume); const heard = initAudio(); setSound(save.sound); setMusic(save.music); $('#soundBtn').setAttribute('aria-pressed', String(save.sound && heard));

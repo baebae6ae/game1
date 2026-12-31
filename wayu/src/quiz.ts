@@ -1,13 +1,15 @@
 // The 나의 쉼 유형 test: the questions one by one, the result card (with compatibility against the friend whose link
 // brought you here, or the types that suit you best), the shareable picture, and the invitation link itself.
+// Answering paints a landscape (scroll.ts); a friend's link carries theirs, and the two are joined into one scroll.
 import { QUESTIONS, TYPES, WType, Meet, decide, compat, bestWith, farFrom, nickName, SEASON_K, WEATHER_K, hourK, irae } from './types';
 import { $ } from './util';
 import { traceKind } from './traces';
+import { Scroll, encode, decode, answersOf, sayOf, titleOf, single, joined, figure, castOf } from './scroll';
 export { hourK };
 
 /** an invitation: the friends' highland to meet in, the inviter's type, nickname words and (if they gave one) name */
-export type Invite = { code: string; type: WType | null; na: number; nb: number; name: string };
-export type Pair = { title: string; text: string; tier: number; with: string; meet: Meet };
+export type Invite = { code: string; type: WType | null; na: number; nb: number; name: string; paint: number[] | null };
+export type Pair = { title: string; text: string; tier: number; with: string; meet: Meet; titles: [string, string] };
 const ACT_K: Record<string, string> = { look: '풍경 바라보기', tea: '차 한 잔', zither: '거문고', poem: '시 한 수', book: '책 읽기', nap: '낮잠' };
 /** a name to be called by: letters, numbers and single spaces only, at most 8 characters */
 export const cleanName = (s: string) => [...(s || '').normalize('NFC').replace(/[^\p{L}\p{N} ]/gu, '').replace(/\s+/g, ' ').trim()].slice(0, 8).join('').trim();
@@ -21,13 +23,14 @@ export function readInvite(): Invite | null {
   const q = new URLSearchParams(location.search), code = (q.get('m') || '').toLowerCase();
   if (!/^[a-z0-9]{4,8}$/.test(code)) return null;
   const t = parseInt(q.get('t') || '', 10), n = (q.get('n') || '').split('.').map(x => parseInt(x, 10));
-  return { code, type: TYPES[t] || null, na: Number.isInteger(n[0]) && n[0] >= 0 ? n[0] : 0, nb: Number.isInteger(n[1]) && n[1] >= 0 ? n[1] : 0, name: cleanName(q.get('w') || '') };
+  return { code, type: TYPES[t] || null, na: Number.isInteger(n[0]) && n[0] >= 0 ? n[0] : 0, nb: Number.isInteger(n[1]) && n[1] >= 0 ? n[1] : 0, name: cleanName(q.get('w') || ''), paint: TYPES[t] ? decode(q.get('p')) || answersOf(TYPES[t]) : null };
 }
 /** With a type, the link goes through a tiny page of that type (r/<n>/; older links use i/<n>/ and t/<n>/) whose link preview shows the type's own
  *  picture and title; it forwards straight on to the game with the same invitation. */
-export function inviteLink(code: string, type: number | null, na: number, nb: number, name = '') {
+export function inviteLink(code: string, type: number | null, na: number, nb: number, name = '', paint = '') {
   const u = new URL(type !== null && type >= 0 ? `r/${type}/` : './', new URL('./', location.href)); u.search = ''; u.hash = '';
   u.searchParams.set('m', code); if (type !== null && type >= 0) u.searchParams.set('t', String(type)); u.searchParams.set('n', `${na}.${nb}`);
+  if (type !== null && type >= 0 && decode(paint)) u.searchParams.set('p', paint);
   const w = cleanName(name); if (w) u.searchParams.set('w', w);
   return u.toString();
 }
@@ -38,34 +41,50 @@ export function showInvite(v: Invite, mine: WType | null) {
   const who = v.name ? `${v.name} 님` : '벗';
   $('#inviteWho').textContent = v.type ? `${who}은 쉬는 날` : `${v.name || nickName(v.na, v.nb)} 님이`;
   $('#inviteName').textContent = v.type ? `「${v.type.name}」${irae(v.type.name)}요` : '함께 거닐자고 합니다';
-  $('#inviteHow').textContent = mine ? `나는 「${mine.name}」. 둘이 쉬면 어떤 사이일까요?` : '나는 어떻게 쉬는 사람일까요? 질문 8개면 둘의 궁합도 나와요';
-  $('#quizBtn').textContent = mine ? '벗과 나의 궁합 보기' : '나도 해 보기';
+  $('#inviteHow').textContent = !v.type ? '질문 8개에 답하면 나만의 산수화가 그려져요' : mine ? '내 그림과 이어 붙이면 어떤 풍경이 될까요?' : '오른쪽 반이 비어 있어요. 질문 8개에 답하면 내 그림이 이어져요';
+  $('#quizBtn').textContent = !v.type ? '내 산수화 그려 보기' : mine ? '내 그림 이어 보기' : '이어서 그리기';
+  if (v.type && v.paint) void joined(v.paint, v.type, null).then(c => hang('#inviteArt', c, `${who}이 그린 산수화. 오른쪽 반은 비어 있어요`));
 }
 
-/** run the questions; calls back with the type once the last one is answered */
-export function runQuiz(onDone: (t: WType) => void) {
-  const answers: number[] = [];
+/** hang a finished painting on the page */
+function hang(sel: string, c: HTMLCanvasElement, label: string) { const box = $(sel); c.setAttribute('role', 'img'); c.setAttribute('aria-label', label); box.replaceChildren(c); box.hidden = false; }
+
+/** run the questions, painting a little more with each answer; calls back with the type and the answers once the
+ *  picture is finished and has been looked at for a moment */
+let running: Scroll | null = null;
+export function runQuiz(onDone: (t: WType, answers: number[]) => void) {
+  const answers: number[] = [], calm = matchMedia('(prefers-reduced-motion: reduce)').matches, box0 = $('.qbox');
+  running?.drop(); const art = running = new Scroll().on($('#quizArt') as HTMLCanvasElement); art.set([]);
+  box0.classList.remove('done');
+  /** the last stroke: me, sitting in it */
+  const finish = async () => {
+    const t = decide(answers); box0.classList.add('done'); $('#quizBar').style.width = '100%'; $('#quizSay').textContent = sayOf(answers);
+    await Promise.all(castOf(answers, t.id).map(figure)); if (running !== art) return;
+    art.set(answers, t.id, calm);
+    setTimeout(() => { if (running !== art) return; onDone(t, answers.slice()); running = null; art.drop(); }, calm ? 900 : 2900);
+  };
   const show = () => {
-    const i = answers.length, Q = QUESTIONS[i];
+    const i = answers.length, Q = QUESTIONS[i]; $('#quizSay').textContent = sayOf(answers);
+    if (i === QUESTIONS.length - 1) for (let k = 0; k < Q.a.length; k++) { const t = decide([...answers, k]); castOf([...answers, k], t.id).forEach(n => void figure(n)); }   // whoever I turn out to be, ready to sit down
     $('#quizN').textContent = `${i + 1} / ${QUESTIONS.length}`;
     $('#quizBar').style.width = `${i / QUESTIONS.length * 100}%`;
     $('#quizQ').textContent = Q.q;
     const box = $('#quizA'); box.innerHTML = '';
-    Q.a.forEach(([txt], k) => { const b = document.createElement('button'); b.type = 'button'; b.textContent = txt; b.onclick = () => { answers.push(k); if (answers.length >= QUESTIONS.length) onDone(decide(answers)); else show(); }; box.appendChild(b); });
+    Q.a.forEach(([txt], k) => { const b = document.createElement('button'); b.type = 'button'; b.textContent = txt; b.onclick = () => { if (answers.length >= QUESTIONS.length) return; answers.push(k); if (answers.length === QUESTIONS.length) void finish(); else { show(); requestAnimationFrame(() => setTimeout(() => art.set(answers, -1, calm))); } }; box.appendChild(b); });
     ($('#quizBack') as HTMLButtonElement).hidden = i === 0;
   };
-  ($('#quizBack') as HTMLButtonElement).onclick = () => { answers.pop(); show(); };
+  ($('#quizBack') as HTMLButtonElement).onclick = () => { answers.pop(); show(); art.set(answers, -1, true); };
   show();
 }
 
 // the folded part of the result card opens and closes
-const MORE = '나의 풍경과 만나는 곳 보기';
+const MORE = '내 유형 더 보기';
 document.getElementById('resMoreBtn')?.addEventListener('click', () => {
   const m = $('#resMore'), open = m.hidden; m.hidden = !open; $('#resMoreBtn').setAttribute('aria-expanded', String(open));
   $('#resMoreBtn').textContent = open ? '접기' : MORE;
 });
 /** fill the result card; returns what the shareable picture needs */
-export function showResult(t: WType, invite: Invite | null) {
+export function showResult(t: WType, invite: Invite | null, answers: number[]) {
   $('#resSeal').innerHTML = [...t.seal].map(c => `<i>${c}</i>`).join('');
   $('#resName').textContent = t.name;
   $('#resLine').textContent = t.line;
@@ -74,73 +93,73 @@ export function showResult(t: WType, invite: Invite | null) {
   $('#resDesc').textContent = t.desc;
   $('#resNeed').textContent = t.need;
   $('#resKeys').innerHTML = t.keys.map(k => `<li>${k}</li>`).join('');
-  $('#resWhere').innerHTML = `<small>나의 풍경</small><b>${sceneLine(t)}</b><span>좋아하는 일 · ${ACT_K[t.act]}</span><span>내가 남기는 흔적 · <i class="sealS">${traceKind(t.id).seal}</i> ${traceKind(t.id).name}</span>`;
-  let pair: Pair | null = null;
+  $('#resWhere').innerHTML = `<small>이 유형이 좋아하는 풍경</small><b>${sceneLine(t)}</b><span>좋아하는 일 · ${ACT_K[t.act]}</span><span>내가 남기는 흔적 · <i class="sealS">${traceKind(t.id).seal}</i> ${traceKind(t.id).name}</span>`;
+  let pair: Pair | null = null; $('#resArt').replaceChildren(); $('#resArt').classList.toggle('two', !!invite?.type);
   // how the two of us get on (when a friend's link brought me), or whom to think of
   const pl = $('#resPairLine'), box = $('#resCompat'); pl.innerHTML = ''; box.innerHTML = '';
   const el = (to: HTMLElement, tag: string, text: string, cls = '') => { const e = document.createElement(tag); e.textContent = text; if (cls) e.className = cls; to.appendChild(e); return e; };
   if (invite?.type) {
     const c = compat(t, invite.type), who = callName(invite);
-    pair = { ...c, with: who };
+    const theirs = invite.paint || answersOf(invite.type);
+    pair = { ...c, with: who, titles: [titleOf(theirs), titleOf(answers)] };
+    void joined(theirs, invite.type, { a: answers, t }).then(p => hang('#resArt', p, `${who} 님의 그림과 내 그림을 이은 산수화`));
+    $('#resTitle').innerHTML = `<span><small></small>${pair.titles[0]}</span><span><small>나</small>${pair.titles[1]}</span>`; $('#resTitle small').textContent = invite.name || '벗';
     el(pl, 'small', `${who} 님과 나`); el(pl, 'b', c.title); el(pl, 'span', stars(c.tier), 'stars'); el(pl, 'p', c.text);
     const m = el(box, 'div', '', 'meet'); el(m, 'small', '둘이 만나는 풍경'); el(m, 'b', c.meet.name); el(m, 'span', '함께 거닐기를 누르면 이 풍경 속으로 들어가요');
   } else {
+    void single(answers, t).then(p => hang('#resArt', p, `내가 그린 산수화, ${titleOf(answers)}`));
+    $('#resTitle').innerHTML = `<span><small>내가 그린 산수화</small>${titleOf(answers)}</span>`;
     el(pl, 'small', '이런 벗이 떠오르면 보내 보세요');
     for (const [k, list] of [['찰떡 쉼', bestWith(t)], ['속도가 제일 다른', [farFrom(t)]]] as const) { const r = el(pl, 'p', '', 'who'); el(r, 'i', k); r.append(list.map(b => b.name).join(' · ')); }
   }
   box.hidden = !pair; pl.classList.toggle('first', !!pair);   // the two of us come before the reading of me alone
   $('#resMore').hidden = true; $('#resMoreBtn').textContent = MORE; $('#resMoreBtn').setAttribute('aria-expanded', 'false');
-  document.querySelector('[data-act="shareType"]')!.textContent = invite ? '내 결과 답장하기' : '벗에게도 시켜 보기';
-  $('#enterBtn').textContent = invite ? '함께 거닐기' : '이 풍경에서 쉬기';
+  document.querySelector('[data-act="shareType"]')!.textContent = invite ? '내 그림 답장하기' : '벗과 이어 그리기';
+  $('#enterBtn').textContent = invite ? '함께 거닐기' : '내 그림 속으로';
   return pair;
 }
 export const stars = (tier: number) => '●'.repeat(tier + 1) + '○'.repeat(4 - tier);
 
-const CARD_WORDS = ['나의 쉼 유형', '나에게 필요한 쉼', '와유 臥遊 · 너는 어떻게 쉬는 사람이야?', 'wayuwalk.com'];
+const CARD_WORDS = ['내가 그린 산수화', '벗과 이어 그린 산수화', '와유 臥遊 · 너는 어떻게 쉬는 사람이야?', 'wayuwalk.com'];
 /** every character the picture will use (the fonts are fetched for them first) */
-export const cardText = (t: WType, pair: Pair | null) => [t.name, t.line, t.said, t.need, t.seal, ...t.keys, ...CARD_WORDS, '#“”●○님과 나', pair ? pair.with + pair.title + pair.text : ''].join('');
+export const cardText = (t: WType, pair: Pair | null, title: string) => [t.name, t.line, t.said, t.seal, ...t.keys, ...CARD_WORDS, '#“”●○·님과 나', title, pair ? pair.with + pair.title + pair.text + pair.titles.join('') : ''].join('');
 /** break a line at spaces so that each part fits */
 function wrap(g: CanvasRenderingContext2D, text: string, width: number) {
   const out: string[] = []; let line = '';
   for (const w of text.split(' ')) { const next = line ? line + ' ' + w : w; if (line && g.measureText(next).width > width) { out.push(line); line = w; } else line = next; }
   return [...out, line];
 }
-/** the result as a picture: the type's landscape on top, the card below, a seal in the corner */
-export function composeCard(t: WType, scene: HTMLCanvasElement, pair: Pair | null) {
-  const W = 1080, H = 1440, c = document.createElement('canvas'); c.width = W; c.height = H; const g = c.getContext('2d')!;
-  g.fillStyle = '#ebe3d1'; g.fillRect(0, 0, W, H);
-  // the landscape, cropped to fill the top
-  const PH = 750, k = Math.max(W / scene.width, PH / scene.height), dw = scene.width * k, dh = scene.height * k;
-  g.save(); g.beginPath(); g.rect(0, 0, W, PH); g.clip(); g.drawImage(scene, (W - dw) / 2, (PH - dh) / 2, dw, dh); g.restore();
-  const fade = g.createLinearGradient(0, PH - 160, 0, PH); fade.addColorStop(0, 'rgba(235,227,209,0)'); fade.addColorStop(1, 'rgba(235,227,209,1)'); g.fillStyle = fade; g.fillRect(0, PH - 160, W, 160);
+/** the result as a picture to keep or post: my painting (or the two of ours joined), and who I turned out to be */
+export async function resultPicture(t: WType, answers: number[], pair: Pair | null, invite: Invite | null) {
+  const title = titleOf(answers), text = cardText(t, pair, title);
+  const art = pair && invite?.type ? await joined(invite.paint || answersOf(invite.type), invite.type, { a: answers, t }) : await single(answers, t);
+  // web fonts arrive in slices of characters, and a canvas does not wait for a missing one: fetch just those it will use
+  try { await Promise.all(['48px "Nanum Brush Script"', '48px "Gowun Batang"', '700 48px "Gowun Batang"'].map(f => document.fonts.load(f, text))); } catch { /* draw anyway */ }
+  const W = 1080, PH = Math.round(W * art.height / art.width), H = PH + 760, c = document.createElement('canvas'); c.width = W; c.height = H; const g = c.getContext('2d')!;
+  g.fillStyle = '#ebe3d1'; g.fillRect(0, 0, W, H); g.drawImage(art, 0, 0, W, PH);
   const ink = '#1b1820', ink2 = '#4a4552', mute = '#6d6676', seal = '#b3262b', L = 80;
   const batang = (px: number, bold = false) => `${bold ? '700 ' : ''}${px}px "Gowun Batang", serif`, brush = (px: number) => `${px}px "Nanum Brush Script", serif`;
   const put = (text: string, y: number, color: string, font: string, max = W - L * 2) => { g.fillStyle = color; g.font = font; g.fillText(text, L, y, max); };
   g.textAlign = 'left';
-  put(CARD_WORDS[0], PH + 6, mute, batang(30));
+  put(pair ? `${pair.titles[0]}  ·  ${pair.titles[1]}` : `${CARD_WORDS[0]}  「${title}」`, PH + 62, mute, batang(30));
   // the name in one or two lines of brush letters (they hang well below their line)
-  const px = 112, words = t.name.split(' '); let lines = [t.name]; g.font = brush(px);
-  if (g.measureText(t.name).width > W - L * 2 - 140) {   // broken where the two halves come out most even
+  const px = 106, words = t.name.split(' '); let lines = [t.name]; g.font = brush(px);
+  if (g.measureText(t.name).width > W - L * 2) {   // broken where the two halves come out most even
     let bd = 1e9; for (let k = 1; k < words.length; k++) { const a = words.slice(0, k).join(' '), b = words.slice(k).join(' '), d = Math.abs(g.measureText(a).width - g.measureText(b).width); if (d < bd) { bd = d; lines = [a, b]; } }
   }
-  let y = PH + 14; for (const l of lines) { y += px * .92; put(l, y, ink, brush(px)); }
-  y += 88; put(t.line, y, ink2, batang(36));
-  y += 54; put(`“${t.said}”`, y, seal, batang(34, true));
-  y += 70;
+  let y = PH + 72; for (const l of lines) { y += px * .92; put(l, y, ink, brush(px)); }
   if (pair) {
-    put(`${pair.with} 님과 나  ${stars(pair.tier)}`, y, mute, batang(28));
+    y += 78; put(`“${t.said}”`, y, seal, batang(34, true));
+    y += 74; put(`${pair.with} 님과 나  ${stars(pair.tier)}`, y, mute, batang(28));
     y += 62; put(pair.title, y, ink, brush(64));
-    y += 54; g.font = batang(29); for (const l of wrap(g, pair.text, W - L * 2).slice(0, 3)) { put(l, y, ink2, batang(29)); y += 42; }
+    y += 52; g.font = batang(29); for (const l of wrap(g, pair.text, W - L * 2).slice(0, 3)) { put(l, y, ink2, batang(29)); y += 42; }
   } else {
-    put(CARD_WORDS[1], y, mute, batang(28));
-    y += 48; g.font = batang(32); for (const l of wrap(g, t.need, W - L * 2).slice(0, 2)) { put(l, y, ink, batang(32)); y += 46; }
-    put(t.keys.map(k => '#' + k.replace(/ /g, '')).join('  '), y + 10, seal, batang(28, true));
+    y += 84; put(t.line, y, ink2, batang(36));
+    y += 54; put(`“${t.said}”`, y, seal, batang(34, true));
   }
-  // the seal: the type's two characters, red, in the top right of the card
-  const sx = W - 190, sy = PH + 20; g.fillStyle = seal; g.fillRect(sx, sy, 110, 200);
-  g.fillStyle = '#f2ead6'; g.font = batang(78, true); g.textAlign = 'center'; [...t.seal].forEach((ch, i) => g.fillText(ch, sx + 55, sy + 86 + i * 92));
-  g.textAlign = 'left'; put(CARD_WORDS[2], H - 36, mute, batang(27)); g.textAlign = 'right'; g.fillText(CARD_WORDS[3], W - L, H - 36); g.textAlign = 'left';
-  return c;
+  y += pair ? 62 : 118; put(CARD_WORDS[2], y, mute, batang(27)); g.textAlign = 'right'; g.fillText(CARD_WORDS[3], W - L, y); g.textAlign = 'left';
+  // cut to just below the last line
+  const out = document.createElement('canvas'); out.width = W; out.height = Math.min(H, y + 46); out.getContext('2d')!.drawImage(c, 0, 0); return out;
 }
 
 /** share a link; falls back to copying it. The link goes alone, with no words or picture: chat apps draw the card from

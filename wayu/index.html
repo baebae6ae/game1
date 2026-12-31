@@ -13,8 +13,8 @@
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="와유 臥遊">
 <meta property="og:title" content="와유 · 누워서 노니는 산수">
-<meta property="og:description" content="수묵화 속 구름 위 고원을 함께 거니는 산책. 나는 어떻게 쉬는 사람일까? 질문 8개로 알아보고, 벗과 정자에 앉아 차 한 잔.">
-<meta property="og:image" content="https://wayuwalk.com/og/wayu.jpg?v=3">
+<meta property="og:description" content="수묵화 속 구름 위 고원을 함께 거니는 산책. 나는 어떻게 쉬는 사람일까? 답할 때마다 나만의 산수화가 그려져요.">
+<meta property="og:image" content="https://wayuwalk.com/og/wayu.jpg?v=4">
 <meta property="og:image:width" content="1200"><meta property="og:image:height" content="630">
 <meta property="og:url" content="https://wayuwalk.com/">
 <meta name="twitter:card" content="summary_large_image">
@@ -112,6 +112,7 @@
     <div class="logo"><h1>와유</h1><span class="seal"><i>臥</i><i>遊</i></span></div>
     <p class="sub">누워서 노니는 산수</p>
     <p class="invite" id="invite" hidden><span id="inviteWho"></span><b id="inviteName"></b><small id="inviteHow"></small></p>
+    <div class="inviteArt" id="inviteArt" hidden></div>
     <div class="titleBtns">
       <button type="button" class="go" data-act="start" id="startBtn">그림 속으로</button>
       <button type="button" class="go2" data-act="quiz" id="quizBtn">나는 어떻게 쉬는 사람일까?</button>
@@ -134,8 +135,9 @@
       <p>계절과 시간, 날씨는 화면 위의 "時"에서 언제든 바꿀 수 있어요. <a href="/places/">고원 안내</a>에서 안내도와 열세 곳의 풍경을 미리 볼 수 있고, 걷는 법은 <a href="/guide/">즐기는 법</a>에 있어요.</p>
       <i id="adHomeAt"></i><div class="adbox" id="adHome" hidden></div>
       <h2>나는 어떻게 쉬는 사람일까</h2>
-      <p>약속이 갑자기 취소되면 어떤 마음이 드나요? 쉬는 날의 여덟 장면을 고르면 열두 쉼 유형 가운데 하나와, 나에게 필요한 쉼의 풍경이 나와요. 결과를 벗에게 보내면 둘이 함께 쉴 때 어떤 사이인지도 볼 수 있어요.</p>
-      <p><button type="button" class="go2" data-act="quiz">유형 테스트</button> <a href="/types/">열두 유형 모두 읽기</a></p>
+      <p>약속이 갑자기 취소되면 어떤 마음이 드나요? 쉬는 날의 여덟 장면에 답할 때마다 빈 한지에 산수화가 하나씩 그려지고, 마지막에 열두 쉼 유형 가운데 하나가 된 내가 그림 속에 앉아요. 벗에게 보내면 벗이 그 옆에 자기 그림을 이어 그려요.</p>
+      <figure><img src="./home/scroll.jpg" width="1184" height="800" loading="lazy" alt="아침 정자에서 거문고를 타는 사람과 눈 내리는 달밤에 누운 사람이 한 폭으로 이어진 산수화"><figcaption><b>둘이 한 폭</b> 서로 다른 시간에 쉬는 두 사람의 그림을 이었어요.</figcaption></figure>
+      <p><button type="button" class="go2" data-act="quiz">내 산수화 그리기</button> <a href="/types/">열두 유형 모두 읽기</a></p>
       <h2>정자에서 읽는 시조</h2>
       <blockquote>이화에 월백하고 은한이 삼경인 제<br>일지춘심을 자규야 알랴마는<br>다정도 병인 양하여 잠 못 들어 하노라<cite>이조년, 다정가</cite></blockquote>
       <p>배꽃에 달빛이 하얗게 내린 한밤, 마음이 많은 것도 병인 듯해 잠들지 못한다는 노래예요. 정자에 앉아 "시 한 수"를 고르면 그 계절과 시간에 어울리는 시조가 붓글씨로 써져요. 와유에 실린 스물네 수의 뜻은 <a href="/sijo/">시조 해설</a>에 풀어 두었어요.</p>
@@ -145,6 +147,7 @@
     </article>
   </div>
   <div class="screen s-quiz" id="sQuiz">
+    <figure class="qart"><canvas id="quizArt" aria-hidden="true"></canvas><figcaption id="quizSay" aria-live="polite"></figcaption></figure>
     <div class="qbox">
       <div class="qbar"><i id="quizBar"></i></div>
       <small id="quizN">1 / 8</small>
@@ -155,7 +158,8 @@
   </div>
   <div class="screen s-result" id="sResult">
     <div class="rcard">
-      <small>나의 쉼 유형</small>
+      <div class="rart"><div id="resArt"></div><p class="artT" id="resTitle"></p></div>
+      <small class="kind">나의 쉼 유형</small>
       <div class="rt"><span class="seal big" id="resSeal"></span><div><h2 id="resName"></h2><p id="resLine"></p></div></div>
       <p class="said" id="resSaid"></p>
       <p class="desc" id="resDesc"></p>
@@ -170,10 +174,10 @@
         <label class="myname"><span>벗에게 불릴 이름</span><input id="myName" class="nameIn" type="text" maxlength="16" autocomplete="nickname" enterkeyhint="done" placeholder="선택 · 8자까지"></label>
       </div>
       <div class="rbtns">
-        <button type="button" class="go" data-act="enter" id="enterBtn">이 풍경에서 쉬기</button>
-        <button type="button" class="go2" data-act="shareType">벗에게도 시켜 보기</button>
-        <button type="button" class="ghost" data-act="saveCard">결과 그림 저장</button>
-        <button type="button" class="ghost" data-act="retake">다시 하기</button>
+        <button type="button" class="go" data-act="enter" id="enterBtn">내 그림 속으로</button>
+        <button type="button" class="go2" data-act="shareType">벗과 이어 그리기</button>
+        <button type="button" class="ghost" data-act="saveCard">그림 저장</button>
+        <button type="button" class="ghost" data-act="retake">다시 그리기</button>
       </div>
       <div class="adbox" id="adResult" hidden></div>
     </div>

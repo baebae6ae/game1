@@ -1,62 +1,47 @@
-// Renders the link-preview pictures (1200x630) from the running game: the general one (-1) and one per 쉼 유형.
+// Renders the link-preview pictures (1200x630): the general one (wayu.jpg) and one per 쉼 유형, each with the painting
+// that type's own answers make (src/scroll.ts), and public/home/scroll.jpg, two paintings joined, for the title page.
 // Usage: start the dev server on port 5176 (npx vite --config wayu/vite.config.ts --port 5176), then
-//   node wayu/tools/og-render.cjs '[-1,0,1,2,3,4,5,6,7,8,9,10,11]'   (needs Playwright; slow on a software renderer)
-// and then node wayu/tools/previews.mjs to rewrite the preview pages.
+//   node wayu/tools/og-render.cjs      (needs Playwright; '[3,4]' for some of them)
+// and then node wayu/tools/previews.mjs and site.mjs to rewrite the pages.
 const { chromium } = require('playwright');
-const fs = require('fs');
-const path = require('path');
-const OUT = path.join(__dirname, '../public/og/'), DATA = path.join(__dirname, 'og-data/');
+const fs = require('fs'), path = require('path');
+const PUB = path.join(__dirname, '../public/'), DATA = path.join(__dirname, 'og-data/');
 (async () => {
-  const ids = JSON.parse(process.argv[2]);
-  const b = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
-  for (const id of ids) {
-    const ctx = await b.newContext({ viewport: { width: 1200, height: 630 } }), p = await ctx.newPage();
-    p.on('pageerror', e => console.log('PAGEERROR', e.message));
-    await ctx.addInitScript(() => localStorage.setItem('wayu.v2', JSON.stringify({ seen: true, season: 'spring', weather: 'clear', hour: 9, flow: 0, line: 1, music: false, sound: false, together: false, quality: 'high' })));
-    await p.goto('http://localhost:5176/'); await p.waitForTimeout(5000);
-    await p.evaluate(i => window.__wayu.preview(i), id);
-    await p.waitForTimeout(id < 0 ? 12000 : 30000);
-    const shot = (await p.screenshot({ type: 'png' })).toString('base64');
-    const info = await p.evaluate(i => i >= 0 ? { name: window.__wayu.types[i].name, seal: window.__wayu.types[i].seal, line: window.__wayu.types[i].line, said: window.__wayu.types[i].said, scene: window.__wayu.sceneLine(window.__wayu.types[i]) } : null, id);
-    const jpg = await p.evaluate(async ([b64, info]) => {
-      const img = new Image(); img.src = 'data:image/png;base64,' + b64; await img.decode();
-      const all = '와유臥遊누워서 노니는 산수나의 쉼 유형너는 어떻게 쉬는 사람이야?수묵화 속을 함께 거니는 산책질문 8개면 우리 궁합도 나와요·“”' + (info ? info.name + info.line + info.said + info.seal : '');
-      for (const f of ['210px "Nanum Brush Script"', '700 44px "Gowun Batang"', '40px "Gowun Batang"']) await document.fonts.load(f, all);
-      await document.fonts.ready;
-      const W = 1200, H = 630, c = document.createElement('canvas'); c.width = W; c.height = H; const g = c.getContext('2d');
-      g.drawImage(img, 0, 0, W, H);
-      // a wash of paper on the left for the words
-      const gr = g.createLinearGradient(0, 0, W * .7, 0); gr.addColorStop(0, 'rgba(235,227,209,.96)'); gr.addColorStop(.74, 'rgba(235,227,209,.88)'); gr.addColorStop(1, 'rgba(235,227,209,0)');
-      g.fillStyle = gr; g.fillRect(0, 0, W, H);
-      const ink = '#1b1820', seal = '#b3262b';
-      const stamp = (chars, x, y, s) => { g.fillStyle = seal; g.fillRect(x, y, s * 1.2, s * 1.2 * chars.length + s * .3); g.fillStyle = '#f2ead6'; g.font = `700 ${s}px "Gowun Batang", serif`; g.textAlign = 'center'; [...chars].forEach((ch, i) => g.fillText(ch, x + s * .6, y + s * 1.08 + i * s * 1.2)); g.textAlign = 'left'; };
-      if (!info) {
-        g.fillStyle = ink; g.font = '210px "Nanum Brush Script", serif'; g.fillText('와유', 70, 300);
-        stamp('臥遊', 330, 110, 44);
-        g.fillStyle = '#4a4552'; g.font = '40px "Gowun Batang", serif'; g.fillText('누워서 노니는 산수', 80, 380);
-        g.fillStyle = ink; g.font = '58px "Nanum Brush Script", serif'; g.fillText('너는 어떻게 쉬는 사람이야?', 78, 480);
-        g.fillStyle = '#6d6676'; g.font = '26px "Gowun Batang", serif'; g.fillText('수묵화 속을 함께 거니는 산책', 82, 540);
-      } else {
-        stamp(info.seal, 70, 70, 52);
-        g.fillStyle = '#6d6676'; g.font = '30px "Gowun Batang", serif'; g.fillText('나의 쉼 유형', 160, 98);
-        // the name large, over two lines when it is long: broken where the two halves come out most even
-        const words = info.name.split(' '), F = px => `${px}px "Nanum Brush Script", serif`; let fs = 116, lines = [info.name];
-        g.font = F(fs);
-        if (g.measureText(info.name).width > 600) { let bd = 1e9; for (let k = 1; k < words.length; k++) { const a = words.slice(0, k).join(' '), b = words.slice(k).join(' '), d = Math.abs(g.measureText(a).width - g.measureText(b).width); if (d < bd) { bd = d; lines = [a, b]; } } }
-        while (Math.max(...lines.map(l => g.measureText(l).width)) > 600 && fs > 70) { fs -= 4; g.font = F(fs); }
-        g.fillStyle = ink; let y = 98 + 14; for (const l of lines) { y += fs * .9; g.fillText(l, 158, y); }
-        g.fillStyle = '#4a4552'; g.font = '34px "Gowun Batang", serif'; g.fillText(info.line, 162, y + 78);
-        g.fillStyle = seal; g.font = '700 32px "Gowun Batang", serif'; g.fillText('“' + info.said + '”', 158, y + 130);
-        g.fillStyle = ink; g.font = '56px "Nanum Brush Script", serif'; g.fillText('너는 어떻게 쉬는 사람이야?', 160, 530);
-        g.fillStyle = '#6d6676'; g.font = '26px "Gowun Batang", serif'; g.fillText('와유 臥遊 · 질문 8개면 우리 궁합도 나와요', 163, 582);
-      }
-      return c.toDataURL('image/jpeg', .84);
-    }, [shot, info]);
-    const name = id < 0 ? 'wayu' : 't' + id;
-    fs.writeFileSync(OUT + name + '.jpg', Buffer.from(jpg.split(',')[1], 'base64'));
-    if (info) fs.writeFileSync(DATA + name + '.json', JSON.stringify(info));
-    console.log('wrote', name, info ? info.name : '');
-    await ctx.close();
+  const b = await chromium.launch(), p = await b.newPage(); p.on('pageerror', e => { if (!/fetch/.test(e.message)) console.log('PAGEERROR', e.message); });
+  await p.goto('http://localhost:5176/about/'); await p.waitForTimeout(800);
+  const one = id => p.evaluate(async id => {
+    const { TYPES } = await import('/src/types.ts'), { single, joined, answersOf } = await import('/src/scroll.ts'), { sceneLine } = await import('/src/quiz.ts');
+    const W = 1200, H = 630, c = document.createElement('canvas'); c.width = W; c.height = H; const g = c.getContext('2d'), t = TYPES[id];
+    const words = ['와유臥遊누워서 노니는 산수나의 쉼 유형너는 어떻게 쉬는 사람이야?답할 때마다 산수화가 그려져요내 옆에 네 그림을 이어 줘·.“”', t ? t.name + t.line + t.said + t.seal : ''].join('');
+    for (const f of ['110px "Nanum Brush Script"', '700 44px "Gowun Batang"', '40px "Gowun Batang"']) await document.fonts.load(f, words);
+    const bg = (x) => { g.fillStyle = '#ebe3d1'; g.fillRect(0, 0, x, H); }, ink = '#1b1820', seal = '#b3262b', F = px => `${px}px "Nanum Brush Script", serif`, B = (px, w = '') => `${w}${px}px "Gowun Batang", serif`;
+    const put = (s, x, y, font, col) => { g.font = font; g.fillStyle = col; g.fillText(s, x, y); };
+    const stamp = (chars, x, y, s) => { g.fillStyle = seal; g.fillRect(x, y, s * 1.2, s * 1.2 * chars.length + s * .3); g.fillStyle = '#f2ead6'; g.font = B(s, '700 '); g.textAlign = 'center'; [...chars].forEach((ch, i) => g.fillText(ch, x + s * .6, y + s * 1.08 + i * s * 1.2)); g.textAlign = 'left'; };
+    const pair = () => joined([1, 1, 1, 3, 1, 1, 3, 0], TYPES[4], { a: [3, 0, 2, 0, 0, 3, 0, 3], t: TYPES[2] });
+    if (id === -2) { const j = await pair(), o = document.createElement('canvas'); o.width = 1184; o.height = 800; o.getContext('2d').drawImage(j, 0, 0, 1184, 800); return [o.toDataURL('image/jpeg', .84), null]; }
+    if (!t) {
+      const j = await pair(), w = H * j.width / j.height; g.drawImage(j, W - w, 0, w, H); bg(W - w + 2);
+      const gr = g.createLinearGradient(W - w, 0, W - w + 330, 0); gr.addColorStop(0, '#ebe3d1'); gr.addColorStop(.12, '#ebe3d1'); gr.addColorStop(1, 'rgba(235,227,209,0)'); g.fillStyle = gr; g.fillRect(W - w, 0, 330, H);
+      put('와유', 60, 250, F(190), ink); stamp('臥遊', 300, 92, 40); put('누워서 노니는 산수', 66, 318, B(32), '#4a4552');
+      put('너는 어떻게', 62, 440, F(64), ink); put('쉬는 사람이야?', 62, 500, F(64), ink); put('답할 때마다 산수화가 그려져요', 66, 560, B(25), '#4a4552');
+      return [c.toDataURL('image/jpeg', .85), null];
+    }
+    // the painting fills the right side, its whole height; the words are on the paper beside it
+    const pw = H * .8, a = await single(answersOf(t), t); bg(W); g.drawImage(a, W - pw, 0, pw, H);
+    const gr = g.createLinearGradient(W - pw, 0, W - pw + 46, 0); gr.addColorStop(0, '#ebe3d1'); gr.addColorStop(1, 'rgba(235,227,209,0)'); g.fillStyle = gr; g.fillRect(W - pw, 0, 46, H);
+    const L = 152, R = W - pw - L - 14; stamp(t.seal, 54, 60, 50); put('나의 쉼 유형', L + 2, 88, B(28), '#6d6676');
+    const ws = t.name.split(' '); let fs = 112, lines = [t.name]; g.font = F(fs);
+    if (g.measureText(t.name).width > R) { let bd = 1e9; for (let k = 1; k < ws.length; k++) { const x = ws.slice(0, k).join(' '), y = ws.slice(k).join(' '), d = Math.abs(g.measureText(x).width - g.measureText(y).width); if (d < bd) { bd = d; lines = [x, y]; } } }
+    while (Math.max(...lines.map(l => g.measureText(l).width)) > R && fs > 64) { fs -= 4; g.font = F(fs); }
+    let y = 104; for (const l of lines) { y += fs * .92; put(l, L, y, F(fs), ink); }
+    const fit = (s, y, px, w, col) => { let k = px; g.font = B(k, w); while (g.measureText(s).width > R - 6 && k > 20) g.font = B(--k, w); put(s, L + 2, y, B(k, w), col); };
+    fit(t.line, y + 72, 32, '', '#4a4552'); fit('“' + t.said + '”', y + 120, 30, '700 ', seal);
+    put('너는 어떻게 쉬는 사람이야?', L, 526, F(56), ink); fit('답할 때마다 산수화가 그려져요. 내 옆에 네 그림을 이어 줘', 576, 25, '', '#4a4552');
+    return [c.toDataURL('image/jpeg', .85), { name: t.name, seal: t.seal, line: t.line, said: t.said, scene: sceneLine(t) }];
+  }, id);
+  for (const id of JSON.parse(process.argv[2] || '[-2,-1,0,1,2,3,4,5,6,7,8,9,10,11]')) {
+    const [jpg, info] = await one(id), name = id === -2 ? 'home/scroll' : id < 0 ? 'og/wayu' : 'og/t' + id;
+    fs.writeFileSync(PUB + name + '.jpg', Buffer.from(jpg.split(',')[1], 'base64')); if (info) fs.writeFileSync(`${DATA}t${id}.json`, JSON.stringify(info));
   }
-  await b.close();
+  console.log('done'); await b.close();
 })();
