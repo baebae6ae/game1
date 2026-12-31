@@ -1,7 +1,7 @@
 // The 나의 쉼 유형 test: the questions one by one, the result card (with compatibility against the friend whose link
 // brought you here, or the types that suit you best), the shareable picture, and the invitation link itself.
 // Answering paints a landscape (scroll.ts); a friend's link carries theirs, and the two are joined into one scroll.
-import { QUESTIONS, TYPES, WType, Meet, decide, compat, bestWith, farFrom, nickName, SEASON_K, WEATHER_K, hourK, irae } from './types';
+import { QUESTIONS, TYPES, WType, Meet, decide, compat, bestWith, farFrom, nickName, SEASON_K, WEATHER_K, hourK, irae, twist } from './types';
 import { $ } from './util';
 import { traceKind } from './traces';
 import { Scroll, encode, decode, answersOf, sayOf, titleOf, single, joined, figure, castOf } from './scroll';
@@ -42,6 +42,7 @@ export function showInvite(v: Invite, mine: WType | null) {
   $('#inviteWho').textContent = v.type ? `${who}은 쉬는 날` : `${v.name || nickName(v.na, v.nb)} 님이`;
   $('#inviteName').textContent = v.type ? `「${v.type.name}」${irae(v.type.name)}요` : '함께 거닐자고 합니다';
   $('#inviteHow').textContent = !v.type ? '질문 8개에 답하면 나만의 산수화가 그려져요' : mine ? '내 그림과 이어 붙이면 어떤 풍경이 될까요?' : '오른쪽 반이 비어 있어요. 질문 8개에 답하면 내 그림이 이어져요';
+  $('#inviteLine').textContent = v.type ? `“${twist(v.type)}”` : '';
   $('#quizBtn').textContent = !v.type ? '내 산수화 그려 보기' : mine ? '내 그림 이어 보기' : '이어서 그리기';
   if (v.type && v.paint) void joined(v.paint, v.type, null).then(c => hang('#inviteArt', c, `${who}이 그린 산수화. 오른쪽 반은 비어 있어요`));
 }
@@ -85,9 +86,10 @@ document.getElementById('resMoreBtn')?.addEventListener('click', () => {
 });
 /** fill the result card; returns what the shareable picture needs */
 export function showResult(t: WType, invite: Invite | null, answers: number[]) {
+  const el = (to: HTMLElement, tag: string, text: string, cls = '') => { const e = document.createElement(tag); e.textContent = text; if (cls) e.className = cls; to.appendChild(e); return e; };
   $('#resSeal').innerHTML = [...t.seal].map(c => `<i>${c}</i>`).join('');
   $('#resName').textContent = t.name;
-  $('#resLine').textContent = t.line;
+  $('#resLine').textContent = `${t.no}, `; el($('#resLine'), 'b', t.but);
   $('#resSaid').textContent = `“${t.said}”`;
   $('#resRead').textContent = '내 유형의 하루 더 읽기'; ($('#resRead') as HTMLAnchorElement).href = `/types/#t${t.id}`;
   $('#resDesc').textContent = t.desc;
@@ -97,7 +99,6 @@ export function showResult(t: WType, invite: Invite | null, answers: number[]) {
   let pair: Pair | null = null; $('#resArt').replaceChildren(); $('#resArt').classList.toggle('two', !!invite?.type);
   // how the two of us get on (when a friend's link brought me), or whom to think of
   const pl = $('#resPairLine'), box = $('#resCompat'); pl.innerHTML = ''; box.innerHTML = '';
-  const el = (to: HTMLElement, tag: string, text: string, cls = '') => { const e = document.createElement(tag); e.textContent = text; if (cls) e.className = cls; to.appendChild(e); return e; };
   if (invite?.type) {
     const c = compat(t, invite.type), who = callName(invite);
     const theirs = invite.paint || answersOf(invite.type);
@@ -122,7 +123,7 @@ export const stars = (tier: number) => '●'.repeat(tier + 1) + '○'.repeat(4 -
 
 const CARD_WORDS = ['내가 그린 산수화', '벗과 이어 그린 산수화', '와유 臥遊 · 너는 어떻게 쉬는 사람이야?', 'wayuwalk.com'];
 /** every character the picture will use (the fonts are fetched for them first) */
-export const cardText = (t: WType, pair: Pair | null, title: string) => [t.name, t.line, t.said, t.seal, ...t.keys, ...CARD_WORDS, '#“”●○·님과 나', title, pair ? pair.with + pair.title + pair.text + pair.titles.join('') : ''].join('');
+export const cardText = (t: WType, pair: Pair | null, title: string) => [t.name, twist(t), t.said, t.seal, ...t.keys, ...CARD_WORDS, '#“”●○·님과 나', title, pair ? pair.with + pair.title + pair.text + pair.titles.join('') : ''].join('');
 /** break a line at spaces so that each part fits */
 function wrap(g: CanvasRenderingContext2D, text: string, width: number) {
   const out: string[] = []; let line = '';
@@ -135,7 +136,7 @@ export async function resultPicture(t: WType, answers: number[], pair: Pair | nu
   const art = pair && invite?.type ? await joined(invite.paint || answersOf(invite.type), invite.type, { a: answers, t }) : await single(answers, t);
   // web fonts arrive in slices of characters, and a canvas does not wait for a missing one: fetch just those it will use
   try { await Promise.all(['48px "Nanum Brush Script"', '48px "Gowun Batang"', '700 48px "Gowun Batang"'].map(f => document.fonts.load(f, text))); } catch { /* draw anyway */ }
-  const W = 1080, PH = Math.round(W * art.height / art.width), H = PH + 760, c = document.createElement('canvas'); c.width = W; c.height = H; const g = c.getContext('2d')!;
+  const W = 1080, PH = Math.round(W * art.height / art.width), H = PH + 860, c = document.createElement('canvas'); c.width = W; c.height = H; const g = c.getContext('2d')!;
   g.fillStyle = '#ebe3d1'; g.fillRect(0, 0, W, H); g.drawImage(art, 0, 0, W, PH);
   const ink = '#1b1820', ink2 = '#4a4552', mute = '#6d6676', seal = '#b3262b', L = 80;
   const batang = (px: number, bold = false) => `${bold ? '700 ' : ''}${px}px "Gowun Batang", serif`, brush = (px: number) => `${px}px "Nanum Brush Script", serif`;
@@ -149,13 +150,12 @@ export async function resultPicture(t: WType, answers: number[], pair: Pair | nu
   }
   let y = PH + 72; for (const l of lines) { y += px * .92; put(l, y, ink, brush(px)); }
   if (pair) {
-    y += 78; put(`“${t.said}”`, y, seal, batang(34, true));
-    y += 74; put(`${pair.with} 님과 나  ${stars(pair.tier)}`, y, mute, batang(28));
+    y += 78; put(`${t.no},`, y, ink2, batang(36)); y += 54; put(t.but, y, seal, batang(40, true));
+    y += 80; put(`${pair.with} 님과 나  ${stars(pair.tier)}`, y, mute, batang(28));
     y += 62; put(pair.title, y, ink, brush(64));
     y += 52; g.font = batang(29); for (const l of wrap(g, pair.text, W - L * 2).slice(0, 3)) { put(l, y, ink2, batang(29)); y += 42; }
   } else {
-    y += 84; put(t.line, y, ink2, batang(36));
-    y += 54; put(`“${t.said}”`, y, seal, batang(34, true));
+    y += 84; put(`${t.no},`, y, ink2, batang(38)); y += 60; put(t.but, y, seal, batang(44, true));
   }
   y += pair ? 62 : 118; put(CARD_WORDS[2], y, mute, batang(27)); g.textAlign = 'right'; g.fillText(CARD_WORDS[3], W - L, y); g.textAlign = 'left';
   // cut to just below the last line

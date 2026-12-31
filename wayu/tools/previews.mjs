@@ -10,9 +10,9 @@ const esc = s => s.replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, 
 for (let i = 0; i < 12; i++) {
   const f = new URL(`./og-data/t${i}.json`, import.meta.url).pathname; if (!existsSync(f)) { console.warn('missing', f); continue; }
   const t = JSON.parse(readFileSync(f, 'utf8'));
-  const title = `나는 「${t.name}」${irae(t.name)}. 너는?`, desc = `${t.line}. 쉬는 날의 여덟 장면으로 나는 어떻게 쉬는 사람인지 알아봐요.`;
-  // what a chat app shows under the title: the invitation itself
-  const card = '답할 때마다 산수화가 한 폭 그려져. 내 그림 옆에 네 그림도 이어 줘.';
+  const title = `나는 ${t.name}${irae(t.name)}`, desc = `${t.no}, ${t.but}. 쉬는 날의 여덟 장면으로 나는 어떻게 쉬는 사람인지 알아봐요.`;
+  // what a chat app shows under the title: what that odd name means, and the question back
+  const card = `${t.no}, ${t.but}… 너는?`;
   for (const dir of ['r', 'i', 't']) { mkdirSync(`${root}${dir}/${i}`, { recursive: true }); writeFileSync(`${root}${dir}/${i}/index.html`, `<!doctype html>
 <html lang="ko"><head><meta charset="utf-8">
 <title>${esc(title)} · 와유</title>
@@ -21,7 +21,7 @@ for (let i = 0; i < 12; i++) {
 <meta property="og:site_name" content="와유 臥遊">
 <meta property="og:title" content="${esc(title)}">
 <meta property="og:description" content="${esc(card)}">
-<meta property="og:image" content="${SITE}og/t${i}.jpg?v=4">
+<meta property="og:image" content="${SITE}og/t${i}.jpg?v=5">
 <meta property="og:image:width" content="1200"><meta property="og:image:height" content="630">
 <meta property="og:url" content="${SITE}${dir}/${i}/">
 <meta name="twitter:card" content="summary_large_image">
@@ -29,7 +29,7 @@ for (let i = 0; i < 12; i++) {
 <link rel="canonical" href="${SITE}types/">
 <script>if (/[?&]m=/.test(location.search)) location.replace('../../' + location.search);</script>
 </head><body style="background:#ebe3d1;font:17px/1.8 serif;max-width:640px;margin:40px auto;padding:0 18px">
-<h1>${esc(t.name)}</h1><p>${esc(t.line)} · ${esc(t.scene)}</p>
+<h1>${esc(t.name)}</h1><p>${esc(t.no)}, ${esc(t.but)} · ${esc(t.scene)}</p>
 <p><a href="../../types/#t${i}">이 유형 자세히 읽기</a> · <a href="../../">와유에서 내 유형 알아보기</a></p>
 </body></html>
 `); }

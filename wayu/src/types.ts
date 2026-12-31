@@ -7,48 +7,49 @@ import type { Act } from './walker';
 import { PAIRS } from './pairs';
 
 export type WType = {
-  /** name: a no-break space (\u00a0) keeps words together where a long name goes over two lines */
+  /** name: two letters that sound like something else, and who they are. no/but: "it is not that..., it is this": the
+   *  misreading waved off, then what it really means (said the way one tells a friend). seal: the two letters in hanja */
   /** nick: the noun the pair scenes call them by; said: what they are always saying; need: the rest that would do them good */
-  id: number; name: string; nick: string; seal: string; line: string; said: string; desc: string; need: string; keys: string[];
+  id: number; name: string; nick: string; seal: string; no: string; but: string; line: string; said: string; desc: string; need: string; keys: string[];
   season: Season; hour: number; weather: Weather; place: string; act: Act;
 };
 
 /** `place` is where the rest they need is found; resolved to coordinates by the game (pavilion names or a few named spots) */
 export const TYPES: WType[] = [
-  { id: 0, name: '쉬는 날 더 일찍 깨는 나그네', nick: '나그네', seal: '晨瀑', line: '알람은 껐는데 눈은 떠졌다', said: '벌써 일어났냐고? 응, 빨래도 돌렸어',
+  { id: 0, name: '조조 나그네', nick: '나그네', seal: '早朝', no: '삼국지 조조는 아니고', but: '쉬는 날에도 조조할인 시간에 눈떠', line: '알람은 껐는데 눈은 떠졌다', said: '벌써 일어났냐고? 응, 빨래도 돌렸어',
     desc: '출근하는 날엔 그렇게 힘들더니 쉬는 날엔 새벽에 눈이 번쩍 떠져요. 남들이 일어날 즈음이면 하루치 일을 다 해 놓고 뿌듯해하죠. 대신 저녁 아홉 시면 말수가 줄어요.',
     need: '할 일 없이 맞는 아침. 폭포 소리만 듣고 아무것도 시작하지 않기', keys: ['새벽형', '혼자 뿌듯', '아홉 시 방전'], season: 'spring', hour: 5.7, weather: 'clear', place: '폭포 정자', act: 'look' },
-  { id: 1, name: '밤 열한 시에 살아나는 은자', nick: '은자', seal: '月琴', line: '모두 잠들면 비로소 내 하루가 시작된다', said: '지금 자면 하루가 너무 아깝잖아',
+  { id: 1, name: '할증 은자', nick: '은자', seal: '割增', no: '돈 더 받는 건 아니고', but: '밤 11시부터 기운에 할증 붙어', line: '모두 잠들면 비로소 내 하루가 시작된다', said: '지금 자면 하루가 너무 아깝잖아',
     desc: '낮에는 조용하다가 다들 잠들 때쯤 눈이 맑아져요. 밤의 고요가 아까워서 조금만 더, 조금만 더 하다가 내일의 나에게 미안해지죠. 그래도 그 시간에 듣는 노래 한 곡이 하루를 버티게 해요.',
     need: '일찍 찾아온 밤. 달 뜬 호숫가에서 거문고 한 줄 듣고 제때 잠들기', keys: ['올빼미', '혼자만의 밤', '내일의 나 미안'], season: 'autumn', hour: 21.5, weather: 'clear', place: '호숫가 정자', act: 'zither' },
-  { id: 2, name: '눕는 데 진심인 한량', nick: '한량', seal: '花眠', line: '앉을 수 있으면 눕고, 누우면 잔다', said: '일단 좀 누워서 생각해 보자',
+  { id: 2, name: '대자 한량', nick: '한량', seal: '大字', no: '큰사람은 아니고', but: '집에 오면 큰대자로 뻗어', line: '앉을 수 있으면 눕고, 누우면 잔다', said: '일단 좀 누워서 생각해 보자',
     desc: '쉬는 재능만큼은 타고났어요. 침대에서 소파까지가 오늘의 외출이고, "이제 일어나야지"는 세 시간째 말만 하고 있죠. 그런데 곁에 있으면 이상하게 다들 어깨에 힘이 빠져요. 그것도 재주예요.',
     need: '죄책감 없는 낮잠. 꽃그늘에서 푹 자고 개운하게 일어나기', keys: ['눕기 고수', '느긋함', '세 시간째 일어나는 중'], season: 'spring', hour: 13, weather: 'clear', place: '꽃동산 정자', act: 'nap' },
-  { id: 3, name: '멍 때리다 하루 다 간 시인', nick: '시인', seal: '雲詩', line: '쉬긴 쉬었는데 뭘 했는지 기억이 없다', said: '미안, 방금 뭐라고 했어?',
+  { id: 3, name: '부재 시인', nick: '시인', seal: '不在', no: '어디 간 건 아니고', but: '몸은 여기 있는데 정신만 외출했어', line: '쉬긴 쉬었는데 뭘 했는지 기억이 없다', said: '미안, 방금 뭐라고 했어?',
     desc: '창밖을 잠깐 봤을 뿐인데 해가 졌어요. 몸은 여기 있어도 생각은 벌써 세 나라쯤 다녀왔죠. 엉뚱해 보여도 좋은 생각은 꼭 그 멍한 시간에 나와요. 잊어버리기 전에 적어 두기만 하면요.',
     need: '마음껏 멍 때려도 되는 곳. 구름바다 앞에서 아무 생각이나 흘려보내기', keys: ['딴생각', '상상력', '방금 뭐라고?'], season: 'summer', hour: 6.4, weather: 'mist', place: '북쪽 벼랑 정자', act: 'poem' },
-  { id: 4, name: '쉬는 날도 계획표 있는 선비', nick: '선비', seal: '竹風', line: '열한 시부터 한 시까지 휴식, 정각에 시작', said: '그럼 두 시부터 쉬면 되겠다',
+  { id: 4, name: '정각 선비', nick: '선비', seal: '正刻', no: '바쁜 건 아니고', but: '지금 1시\u00a058분이라 두\u00a0시 정각부터 쉬려고', line: '열한 시부터 한 시까지 휴식, 정각에 시작', said: '괜찮아, 비 올 때 갈 곳도 정해 뒀어',
     desc: '쉬는 것도 제대로 해야 마음이 편해요. 동선을 맞추고, 문 여는 시간을 확인하고, 비가 올 때 갈 곳까지 정해 두죠. 덕분에 곁에 있는 사람은 참 편한데, 가게가 임시휴업이면 마음도 잠깐 휴업해요.',
     need: '계획 없는 한나절. 대숲에 앉아 바람이 부는 대로 두기', keys: ['계획형 휴식', '꼼꼼함', '임시휴업에 약함'], season: 'summer', hour: 15, weather: 'cloudy', place: '대숲', act: 'book' },
-  { id: 5, name: '수다로 충전하는 이야기꾼', nick: '이야기꾼', seal: '霞茶', line: '집에서 쉬면 오히려 더 피곤하다', said: '나와, 딱 차 한 잔만',
+  { id: 5, name: '서론 이야기꾼', nick: '이야기꾼', seal: '序論', no: '논문 쓰는 건 아니고', but: '두\u00a0시간째 수다가 아직 서론이야', line: '집에서 쉬면 오히려 더 피곤하다', said: '나와, 딱 차 한 잔만',
     desc: '혼자 누워 있으면 기운이 빠져요. 얼굴을 보고 밀린 이야기를 쏟아 내야 비로소 쉰 것 같죠. "딱 한 잔만"으로 시작해 막차 시간을 확인하게 만드는 사람이지만, 헤어질 땐 모두 웃고 있어요.',
     need: '말이 없어도 편한 시간. 노을 앞에 나란히 앉아 차 한 잔', keys: ['사람 충전', '딱 한 잔만', '정이 많음'], season: 'autumn', hour: 18.2, weather: 'clear', place: '서쪽 벼랑 정자', act: 'tea' },
-  { id: 6, name: '나가자마자 집\u00a0가고픈 주인장', nick: '주인장', seal: '梅雪', line: '집에 있어도 집에 가고 싶다', said: '나 지금 집. 앞으로도 집',
+  { id: 6, name: '자가 주인장', nick: '주인장', seal: '自家', no: '집을 산 건 아니고', but: '집에서 안 나가', line: '집에 있어도 집에 가고 싶다', said: '나 지금 집. 앞으로도 집',
     desc: '신발을 신는 순간부터 돌아올 생각을 해요. 집에는 좋아하는 담요와 컵, 몸에 딱 맞는 자리가 다 있으니까요. 나가기까지가 어렵지 막상 나가면 제일 잘 놀아서, 친구들은 조금 억울해해요.',
     need: '내 집 같은 바깥. 눈 내린 초당에서 따뜻한 차 앞에 앉기', keys: ['집이 최고', '담요 한 장', '나가면 잘 놂'], season: 'winter', hour: 10, weather: 'snow', place: '초당', act: 'tea' },
-  { id: 7, name: '약속 취소되면 신나는 서생', nick: '서생', seal: '雨書', line: '답장은 “아쉽다”, 마음은 만세', said: '아 정말? 너무 아쉽다. 다음에 꼭 보자!',
+  { id: 7, name: '우천 서생', nick: '서생', seal: '雨天', no: '비 온다는 건 아니고', but: '약속 날 우천 취소만 기다려', line: '답장은 “아쉽다”, 마음은 만세', said: '아 정말? 너무 아쉽다. 다음에 꼭 보자!',
     desc: '약속을 잡을 땐 진심이었어요. 그런데 날이 다가올수록 비가 왔으면 좋겠죠. 취소 연락을 받으면 아쉬운 얼굴로 잠옷을 다시 입어요. 사람이 싫은 게 아니라 혼자 있는 시간이 꼭 필요한 거예요. 만나면 누구보다 다정하니까요.',
     need: '아무 약속 없는 비 오는 날. 언덕 정자에서 빗소리 들으며 책 읽기', keys: ['속으로 만세', '혼자 충전', '만나면 다정'], season: 'summer', hour: 14, weather: 'rain', place: '언덕 정자', act: 'book' },
-  { id: 8, name: '쉬러 가서 이만\u00a0보 걷는 유람객', nick: '유람객', seal: '楓遊', line: '쉬러 왔는데 왜 다리가 아프지', said: '온 김에 저기까지만 가 보자',
+  { id: 8, name: '만보 유람객', nick: '유람객', seal: '漫步', no: '운동하는 건 아니고', but: '쉬러 가서 이만\u00a0보 걸었어', line: '쉬러 왔는데 왜 다리가 아프지', said: '온 김에 저기까지만 가 보자',
     desc: '쉬는 날일수록 밖으로 나가요. "온 김에"가 입에 붙어서, 카페 하나 가려다 동네를 한 바퀴 돌죠. 월요일에 제일 피곤한 사람이지만 이야깃거리도 제일 많아요. 같이 간 친구의 발은 조금 걱정해 주세요.',
     need: '걷다가 멈추는 연습. 들꽃 들판에 앉아 지나온 길 바라보기', keys: ['온 김에', '호기심', '월요일 방전'], season: 'autumn', hour: 11, weather: 'clear', place: '들꽃 들판', act: 'look' },
-  { id: 9, name: '쉬는 날 잠수 타는 어부', nick: '어부', seal: '舟霧', line: '안 읽은 메시지 37개, 마음은 잔잔', said: '미안, 이제 봤어',
+  { id: 9, name: '잠잠 어부', nick: '어부', seal: '潛潛', no: '자는 건 아니고', but: '단톡방에서만 잠잠해', line: '안 읽은 메시지 37개, 마음은 잔잔', said: '미안, 이제 봤어',
     desc: '쉬는 날엔 휴대폰도 같이 쉬어요. 알림은 쌓이는데 마음은 호수처럼 잔잔하죠. "이제 봤어"는 절반만 사실이지만, 누가 미운 게 아니라 숨을 고르는 중이에요. 물 위로 올라오면 아무 일 없었다는 듯 다정해요.',
     need: '아무도 찾지 않는 아침. 물안개 낀 나루에서 배에 몸 맡기기', keys: ['연락 두절', '잔잔함', '이제 봤어'], season: 'spring', hour: 7, weather: 'mist', place: '나루', act: 'look' },
-  { id: 10, name: '하나만 더 보다 해 뜬 몽상가', nick: '몽상가', seal: '螢夢', line: '쉬려고 켠 영상이 벌써 서른 개째', said: '이것만 보고 진짜 잘게',
+  { id: 10, name: '일편 몽상가', nick: '몽상가', seal: '一篇', no: '일편단심은 아니고', but: '딱 한\u00a0편만 더 보다 해\u00a0떴어', line: '쉬려고 켠 영상이 벌써 서른 개째', said: '이것만 보고 진짜 잘게',
     desc: '짧은 영상 하나로 시작했는데 어느새 남의 집 고양이 이름까지 알게 됐어요. 작은 빛을 따라가다 보면 시간이 훌쩍 가죠. 재미있는 걸 제일 먼저 찾아 보내 주는 사람이라, 친구들의 대화방은 덕분에 심심할 틈이 없어요.',
     need: '화면 대신 반딧불. 여름밤 나무다리에서 작은 빛 세어 보기', keys: ['하나만 더', '재미 배달', '충전기 필수'], season: 'summer', hour: 21.8, weather: 'clear', place: '나무다리', act: 'look' },
-  { id: 11, name: '쉬는 법을 까먹은 고수', nick: '고수', seal: '雪松', line: '쉬고 있는데 왜 불안하지', said: '괜찮아, 이것만 하고 쉴게',
+  { id: 11, name: '무휴 고수', nick: '고수', seal: '無休', no: '무술 고수는 아니고', but: '쉬는 날에도 연중무휴야', line: '쉬고 있는데 왜 불안하지', said: '괜찮아, 이것만 하고 쉴게',
     desc: '가만히 있으면 뭔가 빠뜨린 것 같아요. 쉬는 날에도 괜히 메일을 열어 보고, 남의 일까지 슬쩍 챙기죠. 다들 이 사람에게 기대는데 정작 본인은 "이것만 하고"를 입에 달고 살아요. 오늘은 누가 먼저 챙겨 줄 차례예요.',
     need: '아무것도 안 해도 괜찮은 오후. 눈 덮인 천년송 아래 가만히 서 있기', keys: ['이것만 하고', '듬직함', '쉬면 불안'], season: 'winter', hour: 16, weather: 'snow', place: '천년송', act: 'poem' },
 ];
@@ -118,6 +119,8 @@ const byTier = (a: WType, sign: number) => TYPES.filter(b => b.id !== a.id).sort
 export const bestWith = (a: WType) => byTier(a, -1).slice(0, 2);
 export const farFrom = (a: WType) => byTier(a, 1)[0];
 /** 이래 / 래 after a name ("나는 「…」이래") */
+/** "비 온다는 건 아니고, 약속 날 우천 취소만 기다려" */
+export const twist = (t: WType) => `${t.no}, ${t.but}`;
 export const irae = (w: string) => { const c = w.charCodeAt(w.length - 1) - 0xac00; return c >= 0 && c < 11172 && c % 28 ? '이래' : '래'; };
 
 // ------------------------------------------------------------ nicknames: two words from fixed lists, so nothing unkind can be made

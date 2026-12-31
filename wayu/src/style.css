@@ -398,3 +398,10 @@ kbd{font-family:var(--f-body);font-size:11px;color:var(--ink);background:var(--p
 .tHero:has(.inviteArt:not([hidden])){gap:10px;padding-top:14px}
 .qbox h2,.opts button{word-break:keep-all}
 @media (max-height:520px){.rcard .rbtns .go{font-size:22px;padding:6px 18px 4px}.rcard .rbtns .go2{font-size:19px}}
+.rt p{line-height:1.5;word-break:keep-all;font-size:16px}.rt p b{display:block;color:var(--seal);font-size:19px;line-height:1.4}
+.said{color:var(--ink2);font-weight:400}
+.invite em{display:block;font-style:normal;font-size:15px;line-height:1.5;color:var(--seal);word-break:keep-all;text-wrap:balance}.invite em:empty{display:none}
+/* my name and what it means show under the painting before any scrolling */
+@media (max-width:859px) and (orientation:portrait){#resArt:not(.two){width:min(100%,37dvh)}}
+@media (max-width:859px) and (max-height:700px) and (orientation:portrait){#resArt:not(.two){width:min(100%,30dvh)}}
+.rt p b{text-wrap:balance}

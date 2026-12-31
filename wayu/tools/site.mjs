@@ -50,7 +50,7 @@ const pages = [];   // for the sitemap
 
 // ---- what to read next, at the foot of a page: [title, a line, picture]
 const READ = {
-  '/places/': ['고원 안내', '안내도와 이름 붙은 열세 곳', '/places/bridge.jpg'], '/types/': ['나는 어떻게 쉬는 사람일까', '열두 쉼 유형과 벗과의 궁합', '/og/t3.jpg?v=4'], '/guide/': ['즐기는 법', '걷고, 앉고, 벗을 부르는 법', '/places/ferry.jpg'],
+  '/places/': ['고원 안내', '안내도와 이름 붙은 열세 곳', '/places/bridge.jpg'], '/types/': ['나는 어떻게 쉬는 사람일까', '열두 쉼 유형과 벗과의 궁합', '/og/t3.jpg?v=5'], '/guide/': ['즐기는 법', '걷고, 앉고, 벗을 부르는 법', '/places/ferry.jpg'],
   '/sijo/spring/': ['봄의 시조', '꽃과 달, 새벽 종달새', '/home/spring.jpg'], '/sijo/summer/': ['여름의 시조', '초당의 한가로움과 맑은 물', '/home/summer.jpg'], '/sijo/autumn/': ['가을의 시조', '빈 배와 달빛', '/home/autumn.jpg'], '/sijo/winter/': ['겨울의 시조', '눈 속의 소나무', '/home/winter.jpg'], '/sijo/any/': ['사철의 시조', '어느 계절에나 어울리는 노래', '/places/pine.jpg'],
   '/story/wayu/': ['누워서 노니는 산수', '와유라는 이름의 유래', '/places/north.jpg'], '/story/sansuhwa/': ['산수화를 보는 법', '천천히 걸어 들어가는 그림', '/places/falls.jpg'], '/story/jeongja/': ['정자에 앉아 노는 법', '시와 차, 거문고', '/places/lakeside.jpg'], '/story/meokgeori/': ['길에서 만나는 먹거리', '화전부터 군밤까지', '/places/field.jpg'], '/story/notes/': ['와유를 만들며', '목표도 점수도 없는 까닭', '/places/hut.jpg'],
 };
@@ -139,14 +139,14 @@ ${readOn(path)}
   mkdirSync(dir, { recursive: true }); writeFileSync(dir + 'index.html', html);
 }
 const P = paras => paras.map(t => `<p>${esc(t)}</p>`).join('\n');
-const typeCard = t => `<li><a href="/types/#t${t.id}"><img src="/og/t${t.id}.jpg?v=4" alt="${esc(t.name)}의 풍경" loading="lazy" width="1200" height="630"><b>${esc(t.name)}</b><span>${esc(t.line)}</span><span class="mute">${esc(sceneLine(t))}</span></a></li>`;
+const typeCard = t => `<li><a href="/types/#t${t.id}"><img src="/og/t${t.id}.jpg?v=5" alt="${esc(t.name)}의 풍경" loading="lazy" width="1200" height="630"><b>${esc(t.name)}</b><span>${esc(t.no)}, ${esc(t.but)}</span><span class="mute">${esc(sceneLine(t))}</span></a></li>`;
 
 // ---- 쉼 유형: one page for each, and an index
-page('/types/', '나는 어떻게 쉬는 사람일까? 쉼 유형 12가지 · 와유', '약속이 취소되면 신나는 서생부터 쉬는 법을 까먹은 고수까지, 와유의 쉼 유형 열두 가지를 소개해요. 쉬는 날의 버릇, 필요한 쉼의 풍경, 벗과의 궁합을 읽어 보세요.', `
+page('/types/', '나는 어떻게 쉬는 사람일까? 쉼 유형 12가지 · 와유', '우천 취소만 기다리는 우천 서생부터 쉬는 날에도 연중무휴인 무휴 고수까지, 와유의 쉼 유형 열두 가지를 소개해요. 쉬는 날의 버릇, 필요한 쉼의 풍경, 벗과의 궁합을 읽어 보세요.', `
 <h1>나는 어떻게 쉬는 사람일까</h1>
 <p class="lead">분명히 쉬었는데 왜 더 피곤할까요? 사람마다 쉬는 방식이 다르고, 필요한 쉼도 다르기 때문인지 몰라요.</p>
 <p>누구는 약속이 취소되면 속으로 만세를 부르고, 누구는 바로 다른 친구에게 전화해요. 누구는 쉬러 가서 이만 보를 걷고, 누구는 가만히 있으면 오히려 불안해져요. 와유의 쉼 유형은 쉬는 날의 여덟 장면으로 이런 버릇을 알아보고, 열두 나그네 가운데 하나로 그려 주는 놀이예요. 정답이 있는 시험도, 심리 검사도 아니에요.</p>
-<p>결과에는 그 사람에게 필요한 쉼의 풍경이 하나씩 딸려 있어요. 밤늦게까지 영상을 보는 몽상가에게는 화면 대신 반딧불이 떠다니는 나무다리를, 쉬는 법을 까먹은 고수에게는 눈 덮인 소나무 아래를 권해요. 그 풍경은 와유의 고원에서 직접 걸어 볼 수 있어요.</p>
+<p>결과에는 그 사람에게 필요한 쉼의 풍경이 하나씩 딸려 있어요. 밤늦게까지 영상을 보는 몽상가에게는 화면 대신 반딧불이 떠다니는 나무다리를, 쉬는 날에도 연중무휴인 고수에게는 눈 덮인 소나무 아래를 권해요. 그 풍경은 와유의 고원에서 직접 걸어 볼 수 있어요.</p>
 <figure class="hero"><img src="/home/scroll.jpg" alt="아침 정자에서 거문고를 타는 사람과 눈 내리는 달밤에 누운 사람이 한 폭으로 이어진 산수화" width="1184" height="800" loading="lazy"></figure>
 <h2>답할 때마다 그려지는 산수화</h2>
 <p>테스트는 빈 한지 한 장에서 시작해요. 답을 하나 고를 때마다 해나 달이 뜨고, 비가 오거나 안개가 끼고, 나무와 집과 짐승이 하나씩 그려져요. 여덟 번째 답을 고르면 그림 속에 내가 앉아요. 답을 고르는 방법이 65,536가지라서, 유형이 같아도 그림은 사람마다 달라요.</p>
@@ -155,9 +155,10 @@ page('/types/', '나는 어떻게 쉬는 사람일까? 쉼 유형 12가지 · �
 <ul class="toc">${TYPES.map(t => `<li><a href="#t${t.id}">${esc(t.name)}</a></li>`).join('')}</ul>
 ${TYPES.map((t, i) => { const near = bestWith(t), far = farFrom(t); return `<section id="t${i}">
 <h2>${esc(t.name)} <span class="seal">${t.seal}</span></h2>
-<p class="lead">${esc(t.line)}</p>
+<p class="lead">${esc(t.no)}, <b>${esc(t.but)}</b></p>
+<p>${esc(t.line)}.</p>
 <p class="poem">“${esc(t.said)}”</p>
-<figure class="hero"><img src="/og/t${i}.jpg?v=4" alt="${esc(t.name)}이 그린 산수화" width="1200" height="630" loading="lazy"></figure>
+<figure class="hero"><img src="/og/t${i}.jpg?v=5" alt="${esc(t.name)}이 그린 산수화" width="1200" height="630" loading="lazy"></figure>
 <p>${esc(t.desc)}</p>
 <p>${esc(TYPE_MORE[i].day)}</p>
 <p>${esc(TYPE_MORE[i].friends)}</p>
