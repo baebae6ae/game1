@@ -1,0 +1,478 @@
+--- a/wayu/src/flora.ts	2026-12-31 06:47:01.773490133 +0000
++++ b/wayu/src/flora.ts	2027-01-01 08:20:54.536546249 +0000
+@@ -81,12 +81,13 @@
+   flowers(flB, FIELD.x, FIELD.z, FIELD.r, Math.round(3000 * density));
+   for (let i = 0; i < 900 * density; i++) { const p = pick(PATHS), j = 1 + Math.floor(rnd() * (p.length - 1)), t = rnd(), [ax, az] = p[j - 1], [bx, bz] = p[j], side = rnd() < .5 ? -1 : 1, L = Math.hypot(bx - ax, bz - az) || 1; const x = ax + (bx - ax) * t - (bz - az) / L * side * rr(1.8, 3), z = az + (bz - az) * t + (bx - ax) / L * side * rr(1.8, 3); if (!walkable(x, z) || pathD(x, z) < 1.4) continue; put(pick(rnd() < .5 ? flA : flB), x, z, rr(.8, 1.1), rr(.7, 1)); }
+   // grass and shrubs across the meadows
+-  for (let i = 0; i < 6000 * density; i++) {
++  for (let i = 0; i < 34000 * density; i++) {
+     const a = rnd() * TAU, r = Math.sqrt(rnd()) * 165, x = Math.cos(a) * r, z = Math.sin(a) * r;
+     if (!walkable(x, z) || pathD(x, z) < 1.3 || nearPav(x, z, 3.4) || near(x, z, rx(BRIDGE.z), BRIDGE.z, 1.5)) continue;
++    if (fbm(x * .16 + 11, z * .16 - 4) < .02 + rnd() * .22 - .16 * (pathD(x, z) < 2.4 ? 1 : 0)) continue;   // in drifts, and along the path's edges
+     const meadow = near(x, z, MEADOW.x, MEADOW.z, 16);
+-    if (rnd() < .07 && !meadow) put(pick(shrub), x, z, rr(1.6, 2.6), rr(1, 1.6));
+-    else put(pick(grass), x, z, rr(.7, 1.2) * (meadow ? 1.2 : 1), rr(.6, 1.1) * (meadow ? 1.25 : 1));
++    if (rnd() < .018 && !meadow) put(pick(shrub), x, z, rr(1.6, 2.6), rr(1, 1.6));
++    else put(pick(grass), x, z, rr(.8, 1.5), rr(.35, .68));
+   }
+   // reeds at the water's edge, lotus in the lake's shallows
+   for (let i = 0; i < 4000 * density; i++) {
+--- a/wayu/src/main.ts	2027-01-01 08:09:17.887977021 +0000
++++ b/wayu/src/main.ts	2027-01-01 08:16:36.771960387 +0000
+@@ -558,7 +558,7 @@
+   fx.target.petals = season === 'spring' && weather !== 'rain' ? .55 : 0; fx.target.leaves = season === 'autumn' && weather !== 'snow' ? .45 : 0;
+   fx.target.flies = season === 'summer' && weather !== 'rain' ? nightK : 0;
+   fx.update(camera.position, dt, sky.st.fog, sky.fog.far, L);
+-  post.mat.uniforms.uNight.value = nightK; post.mat.uniforms.uLine.value = [.6, 1, 1.35][save.line] ?? 1; post.mat.uniforms.uInkNear.value = [.18, .4, .62][save.line] ?? .4; post.mat.uniforms.uInkFar.value = [.55, .85, 1][save.line] ?? .85; post.mat.uniforms.uPaint.value = [.5, .8, 1][save.line] ?? .8; post.mat.uniforms.uFade.value = nap ? .12 * Math.min(1, actT / 3) : 0;
++  { const pu = post.mat.uniforms; pu.uNight.value = nightK; pu.uLine.value = [.45, 1, 1.3][save.line] ?? 1; pu.uTint.value = [0, 1, 2][save.line] ?? 1; pu.uFade.value = nap ? .12 * Math.min(1, actT / 3) : 0; }
+ 
+   // ---- creatures, food
+   let ev: string[] = []; guard(() => { ev = life.update(dt, tNow, p, walking && walker.s.running, nightK, weather !== 'rain' && weather !== 'snow', season); });
+--- a/wayu/src/paint.ts	2026-12-31 06:47:01.773490133 +0000
++++ b/wayu/src/paint.ts	2027-01-01 08:20:54.536368704 +0000
+@@ -21,7 +21,7 @@
+   const [c, g] = canvas(1024, 1024); srand(9);
+   g.fillStyle = '#f2ede2'; g.fillRect(0, 0, 1024, 1024);
+   for (let i = 0; i < 260; i++) {
+-    const y = rnd() * 1024, x = rnd() * 1024, l = 40 + rnd() * 240; g.strokeStyle = `rgba(50,44,40,${.025 + rnd() * .06})`; g.lineWidth = 1 + rnd() * 6;
++    const y = rnd() * 1024, x = rnd() * 1024, l = 40 + rnd() * 240; g.strokeStyle = `rgba(50,44,40,${.012 + rnd() * .022})`; g.lineWidth = 1 + rnd() * 6;
+     g.beginPath(); g.moveTo(x, y); g.quadraticCurveTo(x + l / 2, y + rr(-8, 8), x + l, y + rr(-5, 5)); g.stroke();
+   }
+   for (let i = 0; i < 2400; i++) { g.fillStyle = `rgba(50,44,40,${rnd() * .1})`; g.fillRect(rnd() * 1024, rnd() * 1024, 2, 2); }
+@@ -167,20 +167,22 @@
+ }
+ /** a grass tuft: thin ink blades, with 억새 plumes in autumn and flowers in spring/summer */
+ export function grassArt(seed: number, season: Season) {
+-  const [c, g] = canvas(128, 128); srand(seed); g.lineCap = 'round';
+-  const col = season === 'spring' ? '100,140,80' : season === 'summer' ? '50,90,56' : season === 'autumn' ? '150,120,70' : '150,140,120';
+-  const n = season === 'winter' ? 9 : 18;
++  const [c, g] = canvas(192, 128); srand(seed); g.lineCap = 'round';
++  const P = +(new URLSearchParams(location.search).get('pal') || 1);
++  const C: Record<string, string[]> = P === 2 ? { spring: ['#5f8f45', '#7dab4e', '#a3c65e', '#cfdc7c'], summer: ['#3f7844', '#5b944c', '#82b054', '#b4cd68'], autumn: ['#a87838', '#c8984a', '#dfb866', '#efd68c'], winter: ['#a59a82', '#b8ad95', '#cfc6b0', '#e2dccb'] }
++    : P === 3 ? { spring: ['#5b5f5c', '#7b7f7a', '#9d9f97', '#bdbdb2'], summer: ['#4c514f', '#6c716c', '#90938b', '#b4b5aa'], autumn: ['#6a6258', '#8b8273', '#aca391', '#cac2b0'], winter: ['#8a857b', '#a39e93', '#bcb7ab', '#d4d0c5'] }
++    : { spring: ['#7f9c6c', '#9ab47e', '#b6c894', '#d6dcae'], summer: ['#64896a', '#82a47c', '#a3bd92', '#c9d5ac'], autumn: ['#b28a56', '#cba56c', '#dfc08a', '#ecd9ae'], winter: ['#a59a82', '#b8ad95', '#cfc6b0', '#e2dccb'] };
++  const cols = C[season], n = season === 'winter' ? 26 : 84;
+   for (let i = 0; i < n; i++) {
+-    const x = 30 + rnd() * 68, h = 40 + rnd() * 70, b = rr(-24, 24);
+-    g.strokeStyle = `rgba(${col},${.6 + rnd() * .4})`; g.lineWidth = 1.5 + rnd() * 2;
+-    g.beginPath(); g.moveTo(x, 128); g.quadraticCurveTo(x + b * .3, 128 - h * .6, x + b, 128 - h); g.stroke();
+-    if (season === 'autumn' && rnd() < .3) { g.strokeStyle = 'rgba(236,228,210,.9)'; g.lineWidth = 4; g.beginPath(); g.moveTo(x + b, 128 - h); g.quadraticCurveTo(x + b * 1.3, 128 - h - 12, x + b * 1.6, 128 - h - 4); g.stroke(); }
++    const q = i / n, x = 96 + (rnd() + rnd() - 1) * 84, mid = 1 - Math.abs(x - 96) / 96, h = (26 + rnd() * 74) * (.35 + mid * .75) * (1 - q * .25), b = (x - 96) * .22 + rr(-10, 10), w = 1.6 + rnd() * 2.2;
++    g.fillStyle = cols[Math.min(3, Math.floor(q * 3.2 + rnd() * 1.1))];
++    g.beginPath(); g.moveTo(x - w, 128); g.quadraticCurveTo(x + b * .25 - w * .7, 128 - h * .6, x + b, 128 - h); g.quadraticCurveTo(x + b * .25 + w * .7, 128 - h * .55, x + w, 128); g.fill();
+   }
+   if (season === 'spring' || season === 'summer') {
+-    const fl = season === 'spring' ? ['#d9708c', '#f0e6d0', '#e9b44c'] : ['#7d6bb0', '#f0e6d0', '#c94a3c'];
+-    for (let i = 0; i < 4; i++) { if (rnd() < .4) continue; const x = 36 + rnd() * 56, y = 40 + rnd() * 50; g.fillStyle = fl[Math.floor(rnd() * 3)]; for (let k = 0; k < 5; k++) { const a = k / 5 * TAU; g.beginPath(); g.arc(x + Math.cos(a) * 3.5, y + Math.sin(a) * 3.5, 3, 0, TAU); g.fill(); } }
++    const fl = P === 3 ? ['#c94a4a', '#f4f0e6', '#c94a4a'] : season === 'spring' ? ['#e2849c', '#fbf3e2', '#efc25e'] : ['#8f7fc2', '#fbf3e2', '#dc6a58'];
++    if (rnd() < (P === 3 ? .3 : .75)) for (let i = 0; i < 5; i++) { const x = 52 + rnd() * 88, y = 34 + rnd() * 44; g.fillStyle = fl[Math.floor(rnd() * 3)]; for (let k = 0; k < 5; k++) { const a = k / 5 * TAU; g.beginPath(); g.arc(x + Math.cos(a) * 3.4, y + Math.sin(a) * 3, 2.7, 0, TAU); g.fill(); } }
+   }
+-  if (season === 'winter') { g.fillStyle = 'rgba(250,250,248,.95)'; g.beginPath(); g.ellipse(64, 124, 44, 8, 0, 0, TAU); g.fill(); }
++  if (season === 'winter') { g.fillStyle = 'rgba(250,250,248,.95)'; g.beginPath(); g.ellipse(96, 124, 60, 8, 0, 0, TAU); g.fill(); }
+   return c;
+ }
+ /** a low shrub (진달래 in spring) */
+--- a/wayu/src/post.ts	2027-01-01 08:09:17.887977021 +0000
++++ b/wayu/src/post.ts	2027-01-01 08:24:50.896096932 +0000
+@@ -1,9 +1,11 @@
+-// The brush pass: the scene is drawn to a texture, then redrawn as ink on hanji.
+-// Depth edges become wobbling ink lines that thin out with distance, colour is washed toward 담채 (light tint),
+-// and the paper's own grain and a soft vignette sit over everything.
++// The brush pass: the scene is drawn to a texture, then laid down again as light colour (담채) on hanji.
++// Pigment is treated as what it is, something thin over bright paper: pale things are bare paper, dark things are more
++// pigment, far things are thinner. A fine soft line, in a deeper tone of the shape's own colour, goes round what is near
++// and fades out with distance; nothing far away is outlined.
+ import * as THREE from 'three';
+ import { paperArt } from './paint';
+ import { tex } from './mats';
++import { PAL } from './world';
+ 
+ export function buildPost(renderer: THREE.WebGLRenderer, samples = 4) {
+   const depthTexture = new THREE.DepthTexture(1, 1); depthTexture.type = THREE.UnsignedIntType;
+@@ -13,95 +15,46 @@
+   const mat = new THREE.ShaderMaterial({
+     uniforms: {
+       tCol: { value: rt.texture }, tDep: { value: depthTexture }, tPaper: { value: paper }, uRes: { value: new THREE.Vector2(1, 1) },
+-      uNear: { value: .1 }, uFar: { value: 2000 }, uInk: { value: new THREE.Color(0x1b1820) }, uLine: { value: 1 }, uWash: { value: .45 }, uNight: { value: 0 }, uFade: { value: 0 }, uInkNear: { value: .4 }, uInkFar: { value: .85 }, uPaint: { value: .8 },
++      uNear: { value: .1 }, uFar: { value: 2000 }, uLine: { value: 1 }, uTint: { value: 1 }, uNight: { value: 0 }, uFade: { value: 0 }, uLift: { value: [0, .3, .24, .5][PAL] }, uPg: { value: [0, .78, 1.02, 1.1][PAL] }, uSt: { value: [0, 1.15, 1.25, .16][PAL] }, uRed: { value: PAL === 3 ? 1 : 0 }, uPap: { value: new THREE.Vector3(...([[], [.985, .972, .935], [.985, .975, .93], [.972, .962, .935]][PAL] as [number, number, number])) },
+     },
+     vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0., 1.); }',
+     fragmentShader: `
+-      uniform sampler2D tCol, tDep, tPaper; uniform vec2 uRes; uniform float uNear, uFar, uLine, uWash, uNight, uFade, uInkNear, uInkFar, uPaint; uniform vec3 uInk; varying vec2 vUv;
++      uniform sampler2D tCol, tDep, tPaper; uniform vec2 uRes; uniform float uNear, uFar, uLine, uTint, uNight, uFade, uLift, uPg, uSt, uRed; uniform vec3 uPap; varying vec2 vUv;
+       float lin(vec2 uv) { float d = texture2D(tDep, uv).r; return uNear * uFar / (uFar - d * (uFar - uNear)); }
+-      vec3 toS(vec3 c) { return mix(c * 12.92, 1.055 * pow(c, vec3(1. / 2.4)) - .055, step(.0031308, c)); }
++      vec3 toS(vec3 c) { c = clamp(c, 0., 1.); return mix(c * 12.92, 1.055 * pow(c, vec3(1. / 2.4)) - .055, step(.0031308, c)); }
+       void main() {
+-        vec2 px = 1. / uRes;
+-        vec3 pap = texture2D(tPaper, vUv * uRes / 640.).rgb;
+-        // the brush wobbles: sample through a small paper-driven offset
+-        vec2 wob = (texture2D(tPaper, vUv * uRes / 900. + .3).rg - .5) * px * 1.4;
+-        vec2 uv = vUv + wob;
+-        float d = lin(uv);
+-        float farK0 = smoothstep(30., 240., d);
+-        // the brush's pressure changes along a stroke: lines are thicker near, thinner and broken far off
+-        float pres = texture2D(tPaper, vUv * uRes / 260. + .61).b;
+-        float w0 = mix(1.3, 1., farK0) * (.85 + .3 * pres);
+-        // where the depth is busy at the scale of a stroke (grass, reeds, twigs) the brush stays fine, so a field does
+-        // not fill up with ink; a single big shape (a rock, a body, a roof) gets the full, pressed line
+-        // busy means shapes on both sides (a field of stalks), not one outline: the lesser of the two sides counts
+-        float S0 = uRes.y / 900. * 5.;
+-        float b1 = lin(uv + vec2(px.x * S0, 0.)), b2 = lin(uv - vec2(px.x * S0, 0.)), b3 = lin(uv + vec2(0., px.y * S0)), b4 = lin(uv - vec2(0., px.y * S0));
+-        float busy = smoothstep(.05, .3, max(min(abs(b1 - d), abs(b2 - d)), min(abs(b3 - d), abs(b4 - d))) / max(d, .5));
+-        float w = mix(w0, 1., busy);
+-        float dl = lin(uv - vec2(px.x * w, 0.)), dr = lin(uv + vec2(px.x * w, 0.)), du = lin(uv + vec2(0., px.y * w)), dd = lin(uv - vec2(0., px.y * w));
+-        float g = (abs(dl - d) + abs(dr - d) + abs(du - d) + abs(dd - d)) / max(d, .5);
+-        // crease lines (second difference) catch folds as well as silhouettes
+-        float cr = abs(dl + dr - 2. * d) / max(d, .5) + abs(du + dd - 2. * d) / max(d, .5);
+-        float edge = smoothstep(.06, .22, g * .7 + cr * .5 * (1. - busy)) * (1. - smoothstep(40., 260., d)) * step(d, uFar * .4) * (1. - busy * .45);
+-        edge *= .55 + .45 * smoothstep(.35, .75, pap.r + (pap.g - .5) * 2.);   // dry-brush breaks
+-        // the brush outline: one pressed stroke around each shape, laid outside its silhouette only. A pixel takes ink
+-        // when something clearly nearer lies within the brush's reach, so a thin thing is ringed once, never twice.
+-        // The reach swells and thins along the stroke like a brush's pressure, is broad near and fine far off, and
+-        // stays fine where the depth is busy (grass, reeds) so a field does not fill up with ink.
+-        float S = uRes.y / 900.;
+-        float rMax = 6.5 * S * mix(.55, 1.15, uPaint) * (.75 + .5 * pres);
+-        float outl = 0., nd = 1e5;
++        vec2 px = 1. / uRes; float S = uRes.y / 900.;
++        vec3 pap = texture2D(tPaper, vUv * uRes / (760. * S)).rgb;
++        vec3 slow = texture2D(tPaper, vUv * vec2(uRes.x / uRes.y, 1.) * .55 + .3).rgb;      // broad unevenness, as of water on paper
++        vec2 uv = vUv + (slow.rg - .5) * px * S * 1.2;
++        float d = lin(uv), sky = step(uFar * .4, d), farK = smoothstep(25., 210., d) * (1. - sky);
++        // ---- the line
++        float pres = .7 + .6 * smoothstep(.3, .7, slow.b), R = S * mix(1.7, 1., smoothstep(8., 60., d)) * pres, sum = 0., nd = d, both = 0.; vec2 no = vec2(0.);
+         for (int i = 0; i < 8; i++) {
+-          float a = float(i) * .7854 + pres * 1.7;
+-          vec2 o = vec2(cos(a), sin(a)) * px;
+-          for (int k = 1; k <= 2; k++) {
+-            float r = rMax * float(k) * .5;
+-            float dn = lin(uv + o * r);
+-            // how far the brush reaches is set by the nearer shape's own distance: broad near, fine far off
+-            float reachN = rMax * mix(1., .3, smoothstep(25., 220., dn)) * (1. - busy * .8);
+-            float hit = smoothstep(.025, .09, (d - dn) / max(dn, .5)) * step(dn, uFar * .4) * (1. - smoothstep(reachN * .75, reachN * 1.05, r)) * (1. - float(k - 1) * .15);
+-            if (hit > outl) { outl = hit; nd = dn; }
+-          }
++          float a = float(i) * .7854 + .39; vec2 o = vec2(cos(a), sin(a)) * px;
++          float dn = lin(uv + o * R), d2 = lin(uv - o * R * 2.5), d3 = lin(uv + o * R * 2.5);
++          float h = smoothstep(.025, .11, (d - dn) / max(dn, .5)); sum += h; if (dn < nd) { nd = dn; no = o * R; }
++          both += smoothstep(.02, .1, (d - d2) / max(d2, .5)) * smoothstep(.02, .1, (d - d3) / max(d3, .5));
+         }
+-        outl *= (1. - smoothstep(60., 300., nd)) * (.7 + .3 * smoothstep(.3, .7, pap.g + (pres - .5))) * (1. - busy * .55);
+-        // the scene redrawn in ink on hanji: darker places take more ink, the paper's fibres break the wash, and the
+-        // farther away the less colour survives (near things keep a little 담채 tint, far ones are ink alone).
+-        float farK = smoothstep(30., 240., d) * step(d, uFar * .4);
+-        vec3 c = toS(texture2D(tCol, uv + wob * farK * 1.5).rgb);
+-        float l = dot(c, vec3(.299, .587, .114));
+-        // painted, not rendered: the smooth 3D shading is laid down as a few washes, each put on with a brush.
+-        // strokes run along a slowly turning direction (a sweep of the brush), dry-brush breaks show the paper.
+-        float ang = (texture2D(tPaper, vUv * .9 + .17).r - .5) * 2.4 + .55;
+-        mat2 R = mat2(cos(ang), -sin(ang), sin(ang), cos(ang));
+-        vec2 su = R * (vUv * uRes / 1100.);
+-        float stroke = texture2D(tPaper, su * vec2(1., .09) + .4).r - .5 + (texture2D(tPaper, su * vec2(1., .05) * 2.3 + .8).g - .5) * .6;
+-        float sky = step(uFar * .4, d);
+-        float pk = uPaint * (1. - sky * .7) * (1. - farK * .45);
+-        float ls = l + stroke * .16 * pk;
+-        float band = floor(ls * 5. + .5) / 5.;                                       // a few washes of ink
+-        float washed = mix(ls, band + (ls - band) * .35, .55 * pk);
+-        // 여백: a painter leaves the open ground as bare paper; mid tones lift toward the paper, darks stay ink
+-        washed = mix(washed, 1. - pow(clamp(1. - washed, 0., 1.), 1.7), .55 * pk * (1. - sky) * (1. - busy * .5));
+-        // a watercolour's wet edge: pigment pools a little darker just inside a shape's outline
+-        c *= (washed + .02) / (l + .02);
+-        l = washed;
+-        vec3 paperC = pap / vec3(.94, .915, .855) * vec3(.93, .9, .83);
+-        float ink = pow(clamp(1. - l, 0., 1.), 1.2) * (.82 + (pap.r - .5) * .7 + (pap.g - .5) * .3);
+-        vec3 inkC = mix(paperC, vec3(.1, .09, .11), clamp(ink * 1.08, 0., 1.));
+-        float k = mix(uInkNear, uInkFar, farK);
+-        c = mix(vec3(l), c, 1. - uWash * (1. - uNight * .4));          // wash the colour toward ink tones
+-        c = mix(c, c * c * (3. - 2. * c), .25);                           // a little more contrast, like ink on damp paper
+-        c *= mix(vec3(1.), pap / vec3(.94, .915, .855), .9);             // the paper shows through
+-        c = mix(c, inkC, k);
+-        c = mix(c, uInk * mix(1., 2.2, uNight), max(edge * .55, outl * .92) * uLine);
+-        // night in an ink painting is a darker wash on the same paper, never black
+-        c = mix(c, paperC * vec3(.42, .43, .5), uNight * .22 * uPaint);
+-        vec2 q = vUv - .5; c *= 1. - dot(q, q) * .55;
+-        // the painting does not quite reach the edges of the paper: an uneven, brushed-out margin
+-        float m = min(min(vUv.x, 1. - vUv.x) * uRes.x / uRes.y, min(vUv.y, 1. - vUv.y));
+-        float edgeM = smoothstep(.0, .045, m + (pap.r - .5) * .05 + (stroke) * .02);
+-        c = mix(paperC * .98, c, mix(1., edgeM, uPaint));
+-        c = mix(c, vec3(.92, .89, .82), uFade);
++        // gaps between stalks and leaves are not drawn round: only an edge with open space on its other side is
++        float line = smoothstep(.06, .5, sum / 8.) * (1. - smoothstep(.5, 2.5, both)) * (1. - smoothstep(14., 75., nd));
++        // ---- the colour
++        vec3 c = toS(texture2D(tCol, uv).rgb);
++        vec3 soft = toS((texture2D(tCol, uv + vec2(2.5, 1.) * px * S).rgb + texture2D(tCol, uv - vec2(1., 2.5) * px * S).rgb + texture2D(tCol, uv + vec2(-2.5, 2.) * px * S).rgb) / 3.);
++        c = mix(c, soft, .25 + .45 * farK);                                                 // the brush does not draw every leaf of a far tree
++        vec3 paperC = mix(uPap, vec3(.70, .73, .86), uNight * .5) * (1. + (pap - vec3(.94, .915, .855)) * .38);
++        vec3 D = -log(max(c, .02));                                                         // how much pigment would give this colour
++        float Dl = dot(D, vec3(.333)); { float k = Dl / (Dl + uLift); D *= k; Dl *= k; }              // light things come up to the paper; dark ones keep their depth
++        float red = smoothstep(.10, .34, (c.r - max(c.g, c.b)) / max(c.r, .05)) * smoothstep(.0, .12, c.r - c.g) * max(smoothstep(-.02, .05, c.b - c.g * .72), smoothstep(.38, .5, c.r - c.b));
++        D = Dl + (D - Dl) * mix(uSt, 1.35, uRed * red);                                           // clean colour rather than grey
++        D *= max(Dl - .03, 0.) / max(Dl, .001);                                             // the palest washes are left as paper
++        D *= uPg * mix(1., .72, farK) * (1. - sky * .3) * mix(1., .78, uNight);
++        D *= 1. + (slow.r - .5) * .5 + (pap.r - .5) * .22;                                  // pigment pools and thins
++        c = paperC * exp(-D);
++        vec3 lineC = paperC * exp(-(-log(max(toS(texture2D(tCol, uv + no).rgb), .03)) * .7 + vec3(1.05, 1.12, 1.1)));
++        c = mix(c, lineC, line * uLine * .82 * (1. - uNight * .35));
++        vec2 q = vUv - .5; c *= 1. - dot(q, q) * .16;
++        c = mix(c, vec3(.94, .915, .855), uFade);
+         gl_FragColor = vec4(c, 1.);
+       }`,
+     depthTest: false, depthWrite: false,
+--- a/wayu/src/proto.ts	1970-01-01 00:00:00.000000000 +0000
++++ b/wayu/src/proto.ts	2027-01-01 08:23:27.059638716 +0000
+@@ -0,0 +1,145 @@
++// Trial figures: one soft surface of cloth instead of stacked solids. Everything worn is laid on that surface, so it
++// bends together; the cloth, the sleeves and the head each follow the walk a little late.
++import * as THREE from 'three';
++const TAU = Math.PI * 2, lerp = (a: number, b: number, k: number) => a + (b - a) * k, cl = (v: number, a = 0, b = 1) => Math.min(b, Math.max(a, v)), sm = (a: number, b: number, v: number) => { const k = cl((v - a) / (b - a)); return k * k * (3 - 2 * k); };
++const curve = (pts: [number, number][]) => (t: number) => { let i = 0; while (i < pts.length - 2 && t > pts[i + 1][0]) i++; const p0 = pts[Math.max(0, i - 1)], p1 = pts[i], p2 = pts[i + 1], p3 = pts[Math.min(pts.length - 1, i + 2)], k = cl((t - p1[0]) / (p2[0] - p1[0])), d = p2[0] - p1[0]; const m1 = (p2[1] - p0[1]) / ((p2[0] - p0[0]) || 1) * d, m2 = (p3[1] - p1[1]) / ((p3[0] - p1[0]) || 1) * d, k2 = k * k, k3 = k2 * k; return (2 * k3 - 3 * k2 + 1) * p1[1] + (k3 - 2 * k2 + k) * m1 + (-2 * k3 + 3 * k2) * p2[1] + (k3 - k2) * m2; };
++const hash = (n: number) => { const s = Math.sin(n * 127.1) * 43758.5453; return s - Math.floor(s); };
++export type Opt = { kind: 'dopo' | 'brush' | 'tall' | 'drop'; robe: number; wash: number; collar: number; sash: number };
++export const OPTS: Record<string, Opt> = {
++  A: { kind: 'dopo', robe: 0xf7f3e8, wash: 0xa9bcc4, collar: 0xffffff, sash: 0xb5483f },
++  B: { kind: 'brush', robe: 0x3c3f4b, wash: 0x1d1f29, collar: 0xfaf6ea, sash: 0xb5483f },
++  C: { kind: 'tall', robe: 0xf4f1e8, wash: 0x8fa9b5, collar: 0xffffff, sash: 0x3f5f7c },
++  D: { kind: 'drop', robe: 0x35343f, wash: 0x191a22, collar: 0xffffff, sash: 0xb5483f },
++};
++const cvs = (w: number, h: number) => { const c = document.createElement('canvas'); c.width = w; c.height = h; return [c, c.getContext('2d')!] as const; };
++const tx = (c: HTMLCanvasElement) => { const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t; };
++const DIM = { dopo: { top: .66, hem: .045, R: [[0, .07], [.06, .115], [.2, .165], [.38, .172], [.62, .215], [.86, .285], [1, .315]], head: .235, hy: .86, sh: .145, arm: .27, bag: .15, sx: 1.06, z: .86 },
++  brush: { top: .66, hem: .03, R: [[0, .07], [.06, .12], [.2, .17], [.38, .18], [.62, .22], [.86, .29], [1, .33]], head: .225, hy: .855, sh: .15, arm: .27, bag: .2, sx: 1.04, z: .86 },
++  tall: { top: .98, hem: .04, R: [[0, .055], [.05, .1], [.16, .15], [.34, .145], [.6, .19], [.85, .255], [1, .285]], head: .15, hy: 1.1, sh: .13, arm: .4, bag: .25, sx: 1, z: .8 },
++  drop: { top: .78, hem: .02, R: [[0, .03], [.08, .12], [.25, .215], [.5, .275], [.75, .3], [.92, .31], [1, .3]], head: 0, hy: .5, sh: .2, arm: .16, bag: .02, sx: 1, z: 1 } } as any;
++
++function headTex(kind: string) {
++  const [c, g] = cvs(1024, 512), X = 256, Y = 268, skin = kind === 'brush' ? '#f4dcc2' : '#f6dcc0';
++  g.fillStyle = skin; g.fillRect(0, 0, 1024, 512);
++  const bl = (x: number, y: number, r: number, col: string) => { const q = g.createRadialGradient(x, y, 0, x, y, r); q.addColorStop(0, col); q.addColorStop(1, col.replace(/[\d.]+\)$/, '0)')); g.fillStyle = q; g.fillRect(x - r, y - r, r * 2, r * 2); };
++  for (const s of [-1, 1]) bl(X + s * 78, Y + 34, 36, 'rgba(232,120,104,.62)');
++  bl(X, Y + 120, 120, 'rgba(206,150,110,.35)');
++  g.lineCap = 'round'; const ink = '#2b2226';
++  if (kind === 'tall') { g.strokeStyle = ink; g.lineWidth = 7; for (const s of [-1, 1]) { g.beginPath(); g.moveTo(X + s * 34, Y + 2); g.quadraticCurveTo(X + s * 50, Y - 8, X + s * 66, Y + 2); g.stroke(); } g.lineWidth = 5; g.beginPath(); g.moveTo(X - 10, Y + 46); g.quadraticCurveTo(X, Y + 51, X + 10, Y + 46); g.stroke(); }
++  else {
++    for (const s of [-1, 1]) { g.fillStyle = ink; g.beginPath(); g.ellipse(X + s * 50, Y + 4, 13.5, 18.5, 0, 0, TAU); g.fill(); g.fillStyle = '#fff'; g.beginPath(); g.arc(X + s * 50 + 4.5, Y - 4, 5, 0, TAU); g.fill(); g.strokeStyle = 'rgba(43,34,38,.75)'; g.lineWidth = 5; g.beginPath(); g.moveTo(X + s * 36, Y - 34); g.quadraticCurveTo(X + s * 48, Y - 40, X + s * 62, Y - 33); g.stroke(); }
++    g.strokeStyle = '#8a3c36'; g.lineWidth = 5; g.beginPath(); g.moveTo(X - 11, Y + 32); g.quadraticCurveTo(X, Y + 42, X + 11, Y + 32); g.stroke();
++  }
++  // hair: drawn on the same ball the face is on, so there is no edge between them
++  g.fillStyle = '#28242a';
++  const line = (x: number) => { let d = Math.abs(x - X); if (d > 512) d = 1024 - d; return d < 150 ? 194 - 14 * Math.cos(d / 150 * Math.PI) : d < 232 ? lerp(208, 292, sm(150, 205, d)) - 56 * sm(212, 232, d) : lerp(236, 338, sm(268, 330, d)); };
++  g.beginPath(); g.moveTo(0, 0); for (let x = 0; x <= 1024; x += 4) g.lineTo(x, line(x)); g.lineTo(1024, 0); g.fill();
++  g.strokeStyle = 'rgba(120,112,126,.28)'; g.lineWidth = 2; for (let i = 0; i < 90; i++) { const x = hash(i) * 1024, e = line(x); g.beginPath(); g.moveTo(x, 60); g.quadraticCurveTo(x + 6, e * .6, x, e - 8 - hash(i + 9) * 60); g.stroke(); }
++  return { t: tx(c), line };
++}
++/** strokes of a loaded brush running down the cloth; their ends are ragged, so the hem is brush marks and not an edge */
++function strokeTex(seed: number, dense: boolean, hem: number) {
++  const [c, g] = cvs(1024, 512); g.lineCap = 'butt';
++  if (dense) { g.fillStyle = '#9a9cab'; g.fillRect(0, 0, 1024, 512 * hem); }
++  for (let i = 0; i < (dense ? 190 : 46); i++) {
++    const x = hash(seed + i) * 1024, y0 = dense ? -20 + hash(seed + i * 3.1) * 300 : 80 + hash(seed + i * 3.1) * 260, y1 = 512 * (hem + (hash(seed + i * 1.7) - .25) * (1 - hem) * 1.3), w = 14 + hash(seed + i * 2.3) * 40, v = 90 + hash(seed + i * 5.3) * 150, sl = (hash(seed + i * 7.7) - .5) * 60;
++    for (let k = 0; k < w; k += 2.2) { const e = hash(seed + i * 13 + k); if (e < .12) continue; const vv = v * (.75 + e * .5); g.strokeStyle = `rgba(${vv | 0},${vv | 0},${vv * 1.06 | 0},.92)`; g.lineWidth = 2.6; const end = y1 - e * e * 90; for (const o of [0, -1024, 1024]) { g.beginPath(); g.moveTo(x + k + o, y0 + e * 40); g.quadraticCurveTo(x + k + o + sl * .3, (y0 + end) / 2, x + k + o + sl, end); g.stroke(); } }
++  }
++  const t = tx(c); t.wrapS = THREE.RepeatWrapping; return t;
++}
++const T: Record<string, any> = {}; const memo = (k: string, f: () => any) => (T[k] ??= f());
++
++export function proto(name: string) {
++  const o = OPTS[name], D = DIM[o.kind], R = curve(D.R), root = new THREE.Group(), inky = o.kind === 'brush' || o.kind === 'drop';
++  const shade = (m: THREE.MeshLambertMaterial, k = .3) => { m.emissive.copy(m.color).multiplyScalar(k); return m; };
++  const S = { lx: 0, lz: 0, vx: 0, vz: 0, wl: 0, ph: 0, sp: 0, bob: 0, sit: 0, tilt: 0, htx: 0, hty: 0, htv: 0, t: 0, armL: 0, armR: 0, aVL: 0, aVR: 0, roll: 0, turn: 0 };
++  // ---- the cloth: where a point (angle a from the front, t from collar to hem, off outward) is now
++  const v = new THREE.Vector3();
++  const foldA = (t: number) => sm(.3, 1, t) * (o.kind === 'drop' ? .05 : .085);
++  const fold = (a: number, t: number) => Math.sin(a * 6 + Math.sin(a * 2 + 1) * 1.1 + t * .8) * .65 + Math.sin(a * 11 + 2) * .35;
++  const P = (a: number, t: number, off = 0) => { t = Math.max(0, t);
++    const h = D.top * (1 - S.sit * .36), y = lerp(h, D.hem, t) , k = Math.pow(t, 1.7), sit = S.sit * sm(.45, 1, t);
++    let r = (R(t) * (1 + foldA(t) * fold(a, t) + sit * .42) + off); const sx = Math.sin(a), cz = Math.cos(a);
++    const kick = S.sp * k * .1 * (Math.sin(S.ph) * Math.exp(-Math.pow((a - .5) / .55, 2)) - Math.sin(S.ph) * Math.exp(-Math.pow((a + .5) / .55, 2)));
++    r += Math.max(-.05, kick);
++    const wave = Math.sin(S.t * 9 - t * 5 + a * 2) * .018 * k * (.15 + S.sp), br = Math.sin(S.t * 1.7) * .004 * (1 - t) * 3;
++    v.set(sx * r * D.sx + S.lx * k + S.roll * (1 - t) * .05, y + (Math.abs(S.lz) + Math.abs(S.lx)) * k * .22 * (cz * S.lz + sx * S.lx < 0 ? .25 : .9) + br, cz * r * D.z + S.lz * k + wave + S.tilt * (1 - t) * .16 + sit * .05);
++    return v;
++  };
++  type Skin = { g: THREE.BufferGeometry; n: number; f: (i: number) => THREE.Vector3 }; const skins: Skin[] = [];
++  const skin = (n: number, idx: number[], f: Skin['f'], m: THREE.Material, uv?: number[], col?: number[]) => { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(n * 3), 3)); g.setIndex(idx); if (uv) g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); if (col) g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); const o3 = new THREE.Mesh(g, m); o3.castShadow = o3.receiveShadow = false; o3.castShadow = true; o3.frustumCulled = false; root.add(o3); skins.push({ g, n, f }); return o3; };
++  const sheet = (NA: number, NT: number, pt: (u: number, w: number) => THREE.Vector3, m: THREE.Material, col?: (u: number, w: number) => THREE.Color) => {
++    const uv: number[] = [], cs: number[] = [], id: number[] = []; for (let j = 0; j <= NT; j++) for (let i = 0; i <= NA; i++) { uv.push(i / NA, 1 - j / NT); if (col) { const c = col(i / NA, j / NT); cs.push(c.r, c.g, c.b); } if (i < NA && j < NT) { const p = j * (NA + 1) + i; id.push(p, p + NA + 1, p + 1, p + 1, p + NA + 1, p + NA + 2); } }
++    return skin((NA + 1) * (NT + 1), id, i => pt((i % (NA + 1)) / NA, Math.floor(i / (NA + 1)) / NT), m, uv, col ? cs : undefined);
++  };
++  const cA = new THREE.Color(o.robe), cW = new THREE.Color(o.wash), cc = new THREE.Color();
++  const wash = (a: number, t: number) => cc.copy(cA).lerp(cW, cl(sm(.55, 1.05, t) * .6 + Math.max(0, -fold(a, t)) * sm(.25, .8, t) * .42));
++  const cloth = () => { const m = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide }); m.emissive.set(inky ? 0x08080c : 0x7d796e); return m; };
++  const ink = (seed: number, dense: boolean, hem: number, col = o.robe) => { const m = new THREE.MeshLambertMaterial({ map: memo('st' + seed + dense + hem, () => strokeTex(seed, dense, hem)), color: new THREE.Color(col).multiplyScalar(1.7), alphaTest: .45, side: THREE.DoubleSide }); m.emissive.set(0x0a0a10); return m; };
++  if (!inky) sheet(56, 22, (u, t) => P(u * TAU - Math.PI, t), cloth(), (u, t) => wash(u * TAU - Math.PI, t));
++  else { sheet(56, 22, (u, t) => P(u * TAU - Math.PI, t * 1), ink(3, true, .8)); sheet(56, 22, (u, t) => P(u * TAU - Math.PI + .4, t, .016 + .03 * t), ink(8, false, .9)); }
++  // ---- collar, ties and belt, lying on the cloth
++  const band = (path: [number, number][], w: number, col: number, off = .012, n = 14, lift?: (s: number) => number) => { const m = shade(new THREE.MeshLambertMaterial({ color: col, side: THREE.DoubleSide }), .4); const fa = curve(path.map((p, i) => [i / (path.length - 1), p[0]])), ft = curve(path.map((p, i) => [i / (path.length - 1), p[1]])); sheet(n, 1, (s, e) => { const a = fa(s), t = ft(s), da = fa(s + .02) - fa(s - .02), dt = (ft(s + .02) - ft(s - .02)) * 3, L = Math.hypot(da, dt) || 1, k = (e - .5) * w * sm(-.3, .12, s); return P(a - dt / L * k * 3, t + da / L * k, off + (lift ? lift(s) : 0)); }, m); };
++  if (o.kind !== 'drop') {
++    const c = o.collar, trim = inky ? 0x14151c : o.wash;
++    band([[2.9, .0], [1.5, .03], [.55, .1], [-.12, .24], [-.5, .36]], .05, trim, .01); band([[2.9, -.005], [1.5, .015], [.55, .08], [-.05, .21], [-.3, .29]], .026, c, .017);
++    band([[-2.9, .0], [-1.5, .03], [-.55, .1], [-.05, .2]], .05, trim, .006); band([[-2.9, -.005], [-1.5, .015], [-.55, .08], [-.05, .185]], .026, c, .012);
++    const bt = o.kind === 'tall' ? .33 : .4; band([[-Math.PI, bt], [-1.5, bt], [0, bt + .01], [1.5, bt], [Math.PI, bt]], .05, o.sash, inky ? .05 : .012, 40);
++    for (const [a0, l, w] of [[.16, .34, .035], [.34, .27, .03]]) band([[.2, bt], [a0, bt + .05], [a0 + .03, bt + l * .6], [a0 - .02, bt + l]], w, o.sash, inky ? .06 : .02, 12, s => .012 * s + Math.sin(S.t * 3 + a0 * 9) * .004 * s);
++  }
++  // ---- sleeves: wide, hanging from the arm, swinging after it
++  const hands: THREE.Mesh[] = [];
++  const hw = new THREE.Vector3(), h0 = new THREE.Vector3(), h1 = new THREE.Vector3(), h2 = new THREE.Vector3(), q = new THREE.Vector3();
++  const arm = (sd: number, s: number) => { const A = sd < 0 ? S.armL : S.armR, y = D.top * (1 - S.sit * .36), L = D.arm; h0.set(sd * D.sh * .5, y * .885, S.tilt * .14); h1.set(sd * (D.sh + L * .36), y * .9 - L * .42, .0 + A * .05 + S.tilt * .1); h2.set(sd * (D.sh + L * (.3 - S.sit * .36)), y * .9 - L * (.8 - Math.abs(A) * .12), L * .28 + A * L * .55 + S.sit * L * .3); return q.copy(h0).multiplyScalar((1 - s) * (1 - s)).addScaledVector(h1, 2 * s * (1 - s)).addScaledVector(h2, s * s); };
++  if (D.bag > .05) for (const sd of [-1, 1]) {
++    const pt = (u: number, s: number, g = 1) => { const a = u * TAU, c = arm(sd, s), rr = .064 * sm(-.06, .22, s), bag = D.bag * Math.pow(Math.sin(Math.min(1, s * 1.04) * 1.45), 2.2), dn = Math.max(0, -Math.cos(a)), A = sd < 0 ? S.aVL : S.aVR; c.x += sd * Math.sin(a) * rr * (1 - dn * .1) * g + S.lx * bag * 1.6 * dn; c.y += Math.cos(a) * rr * g - dn * bag; c.z += (-dn * (bag * .7) + S.lz * dn * bag * 1.9 - cl(A * .09, -.5, .5) * dn * bag) ; return c; };
++    sheet(20, 12, (u, s) => pt(u, s), inky ? ink(5, true, .93) : cloth(), inky ? undefined : (u, s) => cc.copy(cA).lerp(cW, cl(Math.max(0, -Math.cos(u * TAU)) * sm(.3, 1.1, s) * .6 + (1 - s) * .1)));
++    const inn = new THREE.MeshLambertMaterial({ color: new THREE.Color(o.wash).multiplyScalar(inky ? .5 : .72), side: THREE.DoubleSide });   // the dark of the sleeve's mouth
++    sheet(20, 1, (u, e) => e ? pt(u, .96, .9) : pt(u, .9, .02), inn);
++    const hnd = new THREE.Mesh(new THREE.SphereGeometry(o.kind === 'tall' ? .034 : .042, 14, 10), shade(new THREE.MeshLambertMaterial({ color: 0xf3d5b8 }), .35)); hnd.castShadow = true; root.add(hnd); hands.push(hnd);
++  }
++  // ---- feet
++  const feet = [-1, 1].map(() => { const f = new THREE.Mesh(new THREE.SphereGeometry(.058, 14, 10), new THREE.MeshLambertMaterial({ color: 0x2c2a30 })); f.scale.set(.85, .62, 1.4); f.castShadow = true; root.add(f); return f; });
++  // ---- head, hair and hat as one
++  const head = new THREE.Group(), eyes: THREE.Group[] = []; root.add(head);
++  if (D.head) {
++    const { t, line } = memo('h' + o.kind, () => headTex(o.kind)); const g = new THREE.SphereGeometry(D.head, 48, 36), p = g.attributes.position as THREE.BufferAttribute, uv = g.attributes.uv as THREE.BufferAttribute;
++    for (let i = 0; i < p.count; i++) { const y = (1 - uv.getY(i)) * 512, e = line(uv.getX(i) * 1024), k = 1 + .075 * sm(8, -26, y - e), low = sm(.1, -.7, p.getY(i) / D.head); p.setXYZ(i, p.getX(i) * k * (1.03 + low * .05), p.getY(i) * k * (.95 - low * .02), p.getZ(i) * k * (.97 + low * .03)); }
++    g.computeVertexNormals(); const m = new THREE.MeshLambertMaterial({ map: t }); m.emissive.set(0xffffff); m.emissiveMap = t; m.emissiveIntensity = .34; const hm = new THREE.Mesh(g, m); hm.castShadow = true; head.add(hm);
++    for (const s of [-1, 1]) { const e = new THREE.Mesh(new THREE.SphereGeometry(D.head * .17, 14, 10), shade(new THREE.MeshLambertMaterial({ color: 0xf3d3b4 }), .34)); e.scale.set(.55, 1, .8); e.position.set(s * D.head * 1.03, -D.head * .12, -D.head * .02); head.add(e); }
++  } else for (const s of [-1, 1]) { const eg = new THREE.Group(); root.add(eg); eyes.push(eg); const e = new THREE.Mesh(new THREE.SphereGeometry(.034, 16, 12), new THREE.MeshBasicMaterial({ color: 0xfff3cf })); e.scale.set(.85, 1.3, .45); eg.add(e); const pu = new THREE.Mesh(new THREE.SphereGeometry(.016, 10, 8), new THREE.MeshBasicMaterial({ color: 0x1a1a20 })); pu.scale.set(1, 1.5, .5); pu.position.set(-s * .006, 0, .014); eg.add(pu); }
++  { const r = D.head || .18, B = (o.kind === 'tall' ? 2.15 : o.kind === 'drop' ? 1.2 : 1.5) * r, C = r * (o.kind === 'tall' ? .7 : .62), hh = r * (o.kind === 'tall' ? 1.05 : .98), y = D.head ? r * .5 : .285;
++    const cr = curve([[0, C * 1.1], [.12, C * 1.01], [.5, C * .9], [.86, C * .86], [.96, C * .74], [1, 0]]), pr: THREE.Vector2[] = []; for (let i = 0; i <= 22; i++) { const k = i / 22; pr.push(new THREE.Vector2(Math.max(.0005, cr(k)), y + hh * Math.min(1, k * 1.03))); }
++    const hm = new THREE.MeshLambertMaterial({ color: 0x26252d, side: THREE.DoubleSide }); hm.emissive.set(0x0c0c11); const crown = new THREE.Mesh(new THREE.LatheGeometry(pr, 40), hm);
++    const br: THREE.Vector2[] = []; for (let i = 0; i <= 12; i++) { const k = i / 12; br.push(new THREE.Vector2(lerp(B, C * .9, k), y - r * .12 * Math.pow(1 - k, 2) * 1.3 + Math.sin(k * Math.PI) * r * .05)); } const bm = hm.clone(); bm.transparent = true; bm.opacity = .9; const brim = new THREE.Mesh(new THREE.LatheGeometry(br, 48), bm);
++    const ba = new THREE.Mesh(new THREE.TorusGeometry(C * 1.08, r * .035, 8, 40), new THREE.MeshLambertMaterial({ color: 0x4a4652 })); ba.rotation.x = Math.PI / 2; ba.position.y = y + r * .04;
++    for (const m of [crown, brim]) m.castShadow = true; const hat = new THREE.Group(); hat.add(crown, brim, ba); hat.rotation.x = -.05; head.add(hat);
++    if (D.head) for (const s of [-1, 1]) { const st = new THREE.Mesh(new THREE.TubeGeometry(new THREE.QuadraticBezierCurve3(new THREE.Vector3(s * r * 1.0, y - r * .05, r * .2), new THREE.Vector3(s * r * 1.16, 0, r * .25), new THREE.Vector3(s * r * .25, -r * 1.0, r * .62)), 14, r * .018, 5), hm); head.add(st); }
++  }
++  // ---- how it moves
++  const back = new THREE.Vector3(); let lastYaw = 0, first = true;
++  const spring = (x: number, xv: number, to: number, f: number, z: number, dt: number) => { xv += ((to - x) * f * f - 2 * z * f * xv) * dt; return [x + xv * dt, xv]; };
++  return {
++    root, head, S, D,
++    /** at: where; yaw: which way; vel: how fast (2.1 walking, 4.6 running); phase: of the stride; sit 0..1 */
++    move(at: THREE.Vector3, yaw: number, vel: number, phase: number, sit: number, dt: number, t: number) {
++      if (first) { lastYaw = yaw; first = false; } const turn = Math.atan2(Math.sin(yaw - lastYaw), Math.cos(yaw - lastYaw)) / Math.max(dt, .001); lastYaw = yaw;
++      const sp = cl(vel / 2.1, 0, 1.7); S.t = t; S.ph = phase; S.sit = sit; S.sp = lerp(S.sp, sp * (1 - sit), 1 - Math.exp(-dt * 7));
++      const n = Math.max(1, Math.ceil(dt / .012)), h = dt / n;
++      for (let i = 0; i < n; i++) {
++        [S.lz, S.vz] = spring(S.lz, S.vz, -S.sp * .1 * (o.kind === 'tall' ? 1.35 : 1), 8.5, .32, h); [S.lx, S.vx] = spring(S.lx, S.vx, -turn * .03 + Math.sin(phase) * .018 * S.sp, 8.5, .32, h);
++        const sw = Math.sin(phase) * .62 * Math.min(1.15, S.sp); [S.armL, S.aVL] = spring(S.armL, S.aVL, sw, 11, .5, h); [S.armR, S.aVR] = spring(S.armR, S.aVR, -sw, 11, .5, h);
++        [S.tilt, S.wl] = spring(S.tilt, S.wl, S.sp * .42, 7, .45, h); [S.htx, S.htv] = spring(S.htx, S.htv, S.tilt * .16 - S.wl * .035, 9, .4, h);
++      }
++      S.lx = cl(S.lx, -.16, .16); S.roll = Math.sin(phase) * S.sp; S.hty = lerp(S.hty, cl(turn * .12, -.4, .4), 1 - Math.exp(-dt * 6));
++      const bob = Math.abs(Math.cos(phase)) * .035 * S.sp;
++      root.position.copy(at); root.position.y += bob; root.rotation.set(0, yaw, S.roll * .025);
++      for (const s of skins) { const p = s.g.attributes.position as THREE.BufferAttribute; for (let i = 0; i < s.n; i++) { const w = s.f(i); p.setXYZ(i, w.x, w.y, w.z); } p.needsUpdate = true; s.g.computeVertexNormals(); }
++      const br = Math.sin(t * 1.7) * .006; head.position.set(S.roll * .03, D.hy - sit * D.top * .36 + br + (D.head ? 0 : 0), S.tilt * .16); head.rotation.set(S.htx, S.hty + Math.sin(t * .5) * .05 * (1 - Math.min(1, S.sp)), -S.roll * .045 + S.lx * .5);
++      hands.forEach((m, i) => { const c = arm(i ? 1 : -1, 1); m.position.set(c.x, c.y - .012, c.z + .015); });
++      eyes.forEach((e, i) => { const a = (i ? 1 : -1) * .36; e.position.copy(P(a, .34, .036)); e.rotation.set(-.25, a, 0); const bl = (t % 3.7) < .13 ? .1 : 1; e.scale.y = bl; });
++      feet.forEach((f, i) => { const k = i ? 1 : -1, c = Math.sin(phase) * k; f.position.set(k * .085, .035 - bob + Math.max(0, Math.cos(phase) * k) * .04 * S.sp, c * .11 * Math.min(1, S.sp) - .01 * S.sp + .04 + sit * .24); f.rotation.x = -c * .35 * S.sp; });
++    },
++    back,
++  };
++}
+--- a/wayu/src/trail.ts	1970-01-01 00:00:00.000000000 +0000
++++ b/wayu/src/trail.ts	2027-01-01 08:29:58.519367906 +0000
+@@ -0,0 +1,33 @@
++// Trial traces of ink left by the walker. Each fades by wearing away, the way a stroke runs dry, rather than by going see-through.
++import * as THREE from 'three';
++const hash = (n: number) => { const s = Math.sin(n * 91.7) * 43758.5453; return s - Math.floor(s); };
++const NOISE = `float h2(vec2 p){ return fract(sin(dot(p, vec2(127.1,311.7)))*43758.5453); } float ns(vec2 p){ vec2 i=floor(p), f=fract(p); f=f*f*(3.-2.*f); return mix(mix(h2(i),h2(i+vec2(1.,0.)),f.x),mix(h2(i+vec2(0.,1.)),h2(i+vec2(1.,1.)),f.x),f.y); } float fb(vec2 p){ return ns(p)*.55+ns(p*2.1+7.)*.3+ns(p*4.3+3.)*.15; }`;
++/** a ribbon through the last places something was */
++export function ribbon(scene: THREE.Scene, life: number, col: number, op: number, dry = 1) {
++  const N = 72, g = new THREE.BufferGeometry(), pos = new Float32Array(N * 6), inf = new Float32Array(N * 6); g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('inf', new THREE.BufferAttribute(inf, 3));
++  const id: number[] = []; for (let i = 0; i < N - 1; i++) id.push(i * 2, i * 2 + 1, i * 2 + 2, i * 2 + 1, i * 2 + 3, i * 2 + 2); g.setIndex(id);
++  const m = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, uniforms: { uC: { value: new THREE.Color(col) }, uO: { value: op }, uD: { value: dry } }, vertexShader: 'attribute vec3 inf; varying vec3 vI; void main(){ vI=inf; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }',
++    fragmentShader: `varying vec3 vI; uniform vec3 uC; uniform float uO, uD; ${NOISE} void main(){ float e=abs(vI.y-.5)*2., age=vI.x; float hair=fb(vec2(vI.z*1.1, vI.y*13.))*.75+fb(vec2(vI.z*5.,vI.y*5.))*.25; float a=smoothstep(age*.72*uD+e*e*.32+.02, age*.72*uD+e*e*.32+.24, hair+.2*ns(vec2(vI.z*9.,vI.y*6.))-.1-.55*(1.-smoothstep(0.,.13,age-.05*ns(vec2(vI.y*9.,3.))))); a*=(1.-smoothstep(.55,1.,age))*uO; if(a<.01) discard; gl_FragColor=vec4(uC,a); }` });
++  const o = new THREE.Mesh(g, m); o.frustumCulled = false; o.renderOrder = 3; scene.add(o); let pts: { a: THREE.Vector3; b: THREE.Vector3; t: number; d: number }[] = [], dist = 0;
++  return { o, step(a: THREE.Vector3, b: THREE.Vector3, t: number, k: number) {
++    const L = pts[pts.length - 1]; if (!L || L.a.distanceTo(a) > .05) { if (L) dist += L.a.distanceTo(a); pts.push({ a: a.clone(), b: b.clone(), t, d: dist }); } pts = pts.filter(p => t - p.t < life).slice(-N + 1);
++    const use = [...pts, { a, b, t, d: dist }]; for (let i = 0; i < N; i++) { const p = use[Math.min(i, use.length - 1)], ag = Math.min(1, (t - p.t) / life), w = (1 - ag * .35) * k; const mid = p.a.clone().add(p.b).multiplyScalar(.5), q = p.a.clone().lerp(mid, 1 - w), r = p.b.clone().lerp(mid, 1 - w); q.toArray(pos, i * 6); r.toArray(pos, i * 6 + 3); inf.set([ag, 0, p.d, ag, 1, p.d], i * 6); }
++    (g.attributes.position as any).needsUpdate = (g.attributes.inf as any).needsUpdate = true; } };
++}
++/** blots: ink that spreads where the foot came down, then sinks into the paper */
++export function blots(scene: THREE.Scene, y: (x: number, z: number) => number, col = 0x3a4150) {
++  const list: { o: THREE.Mesh; t: number; life: number }[] = [], geo = new THREE.PlaneGeometry(1, 1, 6, 6); geo.rotateX(-Math.PI / 2); let n = 0;
++  const mat = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4, uniforms: { uC: { value: new THREE.Color(col) }, uK: { value: 0 }, uS: { value: 0 }, uO: { value: .5 } }, vertexShader: 'varying vec2 vU; void main(){ vU=uv-.5; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }',
++    fragmentShader: `varying vec2 vU; uniform vec3 uC; uniform float uK,uS,uO; ${NOISE} void main(){ float r=length(vU)*2., a=atan(vU.y,vU.x), grow=1.-pow(1.-min(1.,uK*2.6),3.), R=mix(.22,.86,grow)*(.74+.5*fb(vec2(cos(a),sin(a))*2.2+uS)); float body=1.-smoothstep(R*.5,R,r), rim=smoothstep(R*.68,R*.93,r)*(1.-smoothstep(R*.93,R*1.02,r)); float v=(body*(.55+.6*fb(vU*9.+uS))+rim*.55)*(1.-smoothstep(.35,1.,uK)); if(v<.01) discard; gl_FragColor=vec4(uC,v*uO); }` });
++  return { add(x: number, z: number, s: number, life: number, t: number, op = .5) { const g = geo.clone(), p = g.attributes.position as THREE.BufferAttribute, a = hash(++n) * 6.28, yy = y(x, z); for (let i = 0; i < p.count; i++) { const lx = p.getX(i) * s, lz = p.getZ(i) * s, X = lx * Math.cos(a) - lz * Math.sin(a), Z = lx * Math.sin(a) + lz * Math.cos(a); p.setXYZ(i, X, y(x + X, z + Z) - yy + .035, Z); } const m = mat.clone(); m.uniforms.uS.value = n * 3.7; m.uniforms.uO.value = op; const o = new THREE.Mesh(g, m); o.position.set(x, yy, z); o.renderOrder = 2; scene.add(o); list.push({ o, t, life }); },
++    step(t: number) { for (let i = list.length - 1; i >= 0; i--) { const b = list[i], k = (t - b.t) / b.life; if (k > 1) { scene.remove(b.o); list.splice(i, 1); } else (b.o.material as THREE.ShaderMaterial).uniforms.uK.value = k; } } };
++}
++/** flecks: short marks of the brush that come loose from the cloth, turn in the air and are gone */
++export function flecks(scene: THREE.Scene) {
++  const N = 260, im = new THREE.InstancedMesh(new THREE.PlaneGeometry(1, 1), null as any, N), al = new THREE.InstancedBufferAttribute(new Float32Array(N * 2), 2); im.geometry.setAttribute('k', al);
++  im.material = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, vertexShader: 'attribute vec2 k; varying vec2 vU,vK; void main(){ vU=uv; vK=k; vec4 c=modelViewMatrix*instanceMatrix*vec4(0.,0.,0.,1.); vec3 sx=(modelViewMatrix*instanceMatrix*vec4(1.,0.,0.,0.)).xyz, sy=(modelViewMatrix*instanceMatrix*vec4(0.,1.,0.,0.)).xyz; gl_Position=projectionMatrix*(c+vec4(sx*position.x+sy*position.y,0.)); }',
++    fragmentShader: `varying vec2 vU,vK; ${NOISE} void main(){ vec2 p=vU-.5; p.y+=p.x*p.x*.9*(vK.y-.5); float w=.5-abs(p.x), e=abs(p.y)/(.06+w*.62); float a=smoothstep(.3+vK.x*.5,.55+vK.x*.5, fb(vec2(vU.x*3.+vK.y*40.,vU.y*16.)+vK.y*9.)+.35-e*.45)*step(e,1.)*step(vK.x,.999); if(a<.05) discard; gl_FragColor=vec4(mix(vec3(.02,.02,.035),vec3(.07,.07,.1),vK.y),a*.96); }` });
++  im.frustumCulled = false; im.renderOrder = 4; scene.add(im); const P = Array.from({ length: N }, () => ({ p: new THREE.Vector3(0, -99, 0), v: new THREE.Vector3(), t: -9, l: 1, s: .1, r: 0, w: 0 })); let n = 0; const M = new THREE.Matrix4(), Q = new THREE.Quaternion(), E = new THREE.Euler(), SC = new THREE.Vector3();
++  return { add(p: THREE.Vector3, v: THREE.Vector3, t: number, s: number, l: number, cam: number) { const o = P[n++ % N]; o.p.copy(p); o.v.copy(v); o.t = t; o.s = s; o.l = l; o.r = (hash(n) - .5) * 1.2; o.w = (hash(n + 5) - .5) * 5; (o as any).c = cam; },
++    step(t: number, dt: number) { P.forEach((o, i) => { const k = Math.min(1, (t - o.t) / o.l); o.v.multiplyScalar(Math.exp(-dt * 2.2)); o.v.y += (-.25) * dt; o.p.addScaledVector(o.v, dt); E.set(0, (o as any).c || 0, o.r + o.w * (t - o.t) * .5); Q.setFromEuler(E); const s = o.s * (1 - k * .5); SC.set(s, s * .55, s); M.compose(o.p, Q, SC); im.setMatrixAt(i, M); al.setXY(i, k, hash(i + .3)); }); im.instanceMatrix.needsUpdate = al.needsUpdate = true; } };
++}
+--- a/wayu/src/world.ts	2026-12-31 06:47:01.773490133 +0000
++++ b/wayu/src/world.ts	2027-01-01 08:24:50.895849720 +0000
+@@ -33,6 +33,13 @@
+ 
+ // ------------------------------------------------------------ ground
+ const GSEG = 260;
++export const PAL = +(new URLSearchParams(location.search).get('pal') || 1);
++const GRASS = [0, 1, 2, 3].map(() => new THREE.Color());
++const GREENS: Record<number, string[][]> = {
++  1: [['#ccdba6', '#dfe5bb', '#b5cf98', '#efedc6'], ['#dcc692', '#e6d5a6', '#cfae78', '#edddb0']],
++  2: [['#a9c763', '#c6d772', '#86b457', '#e2e483'], ['#d3ab58', '#e0c06c', '#bf8a48', '#ead184']],
++  3: [['#eeebe0', '#f6f3ea', '#dfddd2', '#faf8f0'], ['#dfd8c8', '#e8e2d4', '#cfc7b6', '#eee9dc']],
++};
+ const GROUND_COL: Record<Season, [number, number, number]> = {
+   spring: [.95, .96, .88], summer: [.86, .91, .8], autumn: [.98, .91, .78], winter: [1.06, 1.06, 1.06],
+ };
+@@ -48,7 +55,19 @@
+   geo.computeVertexNormals();
+   const col = new THREE.BufferAttribute(new Float32Array(n * 3), 3); geo.setAttribute('color', col);
+   const t = tex(groundArt(), true); t.repeat.set(size / 14, size / 14);
+-  const mat = lam({ map: t, vertexColors: true });
++  const mat = lam({ map: t, vertexColors: true }); mat.color.setScalar(1.28);
++  const gr = new THREE.BufferAttribute(new Float32Array(n), 1); geo.setAttribute('gr', gr);
++  // 풀밭: flat patches of two or three greens with ragged edges, as laid down by a wide brush, one over the other
++  mat.onBeforeCompile = sh => { sh.uniforms.uG = { value: GRASS };
++    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute float gr; varying float vG; varying vec3 vW;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvG = gr; vW = (modelMatrix * vec4(position, 1.)).xyz;');
++    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>
++      varying float vG; varying vec3 vW; uniform vec3 uG[4];
++      float gh(vec2 p){ return fract(sin(dot(p, vec2(127.1,311.7)))*43758.5453); } float gn(vec2 p){ vec2 i=floor(p), f=fract(p); f=f*f*(3.-2.*f); return mix(mix(gh(i),gh(i+vec2(1.,0.)),f.x),mix(gh(i+vec2(0.,1.)),gh(i+vec2(1.,1.)),f.x),f.y); }`)
++      .replace('#include <color_fragment>', `#include <color_fragment>
++      { vec2 w = vW.xz; float rag = (gn(w*vec2(9.,3.))-.5)*.16 + (gn(w*vec2(23.,7.))-.5)*.1, fw = fwidth(w.x+w.y), ed = .012+fw*.05;
++        float a = gn(w*.11+3.)*.65+gn(w*.37)*.35+rag, b = gn(w*.17+21.)*.6+gn(w*.6+5.)*.4+rag, c = gn(w*.4+40.)*.6+gn(w*1.3)*.4+rag;
++        vec3 g = mix(uG[0], uG[1], smoothstep(.5-ed,.5+ed,a)); g = mix(g, uG[2], smoothstep(.6-ed,.6+ed,b)*.85); g = mix(g, uG[3], smoothstep(.68-ed,.68+ed,c)*.8);
++        float k = smoothstep(.42-ed*3.,.42+ed*3., vG + rag*1.1); vec3 e = diffuseColor.rgb; e *= mix(1., .93, smoothstep(.55-ed,.55+ed,c)); diffuseColor.rgb = mix(e, g*(.9+.1*diffuseColor.r), k); }`); };
+   const mesh = add(scene, geo, mat, false);
+   const nrm = geo.attributes.normal as THREE.BufferAttribute;
+   function paint(season: Season) {
+@@ -61,15 +80,15 @@
+       const rock = smooth(.86, .62, up) * (season === 'winter' ? .4 : 1), high = smooth(18, 40, y) + smooth(-2, -20, y);
+       // footpaths: trodden earth, a little darker at the edges like a brush lifted off the paper
+       const path = 1 - smooth(.9, 1.7, pd), rim = (1 - smooth(1.5, 2.1, pd)) * smooth(1.1, 1.6, pd);
+-      const pc = season === 'winter' ? [.93, .92, .9] : [.86, .8, .68];
++      const pc = season === 'winter' ? [.93, .92, .9] : PAL === 2 ? [.95, .82, .63] : PAL === 3 ? [.9, .88, .83] : [.97, .9, .78];
+       r += (pc[0] - r) * path; g += (pc[1] - g) * path; b += (pc[2] - b) * path; r -= rim * .07; g -= rim * .07; b -= rim * .06;
+       r += (.74 - r) * Math.max(rock, high * .7); g += (.72 - g) * Math.max(rock, high * .7); b += (.68 - b) * Math.max(rock, high * .7);
+       // sand and pebbles at the water's edge, dark wet bed below it
+       const wet = smooth(WATER_Y + .7, WATER_Y + .05, y); r += (.86 - r) * wet * .8; g += (.83 - g) * wet * .8; b += (.76 - b) * wet * .8;
+       const bed = smooth(WATER_Y, WATER_Y - 1, y); r *= 1 - bed * .5; g *= 1 - bed * .45; b *= 1 - bed * .4;
+-      col.setXYZ(i, r, g, b);
++      col.setXYZ(i, r, g, b); gr.setX(i, clamp(1 - path * 1.2 - rim * .35 - Math.max(rock, high * .7) * .9 - wet, 0, 1) * (season === 'winter' ? 0 : 1));
+     }
+-    col.needsUpdate = true;
++    col.needsUpdate = gr.needsUpdate = true; GRASS.forEach((c, i) => c.set(GREENS[PAL][season === 'autumn' ? 1 : 0][i]));
+   }
+   return { mesh, paint };
+ }
+@@ -88,7 +107,7 @@
+   const rip = tex(waterArt(), true); rip.colorSpace = THREE.NoColorSpace;
+   const uniforms = THREE.UniformsUtils.merge([THREE.UniformsLib.fog, {
+     uTime: U.time, uH: { value: heightTex() }, uRip: { value: rip }, uWorld: { value: WORLD },
+-    uDeep: { value: new THREE.Color(0x3c5054) }, uShal: { value: new THREE.Color(0x7f948f) }, uSky: { value: new THREE.Color(0xebe3d1) }, uInk: { value: new THREE.Color(0x2a2a30) },
++    uDeep: { value: new THREE.Color([0, 0x9dbfc0, 0x86b3b0, 0xb9bdbc][PAL]) }, uShal: { value: new THREE.Color([0, 0xcfdfd6, 0xc2dccd, 0xdcdcd6][PAL]) }, uSky: { value: new THREE.Color(0xebe3d1) }, uInk: { value: new THREE.Color(0x2a2a30) },
+     uLight: { value: 1 },
+   }]);
+   uniforms.uTime = U.time;
+@@ -119,7 +138,7 @@
+         // an ink stroke along the shore, with a pale band just inside it
+         float shore = 1. - smoothstep(.0, .09, dep), foam = smoothstep(.06, .12, dep) * (1. - smoothstep(.12, .3, dep));
+         col = mix(col, vec3(.96, .95, .92) * uLight, foam * .35 * (.6 + r1 * .4));
+-        col = mix(col, uInk, shore * .75);
++        col = mix(col, uInk, shore * .45);
+         gl_FragColor = vec4(col, mix(.82, .94, smoothstep(0., 1.5, dep)));
+         #include <fog_fragment>
+       }`,
