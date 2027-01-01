@@ -18,7 +18,7 @@ over.forEach((w, i) => {
   f.push(`[${n + i}:v]${['format=rgba', ...fades].join(',')}[w${i}]`, `[${last}][w${i}]overlay=enable='between(t,${w.a},${w.b})'[o${i}]`); last = `o${i}`;
 });
 args.push('-i', `${dir}/${clip}.wav`);
-f.push(`[${last}]format=yuv420p[v]`, `[${n + over.length}:a]atrim=0:${T},loudnorm=I=-17:TP=-1.5:LRA=11,aresample=48000,afade=t=in:d=0.4,afade=t=out:st=${T - 1.4}:d=1.4[a]`);
+f.push(`[${last}]format=yuv420p[v]`, `[${n + over.length}:a]atrim=0:${T},loudnorm=I=-17:TP=-1.5:LRA=11,aresample=48000,afade=t=in:st=${C.still || 0}:d=${C.still ? 1.6 : .4},afade=t=out:st=${T - 1.4}:d=1.4[a]`);
 execFileSync('ffmpeg', ['-v', 'error', '-y', ...args, '-filter_complex', f.join(';'), '-map', '[v]', '-map', '[a]', '-t', String(T), '-c:v', 'libx264', '-preset', 'medium', '-crf', '19', '-profile:v', 'high',
   '-colorspace', 'bt709', '-color_primaries', 'bt709', '-color_trc', 'bt709', '-color_range', 'tv', '-c:a', 'aac', '-b:a', '192k', '-movflags', '+faststart', out], { stdio: 'inherit' });
 console.log(clip, T, 's');

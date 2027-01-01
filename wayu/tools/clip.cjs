@@ -26,7 +26,7 @@ const C = CLIPS[clip], S = C.shots[+shotN], FPS = 30, N = Math.round(S.secs * FP
     const key = (e, c) => dispatchEvent(new KeyboardEvent(e, { code: c })); window.__events = [];
     if (S.boat) { const [x, z, yaw] = S.boat; W.boat.position.x = x; W.boat.position.z = z; W.boat.rotation.y = yaw - Math.PI / 2; W.s.mode = 'walk'; W.board(); W.s.yaw = yaw; if (S.row) key('keydown', 'KeyW'); }
     // standing face to the camera, then (at S.go seconds) off they run
-    else if (S.stand) { const [x, z, yaw] = S.stand; W.s.mode = 'walk'; W.s.pos.set(x, w.floorY(x, z), z); W.s.yaw = yaw + Math.PI; w.cam.yaw = w.cam.tYaw = yaw + Math.PI; w.cam.lastTouch = 1e9; window.__events = [[S.go, () => { key('keydown', 'KeyW'); key('keydown', 'ShiftLeft'); }]]; }
+    else if (S.stand) { const [x, z, yaw] = S.stand; W.s.mode = 'walk'; W.s.pos.set(x, w.floorY(x, z), z); W.s.yaw = S.away ? yaw : yaw + Math.PI; w.cam.yaw = w.cam.tYaw = yaw + Math.PI; w.cam.lastTouch = 1e9; window.__events = [[S.go, () => { key('keydown', 'KeyW'); if (!S.stroll) key('keydown', 'ShiftLeft'); }]]; }
     else {
     const [where, a, b, off = 0, side = 0] = S.walk || S.sit, pv = Array.isArray(where) ? { x: where[0], z: where[1] } : (where === 'field' && (await import('/src/terrain.ts')).FIELD) || w.pavs.find(q => q.name === where) || { x: -40, z: 84, r: 0, y: 0, hut: true };
     if (S.walk) { const yaw = b; W.s.pos.set(pv.x - Math.sin(yaw) * a, 0, pv.z - Math.cos(yaw) * a); W.s.pos.y = w.floorY(W.s.pos.x, W.s.pos.z); W.s.yaw = yaw; W.s.mode = 'walk'; w.cam.yaw = w.cam.tYaw = yaw + Math.PI; w.cam.lastTouch = 1e9;
@@ -38,7 +38,10 @@ const C = CLIPS[clip], S = C.shots[+shotN], FPS = 30, N = Math.round(S.secs * FP
     // a crowd standing round them: [metres to the right, metres ahead, turned by, type, 'sit' | wave or bow at this second]
     const crowd = (S.crowd || []).map(([rt, fw, turn, ty, emote, at]) => { const y = W.s.yaw, f = figure({ robe: 0, sash: 0, ty }, true), x = W.s.pos.x - Math.cos(y) * rt + Math.sin(y) * fw, z = W.s.pos.z + Math.sin(y) * rt + Math.cos(y) * fw; w.scene.add(f.root);
       return { f, emote, at, st: { pos: W.s.pos.clone().set(x, w.floorY(x, z), z), yaw: y + turn, mode: emote === 'sit' ? 'sit' : 'walk', act: 'look', vel: 0, phase: 0, sitK: emote === 'sit' ? 1 : 0, napK: 0, eatT: 0, emote: null, emoteT: 0 } }; });
-    let clock = 0; window.__steps = []; window.__f = 0; window.__rec = false; const up = W.update.bind(W); W.update = (...x) => { const r = up(...x); if (friend) pose(friend.f, friend.st, x[0], (clock += x[0]) + 7); for (const [i, c] of crowd.entries()) { if (c.emote && window.__rec && window.__f === Math.round(c.at * 30)) { c.st.emote = c.emote; c.st.emoteT = 3; } pose(c.f, c.st, x[0], clock + i * 1.7); } if (crowd.length) clock += x[0]; if (S.boat) W.s.yaw = W.s.boatYaw; if (r.stepped && window.__rec) window.__steps.push([window.__f / 30, r.surface]); return r; };
+    for (const [at, emote] of S.emotes || []) __events.push([at, () => { W.s.emote = emote; W.s.emoteT = 3; }]);
+    let toYaw = null; for (const [at, by] of S.turns || []) __events.push([at, () => { toYaw = S.stand[2] + by; }]); if (S.stand) __events.push([S.go, () => { toYaw = null; }]);
+    __events.sort((a, b) => a[0] - b[0]);
+    let clock = 0; window.__steps = []; window.__f = 0; window.__rec = false; const up = W.update.bind(W); W.update = (...x) => { const r = up(...x); if (toYaw !== null) W.s.yaw += (toYaw - W.s.yaw) * (1 - Math.exp(-x[0] * 4)); if (friend) pose(friend.f, friend.st, x[0], (clock += x[0]) + 7); for (const [i, c] of crowd.entries()) { if (c.emote && window.__rec && window.__f === Math.round(c.at * 30)) { c.st.emote = c.emote; c.st.emoteT = 3; } pose(c.f, c.st, x[0], clock + i * 1.7); } if (crowd.length) clock += x[0]; if (S.boat) W.s.yaw = W.s.boatYaw; if (r.stepped && window.__rec) window.__steps.push([window.__f / 30, r.surface]); return r; };
     const plume = [], mix = (x, y, u) => x + (y - x) * u, draw = w.post.render.bind(w.post), base = { x: 0, y: 0, z: 0, yaw: 0, set: false };
     w.scene.traverse(o => { if (o.isSprite && o.userData.ph !== undefined) plume.push(o); });
     w.post.render = (sc, cam) => {
