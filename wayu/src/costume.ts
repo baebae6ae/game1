@@ -1,54 +1,52 @@
-// What each 쉼 유형 wears over the ink traveller's robe: its colours, a hat (a 갓, or a traveller's hat in straw), a beard,
+// What each 쉼 유형 wears over the ink traveller's robe: its colours, a hat or the way the hair is worn (drawn in sumi.ts), a beard,
 // something in the hand, something on the back, a few touches. The 한량 lets his hair down and chews a reed; the 어부 wears
 // a straw cape and carries a rod; the 서생 walks under an oiled-paper umbrella; and so on.
 import * as THREE from 'three';
 
-type Hat = 'gat' | 'satgat' | 'paeraengi';
-type Hair = 'up' | 'loose' | 'braid';
+type Hat = 'gat' | 'satgat' | 'paeraengi' | 'jeongja' | 'yugeon' | 'bokgeon' | 'nambawi' | 'fur' | 'topknot' | 'loose' | 'braid';
 type Hold = 'staff' | 'gnarled' | 'rod' | 'umbrella' | 'lantern' | 'plum' | 'fan' | 'brush';
 type Back = 'none' | 'bundle' | 'zither';
 type Extra = 'reed' | 'cape' | 'scarf' | 'gourd' | 'collar' | 'leaf';
-export type Costume = { robe: number; sash: number; hat: Hat; hair?: Hair; beard: 'none' | 'short' | 'long'; hold: Hold; back: Back; extra: Extra[] };
+export type Costume = { robe: number; sash: number; hat: Hat; beard: 'none' | 'short' | 'long'; hold: Hold; back: Back; extra: Extra[] };
 
 /** by type id (see types.ts) */
 export const COSTUMES: Costume[] = [
   { robe: 0xd4d6cf, sash: 0x5a6a7a, hat: 'satgat', beard: 'short', hold: 'staff', back: 'bundle', extra: [] },                 // 0 나그네
-  { robe: 0xf2efe6, sash: 0x8a8a8a, hat: 'gat', beard: 'long', hold: 'staff', back: 'zither', extra: [] },                // 1 은자
-  { robe: 0xe9c9cf, sash: 0x4f8a7a, hat: 'gat', hair: 'loose', beard: 'none', hold: 'fan', back: 'none', extra: ['reed'] },                // 2 한량
-  { robe: 0xdfe6ea, sash: 0x3f4a7a, hat: 'gat', beard: 'short', hold: 'brush', back: 'none', extra: ['scarf'] },           // 3 시인
+  { robe: 0xf2efe6, sash: 0x8a8a8a, hat: 'topknot', beard: 'long', hold: 'staff', back: 'zither', extra: [] },                // 1 은자
+  { robe: 0xe9c9cf, sash: 0x4f8a7a, hat: 'loose', beard: 'none', hold: 'fan', back: 'none', extra: ['reed'] },                // 2 한량
+  { robe: 0xdfe6ea, sash: 0x3f4a7a, hat: 'jeongja', beard: 'short', hold: 'brush', back: 'none', extra: ['scarf'] },           // 3 시인
   { robe: 0x50648a, sash: 0xe8e2d0, hat: 'gat', beard: 'short', hold: 'staff', back: 'none', extra: [] },                     // 4 선비
-  { robe: 0xd9b48a, sash: 0x8a3a2a, hat: 'gat', beard: 'none', hold: 'staff', back: 'none', extra: ['gourd'] },           // 5 이야기꾼
-  { robe: 0xf0e6e6, sash: 0xb3262b, hat: 'gat', beard: 'none', hold: 'plum', back: 'none', extra: [] },                  // 6 주인장
-  { robe: 0xe6e1d2, sash: 0x2f3f5a, hat: 'gat', beard: 'none', hold: 'umbrella', back: 'none', extra: [] },               // 7 서생
+  { robe: 0xd9b48a, sash: 0x8a3a2a, hat: 'bokgeon', beard: 'none', hold: 'staff', back: 'none', extra: ['gourd'] },           // 5 이야기꾼
+  { robe: 0xf0e6e6, sash: 0xb3262b, hat: 'nambawi', beard: 'none', hold: 'plum', back: 'none', extra: [] },                  // 6 주인장
+  { robe: 0xe6e1d2, sash: 0x2f3f5a, hat: 'yugeon', beard: 'none', hold: 'umbrella', back: 'none', extra: [] },               // 7 서생
   { robe: 0xc7955a, sash: 0x6a3a22, hat: 'paeraengi', beard: 'none', hold: 'staff', back: 'bundle', extra: ['leaf'] },       // 8 유람객
   { robe: 0xb8b2a0, sash: 0x5a5040, hat: 'satgat', beard: 'short', hold: 'rod', back: 'none', extra: ['cape'] },              // 9 어부
-  { robe: 0xe8eedf, sash: 0x5a7ab0, hat: 'gat', hair: 'braid', beard: 'none', hold: 'lantern', back: 'none', extra: [] },                 // 10 몽상가
-  { robe: 0x45484e, sash: 0x8a7a5a, hat: 'gat', beard: 'long', hold: 'gnarled', back: 'none', extra: ['collar'] },             // 11 고수
+  { robe: 0xe8eedf, sash: 0x5a7ab0, hat: 'braid', beard: 'none', hold: 'lantern', back: 'none', extra: [] },                 // 10 몽상가
+  { robe: 0x45484e, sash: 0x8a7a5a, hat: 'fur', beard: 'long', hold: 'gnarled', back: 'none', extra: ['collar'] },             // 11 고수
 ];
 
 type Thing = (g: THREE.BufferGeometry, c: number | THREE.Material, p: THREE.Object3D, x?: number, y?: number, z?: number) => THREE.Mesh;
 const tube = (pts: number[][], r: number, seg = 12) => new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts.map(([x, y, z]) => new THREE.Vector3(x, y, z))), seg, r, 6);
 
 /** what to hang them on. head: the face looks along +z, a ball of radius .13 centred at y .17; back: from the feet up, in
- *  metres (shoulders at .85, belt at .55); staff: stands at the right hand; hand: where the right sleeve ends; hat: its brim at y 0 */
-export type Parts = { thing: Thing; head: THREE.Object3D; back: THREE.Object3D; staff: THREE.Object3D; hand: THREE.Object3D; hat: THREE.Object3D };
+ *  metres (shoulders at .85, belt at .55); staff: stands at the right hand; hand: where the right sleeve ends; hat: its brim at y 0; glow: a colour that shines at night */
+export type Parts = { thing: Thing; glow: (c: number) => THREE.Material; head: THREE.Object3D; back: THREE.Object3D; staff: THREE.Object3D; hand: THREE.Object3D; hat: THREE.Object3D };
 export function dress(c: Costume, p: Parts) {
   const m = p.thing, hair = 0x2e2629;
-  if (c.hair === 'loose') { const b = m(new THREE.CylinderGeometry(.118, .15, .30, 18, 4, true, Math.PI * .5, Math.PI), hair, p.head, 0, .05, -.015); b.scale.z = .9; }   // let down: it falls behind to the shoulders
-  if (c.hair === 'braid') { for (let i = 0; i < 7; i++) m(new THREE.SphereGeometry(.031 - i * .0022, 10, 8), hair, p.head, 0, .09 - i * .042, -.135 - i * .004); m(new THREE.BoxGeometry(.05, .1, .008), 0xc0332e, p.head, 0, -.225, -.165); }   // a braid, tied with a red 댕기
+  if (c.hat === 'braid') { for (let i = 0; i < 9; i++) m(new THREE.SphereGeometry(.036 - i * .0022, 10, 8), hair, p.head, 0, .09 - i * .044, -.140 - i * .006).scale.x = 1.1; m(new THREE.BoxGeometry(.062, .13, .008), 0xc0332e, p.head, 0, -.345, -.196); m(new THREE.SphereGeometry(.018, 8, 6), 0xc0332e, p.head, 0, -.28, -.192); }   // a braid, tied with a red 댕기
   // ---- in the hand
   if (c.hold === 'staff') { m(new THREE.CylinderGeometry(.022, .028, 1.55, 8), 0x5a3e2a, p.staff); m(new THREE.SphereGeometry(.045, 10, 8), 0x5a3e2a, p.staff, 0, .78, 0); }
   if (c.hold === 'gnarled') m(tube([[0, -.77, 0], [.03, -.3, .02], [-.02, .1, -.02], [.04, .5, .03], [-.03, .82, 0], [.05, .9, .05]], .03, 24), 0x3e2a1e, p.staff);
   if (c.hold === 'rod') { m(new THREE.CylinderGeometry(.008, .02, 2.5, 6), 0x6a5a3a, p.staff, 0, .5, -.3).rotation.x = -.45; m(tube([[0, 1.62, -.84], [0, 1.0, -.95], [0, .2, -1.0]], .003, 6), 0x8a8578, p.staff); }
   if (c.hold === 'umbrella') {   // held up and tipped over the shoulder
-    const u = new THREE.Group(); u.position.set(-.16, .72, -.06); u.rotation.z = .24; u.scale.setScalar(1.25); p.staff.add(u);
+    const u = new THREE.Group(); u.position.set(-.16, .86, -.06); u.rotation.z = .24; u.scale.setScalar(1.25); p.staff.add(u);
     m(new THREE.CylinderGeometry(.012, .012, 1.5, 6), 0x5a3e2a, u, 0, .1, 0); m(new THREE.ConeGeometry(.62, .22, 24, 1, true), 0xdcb96f, u, 0, .9, 0);
     for (let i = 0; i < 9; i++) { const a = i / 9 * Math.PI * 2; m(tube([[0, 1.015, 0], [Math.sin(a) * .6, .795, Math.cos(a) * .6]], .006, 2), 0x6a4a2a, u); }
   }
   if (c.hold === 'lantern') {
     const s = new THREE.Group(); s.rotation.x = .75; s.position.set(-.05, .36, -.02); p.staff.add(s); m(new THREE.CylinderGeometry(.012, .012, 1, 6), 0x5a3e2a, s, 0, .5, 0);
     const l = new THREE.Group(); l.position.set(0, 1.0, 0); l.rotation.x = -.75; s.add(l); m(new THREE.CylinderGeometry(.006, .006, .14, 5), 0x2a2420, l, 0, -.07, 0);
-    m(new THREE.CylinderGeometry(.09, .09, .2, 14), 0xd8553f, l, 0, -.25, 0); for (const y of [-.14, -.36]) m(new THREE.CylinderGeometry(.095, .095, .03, 14), 0x2f4f9a, l, 0, y, 0);
+    m(new THREE.CylinderGeometry(.09, .09, .2, 14), p.glow(0xe8694a), l, 0, -.25, 0); for (const y of [-.14, -.36]) m(new THREE.CylinderGeometry(.095, .095, .03, 14), 0x2f4f9a, l, 0, y, 0);
   }
   if (c.hold === 'plum') {
     const g = new THREE.Group(); g.rotation.set(.35, 0, .2); g.scale.setScalar(1.1); p.hand.add(g); m(tube([[0, 0, 0], [.02, .2, 0], [-.04, .38, .02], [.03, .5, 0]], .01, 10), 0x3a2a20, g); m(tube([[.02, .2, 0], [.12, .3, .02]], .007, 4), 0x3a2a20, g);
