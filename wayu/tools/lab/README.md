@@ -6,3 +6,5 @@ four figures (`src/proto.ts`), three ink trails (`src/trail.ts`), painted ground
 hem is soft. Standing, they are a clear figure; walking, the body comes apart into a couple of dozen big brush strokes that stretch out
 behind and gather back into a person when they stop. Nothing is left on the ground. It renders on its own sheet, laid over the finished picture.
 `sumi-film.cjs <back|side|fall|sit>` films it on a phone-shaped picture, `sumi-figures.cjs <tag> <views>` takes stills.
+`sumi({ face: 1..4, way: 'cloth' | 'ink' | 'redraw' })`: four faces (under the hat, smiling lines, two dots, bearded) and three quiet ways of moving.
+The brush-stroke way (`strokes`) was turned down: the body itself should stay whole.

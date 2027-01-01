@@ -10,28 +10,33 @@ const NOISE = `
   float fb(vec2 p){ return ns(p)*.5+ns(p*2.03+7.1)*.27+ns(p*4.1+3.7)*.15+ns(p*8.3+1.3)*.08; }
   vec3 inkC(float d){ d=clamp(d,0.,1.); vec3 a=vec3(.972,.958,.925), b=vec3(.775,.795,.795), c=vec3(.44,.465,.485), e=vec3(.085,.085,.10); return d<.28 ? mix(a,b,d/.28) : d<.62 ? mix(b,c,(d-.28)/.34) : mix(c,e,(d-.62)/.38); }`;
 const VERT = `attribute vec3 at; varying vec3 vA, vN, vL; varying float vZ; void main(){ vA=at; vL=position; vN=normalize(normalMatrix*normal); vec4 c=modelViewMatrix*vec4(position,1.); vZ=-c.z; gl_Position=projectionMatrix*c; }`;
-const U = { tDep: { value: null as THREE.Texture | null }, uRes: { value: new THREE.Vector2(1, 1) }, uNF: { value: new THREE.Vector2(.1, 2000) }, uT: { value: 0 }, uSoak: { value: .6 }, uGo: { value: 0 }, uG: { value: 0 }, uSf: { value: 0 }, uDir: { value: new THREE.Vector2() } };
-const HEAD = `precision highp float; varying vec3 vA, vN, vL; varying float vZ; uniform sampler2D tDep; uniform vec2 uRes, uNF; uniform float uT, uSoak, uGo, uG; layout(location=1) out vec4 oB; ${NOISE}
+const U = { tDep: { value: null as THREE.Texture | null }, uRes: { value: new THREE.Vector2(1, 1) }, uNF: { value: new THREE.Vector2(.1, 2000) }, uT: { value: 0 }, uSoak: { value: .6 }, uGo: { value: 0 }, uG: { value: 0 }, uSf: { value: 0 }, uFl: { value: 0 }, uWa: { value: 0 }, uSeed: { value: 0 }, uDir: { value: new THREE.Vector2() } };
+const HEAD = `precision highp float; varying vec3 vA, vN, vL; varying float vZ; uniform sampler2D tDep; uniform vec2 uRes, uNF; uniform float uT, uSoak, uGo, uG, uFl, uWa; layout(location=1) out vec4 oB; ${NOISE}
   void hide(){ float d=texture2D(tDep,gl_FragCoord.xy/uRes).r; d=uNF.x*uNF.y/(uNF.y-d*(uNF.y-uNF.x)); if(d<vZ-.35) discard; }
   float lit(){ vec3 n=normalize(vN)*(gl_FrontFacing?1.:-1.); return dot(n,normalize(vec3(-.5,.72,.48)))*.5+.5; }`;
 const paint = (part: number, body: string, uniforms: any = {}, o: any = {}) => new THREE.ShaderMaterial({ glslVersion: THREE.GLSL3, side: THREE.DoubleSide, uniforms: { ...U, ...uniforms }, vertexShader: VERT, fragmentShader: `layout(location=0) out vec4 oA; ${HEAD.replace('precision highp float;', '')} ${uniforms.tH ? 'uniform sampler2D tH;' : ''} void main(){ hide(); vec3 col=vec3(1.); float al=1., ln=1.; ${body} if(al<.02) discard; oA=vec4(col*al,al); oB=vec4(vZ, ${(part / 10).toFixed(2)}, ln, 1.)*al; }`, transparent: true, depthWrite: true, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor, ...o });
 
-function headArt() {
+function headArt(kind: number) {
   const c = document.createElement('canvas'); c.width = 2048; c.height = 1024; const g = c.getContext('2d')!, X = 512, Y = 566;
-  g.fillStyle = '#fbefe0'; g.fillRect(0, 0, 2048, 1024);
+  g.fillStyle = ['', '#f6ead9', '#f9eee0', '#f8f3e8', '#f1dfc8'][kind]; g.fillRect(0, 0, 2048, 1024);
   // a wash put down wet: uneven, with a darker rim where it dried
   const wash = (x: number, y: number, rx: number, ry: number, col: string, a: number, sd: number) => { const edge = (k: number) => { g.beginPath(); for (let i = 0; i <= 60; i++) { const t = i / 60 * TAU, q = k * (1 + .13 * Math.sin(t * 2 + sd) + .08 * Math.sin(t * 3 + sd * 2.1) + .05 * Math.sin(t * 7 + sd * 3.7)); g.lineTo(x + Math.cos(t) * rx * q, y + Math.sin(t) * ry * q); } g.fill(); }; g.save(); for (let i = 0; i < 9; i++) { g.filter = `blur(${10 - i * .6}px)`; g.fillStyle = `rgba(${col},${a / 9})`; edge(1 - i * .085); } g.restore(); };
-  wash(X - 172, Y + 66, 82, 50, '226,104,84', .74, 1.3); wash(X + 170, Y + 70, 88, 48, '226,104,84', .7, 4.1); wash(X + 2, Y + 50, 30, 20, '222,120,98', .4, 2.2);
-  wash(X, Y - 200, 360, 120, '150,150,160', .5, .7); wash(X, Y + 330, 300, 110, '170,140,125', .6, 5.2);
+  wash(X, Y + 330, 300, 110, '170,140,125', .5, 5.2);
   // one touch of the brush: pressure along the way, hairs at the end
   const st = (p: number[][], w: number[], a = .92, col = '36,30,34', dry = 0) => { const n = 90; for (let i = 0; i <= n; i++) { const t = i / n, u = 1 - t, x = u * u * p[0][0] + 2 * u * t * p[1][0] + t * t * p[2][0], y = u * u * p[0][1] + 2 * u * t * p[1][1] + t * t * p[2][1], r = Math.max(.5, t < .5 ? lerp(w[0], w[1], sm(0, 1, t * 2)) : lerp(w[1], w[2], sm(0, 1, t * 2 - 1))); g.fillStyle = `rgba(${col},${a * .5 * (1 - dry * t)})`; for (let b = 0; b < 3; b++) { g.beginPath(); g.arc(x + (hash(b + p[0][0]) - .5) * r * .7, y + (hash(b * 3 + p[0][1]) - .5) * r * .7, r * .8, 0, TAU); g.fill(); } } };
-  for (const s of [-1, 1]) { const ex = X + s * (s < 0 ? 108 : 106), ey = Y + (s < 0 ? 0 : -2);
-    st([[ex - s * 30, ey - 89], [ex + s * 7, ey - 109], [ex + s * 46, ey - 87]], [4, 10, 3], .34, '60,52,56', .7);                                    // brow: pale and soft
-    g.save(); g.filter = 'blur(1.6px)'; const q = g.createLinearGradient(0, ey - 32, 0, ey + 36); q.addColorStop(0, '#1b171b'); q.addColorStop(.55, '#2a2122'); q.addColorStop(1, '#6a4536'); g.fillStyle = q; g.beginPath(); g.ellipse(ex, ey + 3, 23, 33, s * -.06, 0, TAU); g.fill(); g.restore();
-    st([[ex - s * 27, ey - 16], [ex, ey - 46], [ex + s * 31, ey - 10]], [2, 7, 2], .9);   // the lid, and its flick
-    g.fillStyle = 'rgba(255,253,247,.96)'; g.beginPath(); g.ellipse(ex - 7, ey - 10, 7, 9, .3, 0, TAU); g.fill(); g.fillStyle = 'rgba(255,244,230,.5)'; g.beginPath(); g.ellipse(ex + 8, ey + 17, 4, 5, 0, 0, TAU); g.fill(); }
-  st([[X + 8, Y + 34], [X + 16, Y + 56], [X - 4, Y + 58]], [1, 3.6, 1], .5, '120,66,54');
-  st([[X - 36, Y + 98], [X + 2, Y + 128], [X + 38, Y + 95]], [1.5, 5, 1.5], .85, '92,40,38'); wash(X + 2, Y + 124, 17, 8, '205,84,74', .7, 3);
+  const INK = '30,26,30', cheek = (dx: number, dy: number, rx: number, ry: number, a: number) => { wash(X - dx, Y + dy, rx, ry, '222,98,78', a, 1.3); wash(X + dx, Y + dy + 3, rx, ry, '222,98,78', a, 4.1); };
+  if (kind === 1) {                                                              // all that shows is the nose, the mouth and the chin
+    cheek(176, 84, 92, 46, .7); st([[X + 10, Y + 24], [X + 24, Y + 62], [X - 8, Y + 64]], [1.5, 5, 1.5], .75, '110,62,50'); st([[X - 44, Y + 124], [X + 4, Y + 146], [X + 50, Y + 118]], [2, 6.5, 2], .92, '70,30,30'); st([[X - 14, Y + 172], [X + 2, Y + 178], [X + 18, Y + 171]], [1, 3, 1], .4, '120,70,60');
+  } else if (kind === 2) {                                                       // eyes closed in a smile: two arcs and a small mouth
+    cheek(196, 86, 112, 70, .8); for (const s of [-1, 1]) { const ex = X + s * 122, ey = Y + 26; st([[ex - s * 46, ey + 12], [ex - s * 2, ey - 46], [ex + s * 50, ey + 10]], [3, 10, 3], .96, INK); st([[ex - s * 22, ey - 78], [ex + s * 6, ey - 96], [ex + s * 40, ey - 80]], [5, 11, 4], .3, '60,52,56', .6); }
+    st([[X + 2, Y + 70], [X + 10, Y + 80], [X - 6, Y + 81]], [1, 3.4, 1], .5, '150,80,64'); st([[X - 26, Y + 112], [X - 12, Y + 130], [X, Y + 114]], [2, 5, 2], .9, INK); st([[X, Y + 114], [X + 14, Y + 131], [X + 28, Y + 111]], [2, 5, 2], .9, INK);
+  } else if (kind === 3) {                                                       // bare paper, two dabs
+    for (const s of [-1, 1]) { g.save(); g.filter = 'blur(1.2px)'; g.fillStyle = `rgb(${INK})`; g.beginPath(); g.ellipse(X + s * 104, Y + 42, 15, 20, s * .15, 0, TAU); g.fill(); g.restore(); } wash(X - 190, Y + 92, 64, 40, '205,70,54', .62, 1.3); wash(X + 190, Y + 95, 64, 40, '205,70,54', .62, 4.1);
+  } else {                                                                       // narrow eyes, heavy brows, a beard in single hairs
+    cheek(178, 62, 80, 40, .42); for (const s of [-1, 1]) { const ex = X + s * 104, ey = Y - 4; for (let i = 0; i < 9; i++) st([[ex - s * (44 - i * 11), ey - 58 - i * 1.4], [ex - s * (34 - i * 11), ey - 82], [ex - s * (10 - i * 11), ey - 76 + i * 1.6]], [3, 5, .8], .7, '52,46,50', .4); st([[ex - s * 42, ey + 8], [ex + s * 2, ey - 20], [ex + s * 52, ey + 6]], [3, 7.5, 2], .95, INK); st([[ex - s * 20, ey + 6], [ex + s * 2, ey + 13], [ex + s * 24, ey + 5]], [3, 9, 3], .9, INK); st([[ex - s * 20, ey + 34], [ex + s * 8, ey + 44], [ex + s * 36, ey + 32]], [1, 2.6, 1], .35, '110,70,58'); }
+    st([[X + 12, Y - 10], [X + 34, Y + 62], [X - 2, Y + 66]], [1.5, 5, 2], .7, '110,66,52'); st([[X - 30, Y + 122], [X, Y + 130], [X + 30, Y + 121]], [1.5, 4.5, 1.5], .85, '120,48,42');
+    for (const s of [-1, 1]) for (let i = 0; i < 16; i++) { const k = i / 15; st([[X + s * (6 + k * 26), Y + 92 + k * 3], [X + s * (46 + k * 26), Y + 92 + k * 8], [X + s * (70 + k * 34 + hash(i) * 14), Y + 128 + k * 26 + hash(i + 4) * 20]], [1.6, 3.4, .6], .62, '44,40,46', .5); }
+  }
   // ear: two lines and a little colour
   for (const s of [-1, 1]) { const e = (X + s * 522 + 2048) % 2048; wash(e, Y + 20, 34, 52, '226,130,108', .5, 2 + s); st([[e - s * 26, Y - 34], [e + s * 52, Y - 44], [e + s * 4, Y + 66]], [2, 4.5, 1.5], .62, '90,58,52'); st([[e - s * 6, Y - 14], [e + s * 22, Y + 2], [e - s * 4, Y + 30]], [1, 3, 1], .45, '90,58,52'); }
   // hair, combed up under the hat; its edge is the ends of the strokes
@@ -40,9 +45,11 @@ function headArt() {
   for (let i = 0; i < 900; i++) { const x = hash(i) * 2048, e = line(x), k = hash(i + 7), w = 1 + hash(i + 3) * 4; g.strokeStyle = k < .5 ? `rgba(122,126,138,${.06 + k * .34})` : 'rgba(26,23,28,.75)'; g.lineWidth = w; g.beginPath(); g.moveTo(x + (hash(i + 5) - .5) * 70, 100); g.quadraticCurveTo(x + 16, e * .6, x + (hash(i + 9) - .5) * 14, e + (k < .5 ? -20 : 34) * hash(i + 11)); g.stroke(); }
   const t = new THREE.CanvasTexture(c); t.anisotropy = 8; t.colorSpace = THREE.NoColorSpace; return { t, line };
 }
-let HA: ReturnType<typeof headArt> | null = null;
+const HAS: Record<number, ReturnType<typeof headArt>> = {};
 
-export function sumi() {
+// face: 1 deep under the hat, 2 smiling lines, 3 two dots on bare paper, 4 a traveller with a beard. way: cloth | ink | redraw
+export function sumi(opt: { face?: number; way?: string } = {}) {
+  const KF = opt.face ?? 2, way = opt.way ?? 'cloth';
   const body = new THREE.Scene(), air = new THREE.Scene(), root = new THREE.Group(); body.add(root);
   const TOP = .88, HEM = .0, Rr = curve([[0, .05], [.05, .092], [.13, .142], [.25, .16], [.37, .15], [.43, .152], [.6, .2], [.8, .262], [1, .335]]), DZ = .84, HR = .158, HY = 1.0;
   const S = { lz: 0, vz: 0, lx: 0, vx: 0, tilt: 0, vt: 0, aL: 0, vL: 0, aR: 0, vR: 0, hx: 0, vh: 0, sp: 0, ph: 0, sit: 0, t: 0, roll: 0, turn: 0, yaw: 0, sf: 0, sg: 1, first: true, rz: 0, vr: 0, rx: 0, vrx: 0, soak: .62 };
@@ -64,9 +71,9 @@ export function sumi() {
   // ---- the robe
   const robe = paint(1, `
     float a=vA.x, t=vA.y, f=vA.z, L=lit(); vec2 q=vec2(sin(a)*2.1,cos(a)*2.1); float n1=fb(q*1.1+vec2(t*2.6,-t*1.3)+3.), n2=fb(q*3.1+vec2(t*5.,t*3.)+11.), hair=ns(vec2(a*34.,t*2.2))*.6+ns(vec2(a*77.,t*4.))*.4;
-    float sh=smoothstep(.66,.22,L+(n1-.5)*.34), te=t+(n1-.5)*.42+(n2-.5)*.13, so=smoothstep(uSoak-.3,uSoak+.26,te), rim=exp(-pow((te-uSoak+.2)/.05,2.));
+    float f1=fb(q*1.3+vec2(uFl*.5,t*2.2+uFl)+40.), f2=fb(q*2.9+vec2(t*3.,t*2.-uFl*1.5)+f1*2.5); float sh=smoothstep(.66,.22,L+(n1-.5)*.34), te=t+(n1-.5)*.42+(n2-.5)*.13+uWa*((f1-.5)*1.5+(f2-.5)*.6), so=smoothstep(uSoak-.3,uSoak+.26,te), rim=exp(-pow((te-uSoak+.2)/.05,2.));
     float fl=smoothstep(.45,.92,-f)*smoothstep(.36,.6,t)*(.45+.9*fb(vec2(a*2.,t*4.)));
-    float d=.045+sh*.27+rim*.07+so*(.50+.42*n2+.2*(hair-.5))+fl*.26+(gl_FrontFacing?0.:.45);
+    float d=.045+sh*.27+rim*.07+so*(.50+.42*mix(n2,f2,uWa*.8)+uWa*(f1-.5)*.35+.2*(hair-.5))+fl*.26+(gl_FrontFacing?0.:.45);
     float dry=smoothstep(.56,.95,t)*(1.-so)*0.; col=inkC(d-dry);
     float e=smoothstep(.62,1.,t); float w=fb(vec2(a*3.2,t*3.-uT*.22)+20.); al=1.-smoothstep(.34,1.02,e*(.86+uGo*.12)+(w-.5)*1.5*e+(hair-.5)*.34*e); al*=1.-smoothstep(.84,.99,t+(hair-.5)*.10+(w-.5)*.16); ln=1.-smoothstep(.5,.72,t); float D=ns(vec2(abs(a)*6.,t*1.3+3.))*.7+ns(vec2(abs(a)*30.,t*2.))*.3; al*=smoothstep(-.06,.10,D-uG*1.12*(.12+1.1*smoothstep(.1,.75,t))); ln*=1.-uG*.8;`);
   robe.forceSinglePass = false; const rb = sheet(96, 40, (u, t) => P(u * TAU - Math.PI, t), robe, (u, t) => { const a = u * TAU - Math.PI; return [a, t, fold(a, t)]; }, true); rb.renderOrder = 0;
@@ -86,24 +93,25 @@ export function sumi() {
     const pt = (u: number, s: number, k = 1) => { const a = u * TAU, c = armAt(sd, s), deep = .055 + .2 * (1 - S.sit * .6) * Math.pow(sm(.05, 1.02, s), 1.25), th = .058 * sm(-.05, .25, s) * (1 - .35 * s), up = Math.cos(a), lat = Math.sin(a), dn = (1 - up) * .5, V = sd < 0 ? S.vL : S.vR, ripple = Math.sin(s * 9 + dn * 5 + sd) * .006 * s;
       const nx = sd * (lat * th * k * (1 - dn * .3) + ripple), swing = (-V * .016 + S.lz * 1.15) * dn * dn * s; return o.copy(c).add(v.set(nx + sd * dn * .018 * s + S.lx * dn * s * 1.1, .045 * (1 - s * .3) - dn * deep * 2 * (k < 1 ? .96 : 1) * (.5 + .5 * s) * .86 + Math.abs(swing) * .25, -dn * deep * .42 + swing)); };
     const cloth = paint(sd < 0 ? 5 : 6, `
-      float u=vA.x, s=vA.y, dn=vA.z, L=lit(); vec2 q=vec2(s*2.4,dn*3.)+${sd < 0 ? '5.' : '19.'}; float n1=fb(q*1.3), n2=fb(q*4.), sh=smoothstep(.68,.24,L+(n1-.5)*.3), te=dn*.62+s*.3+(n1-.5)*.4, so=smoothstep(.56,1.02,te+uGo*.04);
+      float u=vA.x, s=vA.y, dn=vA.z, L=lit(); vec2 q=vec2(s*2.4,dn*3.)+${sd < 0 ? '5.' : '19.'}; float n1=fb(q*1.3), n2=fb(q*4.), sh=smoothstep(.68,.24,L+(n1-.5)*.3), te=dn*.62+s*.3+(n1-.5)*.4+uWa*(fb(q*1.5+vec2(-uFl*.8,uFl)+9.)-.5)*.9, so=smoothstep(.56,1.02,te+uGo*.04);
       float fl=smoothstep(.80,.98,sin(dn*7.+s*9.+n1*3.)*.5+.5)*smoothstep(.25,.7,s)*.16; float d=.045+sh*.27+so*(.34+.4*n2)+fl; if(!gl_FrontFacing) d=.22+.22*n2+.12*s; d=mix(d,.02,smoothstep(.945,.955,s)*(gl_FrontFacing?.75:0.)); col=inkC(d); float D=ns(vec2(dn*5.+2.,s*1.6))*.7+ns(vec2(dn*26.,s*2.))*.3; al*=smoothstep(-.06,.10,D-uG*1.15*(.1+.95*smoothstep(.1,.8,s))); ln*=1.-uG*.8;`);
     const mesh = sheet(36, 22, (u, s) => pt(u, s), cloth, (u, s) => [u, s, (1 - Math.cos(u * TAU)) * .5], true); if (sd < 0) { const ix = mesh.geometry.index!; const a = ix.array as any; for (let i = 0; i < a.length; i += 3) { const k = a[i]; a[i] = a[i + 1]; a[i + 1] = k; } }
   }
   // ---- feet, head, hat
   const shoe = paint(7, `col=inkC(.86+.14*ns(vL.xz*40.));`), feet = [-1, 1].map(() => { const g = new THREE.SphereGeometry(.05, 16, 12); g.setAttribute('at', new THREE.Float32BufferAttribute(new Float32Array(g.attributes.position.count * 3), 3)); const f = new THREE.Mesh(g, shoe); f.scale.set(.8, .6, 1.5); f.renderOrder = -1; root.add(f); return f; });
-  const head = new THREE.Group(); root.add(head); HA ??= headArt();
+  const head = new THREE.Group(); root.add(head); const HA = HAS[KF] ??= headArt(KF);
   const gs = (x: number, c: number, w: number) => Math.exp(-((x - c) / w) * ((x - c) / w));
   const face = (X: number, Y: number, Z: number, o: THREE.Vector3) => { const front = sm(-.1, .6, Z), mX = gs(X, 0, .34) * sm(.25, .8, Z), jaw = sm(-.18, -1, Y);
-    let x = X * (1 - .21 * jaw - .05 * sm(.3, 1, Y) + .05 * gs(Y, -.3, .28)), y = Y * 1.03 - .05 * front * sm(-.5, -1, Y), z = Z * (.97 - (Z < 0 ? .24 * sm(-.2, -.9, Y) : .06 * jaw));
-    z += mX * (.05 * gs(Y, .34, .24) - .055 * gs(Y, .0, .12) + .03 * gs(Y, -.44, .08) - .035 * gs(Y, -.56, .06) + .085 * gs(Y, -.74, .13)) + .085 * gs(Y, -.2, .085) * gs(X, 0, .12) * sm(.5, .9, Z); const ck = gs(Math.abs(X), .5, .24) * gs(Y, -.3, .2) * front; z += ck * .06; x += Math.sign(X) * ck * .035; return o.set(x, y, z).multiplyScalar(HR * 1.04); };
+    const [fn, fj, fc, fw, fh] = [[1, .21, 1, 1, 1], [.8, .16, 1, 1, 1], [.15, .0, 1.5, 1.07, .95], [0, .10, .5, 1.02, 1.05], [1.25, .27, .2, .94, 1.1]][KF]; let x = X * fw * (1 - fj * jaw - .05 * sm(.3, 1, Y) + .05 * gs(Y, -.3, .28)), y = Y * 1.03 * fh - .05 * front * sm(-.5, -1, Y), z = Z * (.97 - (Z < 0 ? .24 * sm(-.2, -.9, Y) : .06 * jaw));
+    z += mX * (.35 + .65 * Math.min(1, fn)) * (.05 * gs(Y, .34, .24) - .055 * gs(Y, .0, .12) + .03 * gs(Y, -.44, .08) - .035 * gs(Y, -.56, .06) + .085 * gs(Y, -.74, .13)) + .085 * fn * gs(Y, -.2, .085) * gs(X, 0, .12) * sm(.5, .9, Z); const ck = gs(Math.abs(X), .5, .24) * gs(Y, -.3, .2) * front * fc; z += ck * .06; x += Math.sign(X) * ck * .035; if (KF === 1 && y > .2) { const q = sm(.2, .5, y); y = .2 + (y - .2) * .35; x *= 1 - q * .42; z *= 1 - q * .42; } return o.set(x, y, z).multiplyScalar(HR * 1.04); };
   { const g = new THREE.SphereGeometry(1, 96, 72), p = g.attributes.position as THREE.BufferAttribute, uv = g.attributes.uv as THREE.BufferAttribute, at: number[] = [];
     for (let i = 0; i < p.count; i++) { const y = (1 - uv.getY(i)) * 1024, e = HA.line(uv.getX(i) * 2048), k = 1 + .045 * sm(18, -50, y - e); face(p.getX(i), p.getY(i), p.getZ(i), v).multiplyScalar(k); p.setXYZ(i, v.x, v.y, v.z); at.push(uv.getX(i), uv.getY(i), 0); }
     g.setAttribute('at', new THREE.Float32BufferAttribute(at, 3)); g.computeVertexNormals();
-    head.add(new THREE.Mesh(g, paint(8, `vec3 c=texture(tH,vA.xy).rgb; float n=fb(vL.xy*22.+3.), m=fb(vL.yx*60.+1.), k=step(.45,c.g), rim=1.-abs(normalize(vN).z); vec3 w=mix(vec3(1.),vec3(.88,.80,.76),smoothstep(.34,.72,rim+(n-.5)*.5)); w*=mix(vec3(1.),vec3(.84,.85,.89),smoothstep(.02,.075,vL.y+(n-.5)*.05)); w*=.975+.05*m; col=c*mix(vec3(1.),w,k); ln=1.;`, { tH: { value: HA.t } }))); }
+    head.add(new THREE.Mesh(g, paint(8, `vec3 c=texture(tH,vA.xy).rgb; float n=fb(vL.xy*22.+3.), m=fb(vL.yx*60.+1.), k=step(.45,c.g), rim=1.-abs(normalize(vN).z); vec3 w=mix(vec3(1.),vec3(.88,.80,.76),smoothstep(.34,.72,rim+(n-.5)*.5)); w*=mix(vec3(1.),vec3(.84,.85,.89),smoothstep(.02,.075,vL.y+(n-.5)*.05)); w*=.975+.05*m; col=c*mix(vec3(1.),mix(vec3(1.),w,${KF === 4 ? '1.' : KF === 1 ? '.8' : '.35'}),k); float th=ns(vL.xy*9.+5.); col=mix(col,vec3(.17,.14,.15),k*smoothstep(.86-.16*th,.97-.10*th,rim)*${KF === 3 ? '.95' : '.7'}); ${KF === 1 ? 'col*=mix(vec3(1.),vec3(.20,.20,.24),k*smoothstep(-.012,.035,vL.y+(n-.5)*.05));' : ''} ln=1.;`, { tH: { value: HA.t } }))); }
+  if (KF === 4) for (let i = 0; i < 15; i++) { const a = (i / 14 - .5) * 1.7, l = .62 - Math.abs(a) * .28 + hash(i) * .2; sheet(12, 1, (k, e) => { const q = k * k, wd = .011 * Math.pow(1 - k, .6); o.set(Math.sin(a) * HR * (.62 + .1 * k) * (1 - .45 * q) + (e - .5) * wd + Math.sin(k * 4 + i) * .004, HR * (-.78 + .14 * Math.abs(a) - l * 1.5 * k), HR * (.80 - Math.abs(a) * .3 + .12 * Math.sin(k * 2.4)) + S.rz * .3 * q); o.x += S.rx * .3 * q; return o.applyQuaternion(head.quaternion).add(head.position); }, dark, (k, e) => [k, e, 0]); }
   // loose hair, a few single strokes in front of the ears and at the nape
   for (const s of [-1, 1]) for (const [x, z, l, w, c] of [[.99, .30, .62, .013, .1], [1.0, .17, .78, .01, -.06], [.97, .06, .5, .008, -.16], [.5, -.84, .34, .01, .08], [.2, -.93, .4, .009, -.05]]) sheet(14, 1, (k, e) => { const q = k * k, wd = w * Math.pow(Math.sin(Math.PI * Math.min(1, .18 + k * .82)), .8); o.set(s * (x * HR * (1.07 - .12 * q) + Math.sin(k * 3) * .006), HR * (.34 - l * 1.5 * k), z * HR * 1.03 + c * HR * Math.sin(k * 2.4) + (e - .5) * wd * (Math.abs(z) < .5 ? 1 : 0)); if (Math.abs(z) > .5) o.x += (e - .5) * wd; o.z += S.rz * .34 * q - (S.vh * .004) * q; o.x += S.rx * .25 * q; return o.applyQuaternion(head.quaternion).add(head.position); }, dark, (k, e) => [k, e, 0]);
-  const hat = new THREE.Group(); head.add(hat); hat.position.y = HR * .56; hat.rotation.x = -.06;
+  const hat = new THREE.Group(); head.add(hat); hat.position.y = HR * (KF === 1 ? .25 : KF === 4 ? .66 : .56); hat.rotation.x = KF === 1 ? .10 : -.06; if (KF === 1) hat.scale.set(1.2, 1.0, 1.2);
   { const lath = (pts: number[][], seg: number) => { const g = new THREE.LatheGeometry(pts.map(([r, y]) => new THREE.Vector2(r, y)), seg), uv = g.attributes.uv as THREE.BufferAttribute, at: number[] = []; for (let i = 0; i < uv.count; i++) at.push(uv.getX(i), uv.getY(i), 0); g.setAttribute('at', new THREE.Float32BufferAttribute(at, 3)); return g; };
     const cr = curve([[0, .122], [.1, .117], [.5, .105], [.85, .1], [.95, .094], [1, .0]]), cp: number[][] = []; for (let i = 0; i <= 40; i++) { const k = i / 40; cp.push([Math.max(.0004, cr(k)), .19 * Math.min(1, k * 1.05) - (k > .95 ? (k - .95) * .12 : 0)]); }
     hat.add(new THREE.Mesh(lath(cp, 56), paint(9, `float n=fb(vec2(vA.x*16.,vA.y*2.)), h=ns(vec2(vA.x*150.,vA.y*2.)); col=inkC(.97-.27*smoothstep(.62,.9,lit()+(n-.5)*.3)-.08*h);`)));
@@ -150,27 +158,29 @@ export function sumi() {
   // ---- laying the sheet down
   const rt = new THREE.WebGLRenderTarget(4, 4, { count: 2, samples: 4, type: THREE.HalfFloatType } as any), cam2 = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
   const comp = new THREE.ShaderMaterial({ glslVersion: THREE.GLSL3, transparent: true, depthTest: false, depthWrite: false, premultipliedAlpha: true, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor, uniforms: { ...U, a: { value: rt.textures[0] }, b: { value: rt.textures[1] }, uO: { value: new THREE.Vector3() } }, vertexShader: 'out vec2 vU; void main(){ vU=uv; gl_Position=vec4(position.xy,0.,1.); }',
-    fragmentShader: `out vec4 o; in vec2 vU; uniform sampler2D a,b; uniform vec2 uRes; uniform vec3 uO; uniform vec2 uDir; uniform float uT, uG, uSf; ${NOISE}
+    fragmentShader: `out vec4 o; in vec2 vU; uniform sampler2D a,b; uniform vec2 uRes; uniform vec3 uO; uniform vec2 uDir; uniform float uT, uG, uSf, uSeed; ${NOISE}
       void main(){ vec2 px=1./uRes, f=(gl_FragCoord.xy-uO.xy)/uO.z; if(abs(f.x)>2.2||f.y<-.7||f.y>1.9) discard; float S=uO.z;
-        vec2 w=vec2(fb(f*9.+2.),fb(f*9.+31.))-.5, w2=vec2(ns(f*60.),ns(f*60.+8.))-.5; vec2 u=vU+(w*.016+w2*.0035)*S*px;
-        vec4 A=texture(a,u), B=texture(b,u); float pr=.45+1.25*smoothstep(.3,.72,fb(f*5.+13.)), R=max(.7,S*.0048)*pr, e=0., far=0.; 
+        vec2 w=vec2(fb(f*9.+2.+uSeed),fb(f*9.+31.-uSeed))-.5, w2=vec2(ns(f*60.),ns(f*60.+8.))-.5; vec2 u=vU+(w*(uSeed>0.?.030:.016)+w2*.0035)*S*px;
+        vec4 A=texture(a,u), B=texture(b,u); float pr=.45+1.25*smoothstep(.3,.72,fb(f*5.+13.+uSeed*1.7)), R=max(.7,S*.0048)*pr, e=0., far=0.; 
         for(int i=0;i<12;i++){ float g=float(i)*.5236; vec2 d=vec2(cos(g),sin(g))*R*px; vec4 C=texture(a,u+d), D=texture(b,u+d); float out1=clamp(A.a-C.a,0.,1.); float dp=(C.a>.5&&A.a>.5)?smoothstep(.02,.05,D.x/C.a-B.x/A.a)*step(.01,abs(D.y/C.a-B.y/A.a)):0.; e+=max(out1,dp*.75); }
         float ln=smoothstep(.12,.5,e/12.)*clamp(B.z/max(B.a,.01),0.,1.)*smoothstep(.18,.5,pr*.62); ln*=1.-uG*.55; if(uG*uSf>.01){ vec2 dn=uDir/max(length(uDir),1e-3); float q=dot(f,vec2(-dn.y,dn.x)), al2=dot(f,dn), st=ns(vec2(q*24.,al2*1.2+3.))*.6+ns(vec2(q*70.,al2*2.))*.4, L=uG*.20*uSf*pow(st,1.5), jt=h2(gl_FragCoord.xy*.37); for(int i=1;i<17;i++){ float k=(float(i)-jt)/16.; vec4 C=texture(a,u+uDir*px*L*k); float dk=C.a>.01?1.-smoothstep(.55,.8,dot(C.rgb/C.a,vec3(.333))):0.; A+=(1.-A.a)*C*(1.-k*.5)*smoothstep(.28,.5,st)*dk*.45; } } vec3 c=A.rgb/max(A.a,.001);
         vec3 bl=vec3(0.); float ba=0.; for(int i=0;i<8;i++){ float g=float(i)*.785; vec4 C=texture(a,u+vec2(cos(g),sin(g))*S*.012*px); bl+=C.rgb; ba+=C.a; } c=mix(c,bl/max(ba,.001),.3*min(1.,ba*.2));
-        float gr=ns(f*150.)*.6+ns(f*310.)*.4, lu=dot(c,vec3(.333)); c*=1.+(gr-.5)*.16*smoothstep(.95,.5,lu); c=mix(c,vec3(.10,.10,.115),ln*.84); o=vec4(c*A.a,A.a); }` });
+        float gr=ns(f*150.+uSeed*9.)*.6+ns(f*310.)*.4, lu=dot(c,vec3(.333)); c*=1.+(gr-.5)*.16*smoothstep(.95,.5,lu); c=mix(c,vec3(.10,.10,.115),ln*.84); o=vec4(c*A.a,A.a); }` });
   const qs = new THREE.Scene(), qm = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), comp); qm.frustumCulled = false; qs.add(qm);
   const spring = (x: number, xv: number, to: number, f: number, z: number, h: number) => { xv += ((to - x) * f * f - 2 * z * f * xv) * h; return [x + xv * h, xv]; }, pc = new THREE.Color();
+  let hold = 1, lift = 0;
   return {
     root, S, D: { hy: HY, head: HR }, mount(_: THREE.Object3D) {},
     move(at: THREE.Vector3, yaw: number, vel: number, phase: number, sit: number, dt: number, t: number, _c?: number) {
+      if (way === 'redraw') { hold += dt; if (hold < .118) { root.position.set(at.x, at.y + lift, at.z); pool.position.set(at.x, at.y + .035, at.z); return; } dt = hold; hold = 0; U.uSeed.value = (U.uSeed.value + 7.31) % 97; } else U.uSeed.value = 0;
       if (S.first) { S.yaw = yaw; S.first = false; } const turn = Math.atan2(Math.sin(yaw - S.yaw), Math.cos(yaw - S.yaw)) / Math.max(dt, .001); S.yaw = yaw; S.t = t; S.ph = phase; S.sit = sit; S.sp += (cl(vel / 2.1, 0, 1.7) * (1 - sit) - S.sp) * (1 - Math.exp(-dt * 6));
       const n = Math.max(1, Math.ceil(dt / .01)), h = dt / n, sw = Math.sin(phase) * .8 * Math.min(1.1, S.sp);
       for (let i = 0; i < n; i++) { [S.lz, S.vz] = spring(S.lz, S.vz, -S.sp * .105, 6.5, .34, h); [S.lx, S.vx] = spring(S.lx, S.vx, cl(-turn * .035, -.14, .14) + Math.sin(phase) * .014 * S.sp, 6.5, .34, h); [S.rz, S.vr] = spring(S.rz, S.vr, -S.sp * .22, 5.2, .26, h); [S.rx, S.vrx] = spring(S.rx, S.vrx, cl(-turn * .05, -.2, .2), 5.2, .26, h); [S.tilt, S.vt] = spring(S.tilt, S.vt, Math.min(S.sp, 1.15) * .42, 6, .5, h); [S.aL, S.vL] = spring(S.aL, S.vL, sw, 9, .45, h); [S.aR, S.vR] = spring(S.aR, S.vR, -sw, 9, .45, h); [S.hx, S.vh] = spring(S.hx, S.vh, S.tilt * .12 - S.vt * .03, 8, .4, h); }
-      S.roll = Math.sin(phase) * S.sp; S.turn = lerp(S.turn, cl(turn * .1, -.35, .35), 1 - Math.exp(-dt * 5)); S.soak = lerp(S.soak, .64 - Math.min(1.3, S.sp) * .12, 1 - Math.exp(-dt * 1.5)); U.uSoak.value = S.soak; U.uGo.value = Math.min(1, S.sp); U.uT.value = t; { const g = (1 - Math.exp(-vel / 1.0)) * (1 - sit); U.uG.value += (g - U.uG.value) * (1 - Math.exp(-dt * (g > U.uG.value ? 5.5 : 3.6))); if (U.uG.value < .01 && g < .01) U.uG.value = 0; }
-      const bob = Math.abs(Math.cos(phase)) * .026 * S.sp; root.position.copy(at); root.position.y += bob; root.rotation.set(0, yaw, S.roll * .018);
+      S.roll = Math.sin(phase) * S.sp; S.turn = lerp(S.turn, cl(turn * .1, -.35, .35), 1 - Math.exp(-dt * 5)); S.soak = lerp(S.soak, .64 - Math.min(1.3, S.sp) * .12, 1 - Math.exp(-dt * 1.5)); U.uSoak.value = S.soak; U.uGo.value = Math.min(1, S.sp); U.uT.value = t; { const g = way === 'strokes' ? (1 - Math.exp(-vel / 1.0)) * (1 - sit) : 0; U.uG.value += (g - U.uG.value) * (1 - Math.exp(-dt * (g > U.uG.value ? 5.5 : 3.6))); if (U.uG.value < .01 && g < .01) U.uG.value = 0; }
+      const bob = Math.abs(Math.cos(phase)) * .026 * S.sp; lift = bob; root.position.copy(at); root.position.y += bob; root.rotation.set(0, yaw, S.roll * .018);
       for (const s of skins) { const p = s.g.attributes.position as THREE.BufferAttribute, W = s.NA + 1; for (let i = 0; i < s.n; i++) { const w = s.f((i % W) / s.NA, Math.floor(i / W) / s.NT); p.setXYZ(i, w.x, w.y, w.z); } p.needsUpdate = true; s.g.computeVertexNormals(); if (s.wrap) { const N = s.g.attributes.normal as THREE.BufferAttribute; for (let j = 0; j <= s.NT; j++) { const a = j * W, b = a + s.NA; v.set(N.getX(a) + N.getX(b), N.getY(a) + N.getY(b), N.getZ(a) + N.getZ(b)).normalize(); N.setXYZ(a, v.x, v.y, v.z); N.setXYZ(b, v.x, v.y, v.z); } } }
       head.position.set(S.roll * .02, HY - sit * TOP * .35 + Math.sin(t * 1.6) * .004, S.tilt * .16); head.rotation.set(S.hx + sit * .05, S.turn + Math.sin(t * .45) * .06 * (1 - Math.min(1, S.sp)), -S.roll * .03 + S.lx * .4);
-      layStrokes(); feet.forEach((f, i) => { const k = i ? 1 : -1, c = Math.sin(phase) * k; f.visible = sit < .5; f.position.set(k * .075, .028 - bob + Math.max(0, Math.cos(phase) * k) * .045 * S.sp, c * .15 * Math.min(1.1, S.sp) + .05); f.rotation.x = -c * .35 * S.sp; });
+      U.uFl.value += dt * (.10 + S.sp * .8); U.uWa.value = way === 'ink' ? .35 + .65 * Math.min(1, S.sp) : 0; layStrokes(); feet.forEach((f, i) => { const k = i ? 1 : -1, c = Math.sin(phase) * k; f.visible = sit < .5; f.position.set(k * .075, .028 - bob + Math.max(0, Math.cos(phase) * k) * .045 * S.sp, c * .15 * Math.min(1.1, S.sp) + .05); f.rotation.x = -c * .35 * S.sp; });
       pool.position.copy(at); pool.position.y += .035;
     },
     overlay(dep: THREE.Texture, w: number, h: number, cam: THREE.PerspectiveCamera, r: THREE.WebGLRenderer) {
