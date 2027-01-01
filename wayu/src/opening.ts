@@ -9,21 +9,30 @@ import type { Weather } from './sky';
 type View = { cam: [number, number, number]; look: [number, number, number] };
 export type Opening = { season: Season; weather: Weather; hour: number; at: [string, number, number]; yaw: number; night?: boolean; view: View; wide: View };
 
-const SCENES: Record<'sun' | 'rain' | 'snow' | 'moon', Opening> = {
+const PAVILION = { at: ['호숫가 정자', .6, 0] as Opening['at'], yaw: 1.03,
+  view: { cam: [5.2, 3.1, 15.5], look: [0, 1.7, 0] } as View, wide: { cam: [6, 3, 13], look: [0, 1.2, 0] } as View };
+const HOUSE = { at: ['hut', 2.3, 0] as Opening['at'], yaw: .5,
+  view: { cam: [1.5, 3.4, 15], look: [0, .2, 0] } as View, wide: { cam: [1.5, 2.6, 11], look: [0, .6, 0] } as View };
+const day = (season: Season, weather: Weather, hour: number, where: typeof HOUSE): Opening => ({ season, weather, hour, ...where });
+const SCENES = {
+  rain: day('summer', 'rain', 15, PAVILION), snow: day('winter', 'snow', 10, HOUSE),
+  spring: day('spring', 'clear', 10.5, HOUSE), spring2: day('spring', 'clear', 14, PAVILION),
+  summer: day('summer', 'clear', 10.5, PAVILION), summer2: day('summer', 'clear', 15, HOUSE),
+  autumn: day('autumn', 'clear', 15, PAVILION), autumn2: day('autumn', 'clear', 10.5, HOUSE),
+  winter: day('winter', 'clear', 10.5, PAVILION), winter2: day('winter', 'clear', 14, HOUSE),
   sun: { season: 'winter', weather: 'clear', hour: 7.25, at: ['동쪽 벼랑 정자', 2, -6.5], yaw: 1.15,
     view: { cam: [.4, 1.1, -7], look: [0, .9, 9] }, wide: { cam: [.4, 1.5, -7], look: [0, 1.9, 9] } },
-  rain: { season: 'summer', weather: 'rain', hour: 15, at: ['호숫가 정자', .6, 0], yaw: 1.03,
-    view: { cam: [5.2, 3.1, 15.5], look: [0, 1.7, 0] }, wide: { cam: [6, 3, 13], look: [0, 1.2, 0] } },
-  snow: { season: 'winter', weather: 'snow', hour: 10, at: ['hut', 2.3, 0], yaw: .5,
-    view: { cam: [1.5, 3.4, 15], look: [0, .2, 0] }, wide: { cam: [1.5, 2.6, 11], look: [0, .6, 0] } },
   moon: { season: 'summer', weather: 'clear', hour: 19.75, at: ['호숫가 정자', 1.5, -6.5], yaw: 1.1, night: true,
     view: { cam: [.5, .95, -7.2], look: [0, 1.5, 9] }, wide: { cam: [.5, 1.3, -7.4], look: [0, 3.2, 9] } },
-};
-/** the scene for this hour; a link may name one (?s=moon), so a post about the moon opens on the moon */
+} satisfies Record<string, Opening>;
+/** the scene for this hour; a link may name one (?s=moon), so a post about the moon opens on the moon.
+ *  By day it is the season outside, mostly in fair weather: rain (snow in winter) comes about one day in five. */
 export function openingNow(now = new Date(), asked = new URLSearchParams(location.search).get('s')): Opening {
   if (asked && Object.hasOwn(SCENES, asked)) return SCENES[asked as keyof typeof SCENES];
-  const h = now.getHours(), m = now.getMonth();
-  const k = h >= 18 || h < 5 ? 'moon' : h < 9 ? 'sun' : m === 11 || m < 2 ? 'snow' : 'rain', s = SCENES[k];
-  // the sun rises in the season it is
-  return k === 'sun' ? { ...s, season: (['winter', 'winter', 'spring', 'spring', 'spring', 'summer', 'summer', 'summer', 'autumn', 'autumn', 'autumn', 'winter'] as Season[])[m] } : s;
+  const h = now.getHours(), season = (['winter', 'winter', 'spring', 'spring', 'spring', 'summer', 'summer', 'summer', 'autumn', 'autumn', 'autumn', 'winter'] as const)[now.getMonth()];
+  if (h >= 18 || h < 5) return SCENES.moon;
+  if (h < 9) return { ...SCENES.sun, season };   // the sun rises in the season it is
+  const n = Math.round(Date.UTC(now.getFullYear(), now.getMonth(), now.getDate()) / 864e5), k = n % 5;   // (the same all day long)
+  if (k === 2) return season === 'winter' ? SCENES.snow : { ...SCENES.rain, season };
+  return SCENES[k % 2 ? season : `${season}2`];
 }
