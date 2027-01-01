@@ -11,8 +11,8 @@ const [,, clip, dir] = process.argv, C = CLIPS[clip], FADE = C.fade || F;
   const INK = "color:#1f1b18;text-shadow:0 0 14px #f4efe3,0 0 28px #f4efe3,0 0 50px #f4efe3,0 0 80px #f4efe3", PALE = "color:#f6f0e2;text-shadow:0 0 12px #2a2630,0 0 30px #2a2630,0 0 60px #2a2630";
   // kept clear of the parts the apps cover: the top bar, the buttons on the right, the caption at the foot
   for (const [i, w] of C.words.entries()) await draw(`<div style="position:absolute;left:0;right:0;top:${w.top || 270}px;text-align:center;font:400 ${w.lines.join('').length < 5 ? 190 : 148}px/1.0 'Nanum Brush Script';${w.light ? PALE : INK}">${w.lines.join('<br>')}${w.by ? `<div style="font:700 44px/1.9 'Gowun Batang'">${w.by}</div>` : ''}</div>`, `word-${i}`);
-  const paper = C.night ? '' : `<div style="position:absolute;left:90px;right:90px;top:140px;height:560px;background:radial-gradient(closest-side,rgba(244,239,227,.94) 0 35%,rgba(244,239,227,0))"></div>`;
-  await draw(`${paper}<div style="position:absolute;left:0;right:0;top:${C.night ? 480 : 260}px;text-align:center;${C.night ? PALE : INK}"><div style="font:400 230px/1 'Nanum Brush Script'">와유</div><div style="font:700 52px/1.5 'Gowun Batang';letter-spacing:.02em">wayuwalk.com</div></div>`, 'end');
+  const paper = C.night || C.clear ? '' : `<div style="position:absolute;left:90px;right:90px;top:140px;height:560px;background:radial-gradient(closest-side,rgba(244,239,227,.94) 0 35%,rgba(244,239,227,0))"></div>`;
+  await draw(`${paper}<div style="position:absolute;left:0;right:0;top:${C.night ? 480 : C.clear ? 190 : 260}px;text-align:center;${C.night ? PALE : INK}"><div style="font:400 230px/1 'Nanum Brush Script'">와유</div><div style="font:700 52px/1.5 'Gowun Batang';letter-spacing:.02em">wayuwalk.com</div></div>`, 'end');
   if (!process.argv.includes('words')) {
     const total = length(clip), steps = []; let at = 0;
     for (const [n, secs] of C.cuts) { for (const [t, k] of JSON.parse(fs.readFileSync(`${dir}/${clip}-${n}.json`)).steps) if (t < secs) steps.push([at + t, k]); at += secs - FADE; }

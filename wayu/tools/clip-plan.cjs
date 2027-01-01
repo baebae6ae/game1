@@ -7,6 +7,7 @@
 // away: standing with their back to the camera; turns: [[second, turned by from there]]; stroll: off at a walk; emotes: [[second, 'wave' | 'bow']]
 // still: for so many seconds it is a painting on a wall, which then wakes and is entered (clip-scroll.py); silent until it wakes
 // hours: [[seconds, hour], ...] when the day goes by within the shot
+// clear: no pale ground behind the name (something there is meant to be seen)
 // season, weather, as (clothes) on a shot: for that shot alone; crowd: the others standing round them (see clip.cjs)
 // cuts: [shot, seconds used], joined with half-second fades; words: light = pale letters for a night sky, top = pixels from the top; night: the film ends in the dark
 const FADE = .5, PI = Math.PI, CLIPS = {
@@ -24,13 +25,13 @@ const FADE = .5, PI = Math.PI, CLIPS = {
     { secs: 8, hour: 19.9, clear: true, sit: ['hut', 'look', 1.16, 10], cam: [[.6, 1.9, -6.2], [.4, 1.7, -5]], look: [0, 3.6, 9] } ],
     // 신흠's sijo; its last line is about the moon, so the last shot is a clear night
     cuts: [[0, 4.5], [1, 3], [3, 4.5], [4, 8]], words: [{ at: 0, to: 3.9, lines: ['산촌에 눈이 오니', '돌길이 묻혔어라'] }, { at: 6.7, to: 10.2, lines: ['시비를 열지 마라', '날 찾을 이 뉘 있으리'] }, { at: 11, to: 14.9, lines: ['밤중만 일편명월이', '긔 벗인가 하노라'], by: '신흠', top: 480, light: true }], night: true },
-  sun: { season: 'winter', weather: 'clear', look: { robe: 0, sash: 0, ty: 4 }, end: 2.8, shots: [
-    { secs: 4.6, hour: 6.8, to: 7.45, sit: ['동쪽 벼랑 정자', 'look', 1.15, 2, -6.5], cam: [[.5, 2.4, -6.5], [.3, 2.0, -5]], look: [0, 3.0, 14] },
+  sun: { season: 'winter', weather: 'clear', look: { robe: 0, sash: 0, ty: 4 }, end: 2.8, clear: true, shots: [
+    { secs: 4.6, hour: 6.8, to: 7.24, sit: ['동쪽 벼랑 정자', 'look', 1.15, 2, -6.5], cam: [[.5, 2.5, -7], [.45, 2.35, -6.4]], look: [0, 3.0, 14] },
     { secs: 4.8, hour: 9, weather: 'snow', stand: [30, 15, PI], go: 99, emotes: [[.6, 'wave']], cam: [[0, 1.0, -2.3], [0, 4.2, -10.8]], look: [0, 1.25, 0], stills: [0, .35, .5, .7, 1],
       crowd: [[-1.9, -0.3, 0.1, 11, 'wave', 1.5], [1.8, 0.3, -0.09, 7, 'wave', 1.7], [-3.1, -0.9, 0.16, 3, 'wave', 2.2], [3.0, -1.2, -0.15, 8, 'wave', 1.9], [-1.35, 2.3, 0.07, 2, 'wave', 2.0], [1.45, 2.0, -0.07, 10, 'wave', 2.3], [-2.8, 2.5, 0.14, 5, 'wave', 2.1], [2.9, 2.4, -0.14, 9, 'wave', 2.6], [-1.2, 4.4, 0.06, 6, 'wave', 2.5], [1.3, 4.7, -0.07, 1, 'wave', 2.8], [2.8, 4.5, -0.14, 0, 'wave', 2.7]] },
-    { secs: 5, hour: 7.5, to: 7.65, sit: [[135.8, 71.2], 'look', 1.15], cam: [[.3, 2.5, -7.6], [.3, 2.9, -9.2]], look: [0, 3.0, 14],
+    { secs: 5, hour: 7.2, to: 7.28, sit: [[135.8, 71.2], 'look', 1.15], cam: [[.3, 2.5, -7.6], [.3, 2.9, -9.2]], look: [0, 3.0, 14],
       crowd: [[-1.5, 0.1, 0.08, 2, 'sit'], [1.4, -0.3, -0.08, 6, 'sit'], [-2.7, -0.5, 0.08, 0, 'sit'], [2.6, 0.2, -0.08, 10, 'sit'], [-0.95, -1.7, 0.08, 8, 'sit'], [1.0, -1.9, -0.08, 3, 'sit'], [-2.3, -2.1, 0.08, 1, 'sit'], [2.4, -2.0, -0.08, 11, 'sit'], [-1.35, -3.6, 0.08, 5, 'sit'], [1.5, -3.8, -0.08, 9, 'sit'], [3.3, -3.4, -0.08, 7, 'sit']] } ],
-    cuts: [[0, 4.6], [1, 4.8], [2, 5]], words: [{ at: 0, to: 4, lines: ['새해 해돋이', '못 본 사람?'] }, { at: 4.7, to: 8.4, lines: ['저요'] }] },
+    cuts: [[0, 4.6], [1, 4.8], [2, 5]], words: [{ at: 0, to: 4, top: 200, lines: ['새해 해돋이', '못 본 사람?'] }, { at: 4.7, to: 8.4, lines: ['저요'] }] },
   moon: { season: 'summer', weather: 'clear', shots: [
     { secs: 4.5, hour: 20.3, sit: ['호숫가 정자', 'zither', 1.03, .6], cam: [[4, 2.6, 8.5], [6, 4, 13]], look: [0, 1.8, 0] },
     { secs: 8, hour: 20.1, sit: ['호숫가 정자', 'look', 1.1, 1.5, -6.5], cam: [[.6, 1.9, -6.2], [.4, 1.7, -5]], look: [0, 3.6, 9] } ],
