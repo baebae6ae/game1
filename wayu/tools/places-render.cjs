@@ -22,7 +22,7 @@ const P = {
     const c = await b.newContext({ viewport: { width: 960, height: 600 }, deviceScaleFactor: 1.5, locale: 'ko-KR' }); await c.route(/playgama|googlesynd|cloudflareinsights|api\.wayuwalk/, r => r.abort());
     await c.addInitScript(() => localStorage.setItem('wayu.v2', JSON.stringify({ seen: true, together: false, askedName: true, moved: true, quality: 'high', sound: false })));
     const p = await c.newPage(); p.on('pageerror', e => { if (!/fetch/i.test(e.message)) console.log('ERR', id, e.message.slice(0, 200)); });
-    await p.goto(`http://localhost:${process.env.PORT || 5176}/`, { waitUntil: 'domcontentloaded' }); await p.waitForFunction(() => window.__wayu, null, { timeout: 60000 }); await p.waitForTimeout(600);
+    await p.goto(`http://localhost:${process.env.PORT || 5176}/?s=moon`, { waitUntil: 'domcontentloaded' }); await p.waitForFunction(() => window.__wayu, null, { timeout: 60000 }); await p.waitForTimeout(600);
     const pic = await p.evaluate(async P => {
       const w = __wayu, W = w.walker, T = await import('/src/terrain.ts'); w.setFlow(0); document.getElementById('startBtn').click();
       if (Array.isArray(P)) {

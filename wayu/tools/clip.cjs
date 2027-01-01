@@ -18,7 +18,7 @@ const C = CLIPS[clip], S = C.shots[+shotN], FPS = 30, N = Math.round(S.secs * FP
     window.__hold = () => { t = real(); held = true; }; window.__step = ms => { t += ms; const a = q; q = []; a.forEach(f => f(t)); };
   });
   const p = await c.newPage(); p.on('pageerror', e => { if (!/fetch/i.test(e.message)) console.log('ERR', e.message); });
-  await p.goto(`http://localhost:${process.env.PORT || 5176}/`, { waitUntil: 'domcontentloaded' }); await p.waitForFunction(() => window.__wayu, null, { timeout: 60000 }); await p.waitForTimeout(1500);
+  await p.goto(`http://localhost:${process.env.PORT || 5176}/?s=moon` /* (a scene where the walk starts at once, on the spot) */, { waitUntil: 'domcontentloaded' }); await p.waitForFunction(() => window.__wayu, null, { timeout: 60000 }); await p.waitForTimeout(1500);
   await p.evaluate(async ([C, S]) => {
     const w = __wayu, W = w.walker, { figure, pose } = await import('/src/walker.ts'); document.getElementById('startBtn').click(); document.getElementById('app').classList.add('bare');
     w.setFlow(0); w.setSeason(S.season || C.season); w.setWeather(S.clear ? 'clear' : S.weather || C.weather); w.setHour(S.hour);
@@ -35,9 +35,9 @@ const C = CLIPS[clip], S = C.shots[+shotN], FPS = 30, N = Math.round(S.secs * FP
     // someone sitting beside them (metres to the right, turned by, clothes, pastime)
     let friend = null; if (S.friend) { const [r, turn, look, act] = S.friend, y = W.s.yaw, f = figure(look), x = W.s.pos.x - Math.cos(y) * r, z = W.s.pos.z + Math.sin(y) * r; w.scene.add(f.root);
       friend = { f, st: { pos: W.s.pos.clone().set(x, W.s.pos.y, z), yaw: y + turn, mode: 'sit', act, vel: 0, phase: 0, sitK: 1, napK: 0, eatT: 0, emote: null, emoteT: 0 } }; }
-    // a crowd standing round them: [metres to the right, metres ahead, turned by, type, wave or bow at this second]
+    // a crowd standing round them: [metres to the right, metres ahead, turned by, type, 'sit' | wave or bow at this second]
     const crowd = (S.crowd || []).map(([rt, fw, turn, ty, emote, at]) => { const y = W.s.yaw, f = figure({ robe: 0, sash: 0, ty }, true), x = W.s.pos.x - Math.cos(y) * rt + Math.sin(y) * fw, z = W.s.pos.z + Math.sin(y) * rt + Math.cos(y) * fw; w.scene.add(f.root);
-      return { f, emote, at, st: { pos: W.s.pos.clone().set(x, w.floorY(x, z), z), yaw: y + turn, mode: 'walk', act: 'look', vel: 0, phase: 0, sitK: 0, napK: 0, eatT: 0, emote: null, emoteT: 0 } }; });
+      return { f, emote, at, st: { pos: W.s.pos.clone().set(x, w.floorY(x, z), z), yaw: y + turn, mode: emote === 'sit' ? 'sit' : 'walk', act: 'look', vel: 0, phase: 0, sitK: emote === 'sit' ? 1 : 0, napK: 0, eatT: 0, emote: null, emoteT: 0 } }; });
     let clock = 0; window.__steps = []; window.__f = 0; window.__rec = false; const up = W.update.bind(W); W.update = (...x) => { const r = up(...x); if (friend) pose(friend.f, friend.st, x[0], (clock += x[0]) + 7); for (const [i, c] of crowd.entries()) { if (c.emote && window.__rec && window.__f === Math.round(c.at * 30)) { c.st.emote = c.emote; c.st.emoteT = 3; } pose(c.f, c.st, x[0], clock + i * 1.7); } if (crowd.length) clock += x[0]; if (S.boat) W.s.yaw = W.s.boatYaw; if (r.stepped && window.__rec) window.__steps.push([window.__f / 30, r.surface]); return r; };
     const plume = [], mix = (x, y, u) => x + (y - x) * u, draw = w.post.render.bind(w.post), base = { x: 0, y: 0, z: 0, yaw: 0, set: false };
     w.scene.traverse(o => { if (o.isSprite && o.userData.ph !== undefined) plume.push(o); });
