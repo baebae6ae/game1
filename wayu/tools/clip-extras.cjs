@@ -1,8 +1,8 @@
 // The words and the sound for the clips that clip.cjs films. Needs the dev server on port 5176.
 //   node wayu/tools/clip-extras.cjs <clip> <framesdir> [words]     writes <clip>-word-<n>.png, <clip>-end.png and <clip>.wav there
 // The sound is the game's own (src/audio.ts), recorded as it plays, with the walker's steps where they fall in the film.
-const { chromium } = require('playwright'), fs = require('fs'), { CLIPS, AIR, FADE, length } = require('./clip-plan.cjs');
-const [,, clip, dir] = process.argv, C = CLIPS[clip];
+const { chromium } = require('playwright'), fs = require('fs'), { CLIPS, AIR, FADE: F, length } = require('./clip-plan.cjs');
+const [,, clip, dir] = process.argv, C = CLIPS[clip], FADE = C.fade || F;
 (async () => {
   const b = await chromium.launch({ args: ['--autoplay-policy=no-user-gesture-required'] }), p = await b.newPage({ viewport: { width: 1080, height: 1920 } });
   await p.route(/playgama|googlesynd|cloudflareinsights/, r => r.abort()); await p.goto('http://localhost:5176/about/'); await p.waitForTimeout(500);

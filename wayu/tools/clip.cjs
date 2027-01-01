@@ -19,19 +19,28 @@ const C = CLIPS[clip], S = C.shots[+shotN], FPS = 30, N = Math.round(S.secs * FP
   });
   const p = await c.newPage(); p.on('pageerror', e => { if (!/fetch/i.test(e.message)) console.log('ERR', e.message); });
   await p.goto('http://localhost:5176/', { waitUntil: 'domcontentloaded' }); await p.waitForFunction(() => window.__wayu, null, { timeout: 60000 }); await p.waitForTimeout(1500);
-  await p.evaluate(([C, S]) => {
-    const w = __wayu, W = w.walker; document.getElementById('startBtn').click(); document.getElementById('app').classList.add('bare');
+  await p.evaluate(async ([C, S]) => {
+    const w = __wayu, W = w.walker, { figure, pose } = await import('/src/walker.ts'); document.getElementById('startBtn').click(); document.getElementById('app').classList.add('bare');
     w.setFlow(0); w.setSeason(C.season); w.setWeather(S.clear ? 'clear' : C.weather); w.setHour(S.hour);
-    const [where, a, b, off = 0, side = 0] = S.walk || S.sit, pv = w.pavs.find(q => q.name === where) || { x: -40, z: 84, r: 0, y: 0, hut: true };
+    if (C.look !== undefined) W.setLook(C.look);
+    const key = (e, c) => dispatchEvent(new KeyboardEvent(e, { code: c })); window.__events = [];
+    if (S.boat) { const [x, z, yaw] = S.boat; W.boat.position.x = x; W.boat.position.z = z; W.boat.rotation.y = yaw - Math.PI / 2; W.s.mode = 'walk'; W.board(); W.s.yaw = yaw; if (S.row) key('keydown', 'KeyW'); }
+    // standing face to the camera, then (at S.go seconds) off they run
+    else if (S.stand) { const [x, z, yaw] = S.stand; W.s.mode = 'walk'; W.s.pos.set(x, w.floorY(x, z), z); W.s.yaw = yaw + Math.PI; w.cam.yaw = w.cam.tYaw = yaw + Math.PI; w.cam.lastTouch = 1e9; window.__events = [[S.go, () => { key('keydown', 'KeyW'); key('keydown', 'ShiftLeft'); }]]; }
+    else {
+    const [where, a, b, off = 0, side = 0] = S.walk || S.sit, pv = Array.isArray(where) ? { x: where[0], z: where[1] } : w.pavs.find(q => q.name === where) || { x: -40, z: 84, r: 0, y: 0, hut: true };
     if (S.walk) { const yaw = b; W.s.pos.set(pv.x - Math.sin(yaw) * a, 0, pv.z - Math.cos(yaw) * a); W.s.pos.y = w.floorY(W.s.pos.x, W.s.pos.z); W.s.yaw = yaw; W.s.mode = 'walk'; w.cam.yaw = w.cam.tYaw = yaw + Math.PI; w.cam.lastTouch = 1e9;
       dispatchEvent(new KeyboardEvent('keydown', { code: 'KeyW' })); }
-    else { W.s.pos.set(pv.x + Math.sin(b) * off - Math.cos(b) * side, 0, pv.z + Math.cos(b) * off + Math.sin(b) * side); W.s.pos.y = pv.hut ? w.floorY(pv.x, pv.z) + .84 /* the hut's wooden step */ : w.floorY(W.s.pos.x, W.s.pos.z); W.s.yaw = b; W.s.mode = 'sit'; W.sit(a); w.pastime(a); }
-    window.__steps = []; window.__f = 0; window.__rec = false; const up = W.update.bind(W); W.update = (...x) => { const r = up(...x); if (r.stepped && window.__rec) window.__steps.push([window.__f / 30, r.surface]); return r; };
+    else { W.s.pos.set(pv.x + Math.sin(b) * off - Math.cos(b) * side, 0, pv.z + Math.cos(b) * off + Math.sin(b) * side); W.s.pos.y = pv.hut ? w.floorY(pv.x, pv.z) + .84 /* the hut's wooden step */ : w.floorY(W.s.pos.x, W.s.pos.z); W.s.yaw = b; W.s.mode = 'sit'; W.sit(a); w.pastime(a); } }
+    // someone sitting beside them (metres to the right, turned by, clothes, pastime)
+    let friend = null; if (S.friend) { const [r, turn, look, act] = S.friend, y = W.s.yaw, f = figure(look), x = W.s.pos.x - Math.cos(y) * r, z = W.s.pos.z + Math.sin(y) * r; w.scene.add(f.root);
+      friend = { f, st: { pos: W.s.pos.clone().set(x, W.s.pos.y, z), yaw: y + turn, mode: 'sit', act, vel: 0, phase: 0, sitK: 1, napK: 0, eatT: 0, emote: null, emoteT: 0 } }; }
+    let clock = 0; window.__steps = []; window.__f = 0; window.__rec = false; const up = W.update.bind(W); W.update = (...x) => { const r = up(...x); if (friend) pose(friend.f, friend.st, x[0], (clock += x[0]) + 7); if (S.boat) W.s.yaw = W.s.boatYaw; if (r.stepped && window.__rec) window.__steps.push([window.__f / 30, r.surface]); return r; };
     const plume = [], mix = (x, y, u) => x + (y - x) * u, draw = w.post.render.bind(w.post), base = { x: 0, y: 0, z: 0, yaw: 0, set: false };
     w.scene.traverse(o => { if (o.isSprite && o.userData.ph !== undefined) plume.push(o); });
     w.post.render = (sc, cam) => {
       for (const o of plume) o.visible = false;   // seen from close by in daylight the tea smoke is only a dark bar
-      const u = window.__u || 0, e = u * u * (3 - 2 * u), s = W.s; if (S.sit ? !base.set : true) Object.assign(base, { x: s.pos.x, y: S.walk && base.set ? mix(base.y, s.pos.y, .12) : s.pos.y, z: s.pos.z, yaw: S.walk ? S.walk[2] : s.yaw, set: true });
+      const u = window.__u || 0, e = u * u * (3 - 2 * u), s = W.s; if (S.sit || S.stand ? !base.set : true) Object.assign(base, { x: s.pos.x, y: S.walk && base.set ? mix(base.y, s.pos.y, .12) : s.pos.y, z: s.pos.z, yaw: S.walk ? S.walk[2] : S.stand ? S.stand[2] : S.boat ? S.boat[2] : s.yaw, set: true });
       // offsets from the walker as they face: right, up, forward (behind them is less than 0)
       const at = ([r, h, d]) => { const sn = Math.sin(base.yaw), cs = Math.cos(base.yaw); return [base.x + sn * d - cs * r, base.y + h, base.z + cs * d + sn * r]; };
       const A = at(S.cam[0]), B = at(S.cam[1]), L = at(S.look); cam.position.set(mix(A[0], B[0], e), mix(A[1], B[1], e), mix(A[2], B[2], e)); cam.lookAt(L[0], L[1], L[2]); cam.updateMatrixWorld(); draw(sc, cam);
@@ -39,10 +48,11 @@ const C = CLIPS[clip], S = C.shots[+shotN], FPS = 30, N = Math.round(S.secs * FP
   }, [C, S]);
   await p.waitForTimeout(400); await p.evaluate(() => __hold());
   const warm = 150; for (let i = 0; i < warm; i += 10) await p.evaluate(() => { const g = __wayu.post.render, n = () => {}; __wayu.post.render = n; for (let j = 0; j < 10; j++) __step(1000 / 30); __wayu.post.render = g; });   // rain, smoke and light settle unseen
-  const want = still ? [0, .5, 1].map(u => Math.round(u * (N - 1))) : null, t0 = Date.now();
+  const hourAt = t => { const h = S.hours; if (!h) return S.hour + (S.to - S.hour) * (t * FPS / (N - 1)); let i = 1; while (i < h.length - 1 && t > h[i][0]) i++; const [a, x] = h[i - 1], [b, y] = h[i], u = Math.min(1, Math.max(0, (t - a) / (b - a))); return x + (y - x) * u * u * (3 - 2 * u); };
+  const want = still ? (S.stills || [0, .5, 1]).map(u => Math.round(u * (N - 1))) : null, t0 = Date.now();
   for (let i = 0; i < N; i++) {
     const shoot = !want || want.includes(i);
-    const d = await p.evaluate(([i, N, S, shoot]) => { const u = i / (N - 1); window.__u = u; window.__f = i; window.__rec = true; if (S.to) __wayu.setHour(S.hour + (S.to - S.hour) * u); const g = __wayu.post.render; if (!shoot) __wayu.post.render = () => {}; __step(1000 / 30); __wayu.post.render = g; return shoot ? document.getElementById('gl').toDataURL('image/jpeg', .94) : ''; }, [i, N, S, shoot]);
+    const d = await p.evaluate(([i, N, hour, shoot]) => { const u = i / (N - 1); window.__u = u; window.__f = i; window.__rec = true; if (hour !== null) __wayu.setHour(hour); while (__events.length && i / 30 >= __events[0][0]) __events.shift()[1](); const g = __wayu.post.render; if (!shoot) __wayu.post.render = () => {}; __step(1000 / 30); __wayu.post.render = g; return shoot ? document.getElementById('gl').toDataURL('image/jpeg', .94) : ''; }, [i, N, S.to || S.hours ? hourAt(i / FPS) : null, shoot]);
     if (shoot) fs.writeFileSync(`${out}/${clip}-${shotN}-${String(i + 1).padStart(4, '0')}.jpg`, Buffer.from(d.split(',')[1], 'base64'));
   }
   fs.writeFileSync(`${out}/${clip}-${shotN}.json`, JSON.stringify({ secs: S.secs, steps: await p.evaluate(() => __steps) }));
