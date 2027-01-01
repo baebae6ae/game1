@@ -50,7 +50,7 @@ const FADE = .5, PI = Math.PI, CLIPS = {
     { secs: 2, hour: 13, sit: ['동쪽 벼랑 정자', 'look', 1.15, 2, -6.5], cam: [[.9, 1.2, -5], [.9, 1.25, -5.4]], look: [1.05, 2, 9] },
     { secs: 2, hour: 15, sit: ['hut', 'nap', .5 + PI / 2, 0, 2.3], cam: [[3.4, 1.3, -.5], [3.1, 1.25, -.4]], look: [0, .75, -.35] },
     { secs: 5.5, hour: 17.9, sit: ['호숫가 정자', 'look', 1.03, .6], cam: [[5, 3.1, 11], [6.4, 4, 15]], look: [0, 1.9, 0] } ],
-    cuts: [[0, 2.1], [1, 1.8], [2, 1.8], [3, 1.8], [4, 5.5]], words: [{ at: 0, to: 1.9, lines: ['오늘 한 일'] }, { at: 1.95, to: 3.5, lines: ['차 마심'] }, { at: 3.5, to: 5.05, lines: ['구름 봄'] }, { at: 5.05, to: 6.6, lines: ['낮잠'] }, { at: 7, to: 9.2, lines: ['바빴다'] }] },
+    cuts: [[0, 2.1], [1, 1.8], [2, 1.8], [3, 1.8], [4, 5.5]], words: [{ at: 0, to: 1.9, lines: ['오늘 한 일'] }, { at: 1.95, to: 3.5, lines: ['차 마심'] }, { at: 3.5, to: 5.05, lines: ['구름 봄'] }, { at: 5.05, to: 6.6, top: 560, lines: ['낮잠'] }, { at: 7, to: 9.2, lines: ['바빴다'] }] },
   // the twelve types: what each of them would say, then all of them
   twelve: { season: 'spring', weather: 'clear', end: 2.6, fade: .2, shots: [
     { secs: 2.8, season: 'winter', weather: 'snow', hour: 10, as: { robe: 0, sash: 0, ty: 6 }, sit: ['hut', 'tea', .5, 2.3], cam: [[1.1, 1.5, 8.2], [.7, 1.3, 6.2]], look: [0, 1.75, 0], stills: [0, 1] },
