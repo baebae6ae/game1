@@ -239,7 +239,7 @@ ${PATHS.map(l => `<polyline points="${l.map(([x, z]) => f(x) + ',' + f(z)).join(
 ${PLACES.map(p => { const [dx, dy, anchor] = LABEL[p.id] || [0, -8, 'middle'], x = Math.max(-150, Math.min(150, p.x)) + dx; return `<a href="#${p.id}"><circle cx="${f(p.x)}" cy="${f(p.z)}" r="4.5" fill="#b3262b"/><text x="${f(x)}" y="${f(p.z + dy)}" text-anchor="${anchor}">${esc(p.name)}</text></a>`; }).join('')}
 <circle cx="12" cy="44" r="4" fill="#1b1820"/><text x="19" y="42" class="s">처음 서는 곳</text><text x="0" y="-174" text-anchor="middle" class="s">북</text>
 </svg>`;
-  page('/places/', '와유 고원 안내 · 안내도와 열세 곳', '와유 고원의 안내도와, 일곱 정자를 비롯한 열세 곳을 실제 게임 화면과 함께 소개해요. 가는 길과 걸리는 시간, 어울리는 계절과 시각까지.', `
+  page('/places/', '와유 고원 안내 · 안내도와 열세 곳', '와유 고원의 안내도와, 일곱 정자를 비롯한 열세 곳을 실제 화면과 함께 소개해요. 가는 길과 걸리는 시간, 어울리는 계절과 시각까지.', `
 <h1>고원 안내</h1>
 <p class="lead">와유의 고원에는 이름 붙은 곳이 열세 곳 있어요. 어디에 있는지, 언제 가면 좋은지 그림과 함께 적어 두었어요.</p>
 <p>꼭 다 돌아볼 필요는 없어요. 마음에 드는 그림을 하나 골라 그곳까지만 걸어 보세요. 걸리는 시간은 처음 서는 자리에서 뛰지 않고 길을 따라 걸었을 때예요. 그림은 모두 와유 안에서 찍었고, 그림 아래 적힌 계절과 시각으로 맞추면 같은 풍경을 볼 수 있어요.</p>
