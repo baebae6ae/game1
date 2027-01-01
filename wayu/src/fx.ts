@@ -27,10 +27,11 @@ function field(scene: THREE.Scene, o: Opt) {
         gl_PointSize = min(uSize * (1. + uStretch) * (300. / max(vD, 1.)) * (.6 + aR * .7), 28. * (1. + uStretch));
       }`,
     fragmentShader: `
-      uniform sampler2D uMap; uniform float uTime, uSpin, uStretch, uFogF, uAlpha; uniform vec3 uCol, uFogC; varying float vR, vA, vD;
+      uniform sampler2D uMap; uniform float uTime, uWind, uSpin, uStretch, uFogF, uAlpha; uniform vec3 uCol, uFogC; varying float vR, vA, vD;
       void main() {
         if (vA < .01) discard;
-        vec2 c = gl_PointCoord - .5; float a = uTime * uSpin * (vR - .5) * 4. + vR * 6.28; c = mat2(cos(a), -sin(a), sin(a), cos(a)) * c;
+        vec2 c = gl_PointCoord - .5; float a = uStretch > 0. ? -.05 - uWind * .12 + (vR - .5) * .05 : uTime * uSpin * (vR - .5) * 4. + vR * 6.28;   // rain falls one way, leaning with the wind
+        c = mat2(cos(a), -sin(a), sin(a), cos(a)) * c;
         if (uStretch > 0.) c = vec2(c.x * (1. + uStretch), c.y);
         vec4 t = texture2D(uMap, c + .5); if (t.a < .05) discard;
         float f = smoothstep(uFogF * .2, uFogF, vD);
