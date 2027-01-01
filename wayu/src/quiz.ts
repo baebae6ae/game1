@@ -55,6 +55,8 @@ function hang(sel: string, c: HTMLCanvasElement, label: string) { const box = $(
 /** run the questions, painting a little more with each answer; calls back with the type and the answers once the
  *  picture is finished and has been looked at for a moment */
 let running: Scroll | null = null;
+/** the test is left in the middle: nothing comes of it */
+export function dropQuiz() { running?.drop(); running = null; }
 export function runQuiz(onDone: (t: WType, answers: number[]) => void) {
   const answers: number[] = [], calm = matchMedia('(prefers-reduced-motion: reduce)').matches, box0 = $('.qbox');
   running?.drop(); const art = running = new Scroll().on($('#quizArt') as HTMLCanvasElement); art.set([]); document.querySelector('#quizArt ~ .near')?.remove(); $('.qart').classList.remove('met');

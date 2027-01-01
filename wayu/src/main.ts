@@ -12,7 +12,7 @@ import { buildShades, Shade } from './shades';
 import { buildBeacons } from './beacon';
 import { showAd, titleAds, restAd, panelAd } from './ads';
 import { TYPES, WType, NICK_A, NICK_B, nickName, compat, Meet, eul } from './types';
-import { readInvite, inviteLink, runQuiz, showResult, resultPicture, showInvite, share, savePicture, sceneLine, callName, cleanName, Invite, Pair } from './quiz';
+import { readInvite, inviteLink, runQuiz, dropQuiz, showResult, resultPicture, showInvite, share, savePicture, sceneLine, callName, cleanName, Invite, Pair } from './quiz';
 import { encode, decode, answersOf, worldOf, titleOf } from './scroll';
 import { buildLife } from './life';
 import { buildFx } from './fx';
@@ -155,6 +155,7 @@ let opening: Opening | null = null;
 /** going into the picture: the camera glides from where the front page had it to its place behind the walker (k: 0..1) */
 const glide = { k: 1, dur: 2.2, pos: new THREE.Vector3(), look: new THREE.Vector3(), yaw: 0, t: 0 };
 function go(s: Screen) {
+  if (screen === 'title' && s !== 'title') history.pushState({ in: 1 }, '');   // the phone's own back button then leads to the front page, not off the site
   screen = s; app.dataset.screen = s;
   if (s === 'quiz' || s === 'result') opening = null;
   if (s === 'result') showAd('adResult');
@@ -169,6 +170,32 @@ function go(s: Screen) {
     try { (document.activeElement as HTMLElement | null)?.blur?.(); } catch { /* nothing focused */ }
   }
 }
+
+/** back to the front page, as it was on coming in */
+function toTitle() {
+  if (screen === 'title') return;
+  dropQuiz(); noReply(); keys.clear(); releaseAll();
+  $('#timePanel').hidden = $('#friendsPanel').hidden = $('#askName').hidden = $('#traceCard').hidden = true; toggleGreet(false); hideNotice();
+  const h = $('#walkHint'); h.classList.remove('on'); h.hidden = true; app.classList.remove('bare', 'arriving', 'stepping');
+  if (screen === 'walk') store();
+  if (walker.s.mode === 'sit') standUp();
+  walker.s.mode = 'walk'; walker.s.vel = 0; back = null; pendingJoin = ''; glide.k = 1;
+  if (inFriend) leaveFriend(); net.setEnabled(false); setSound(false); setMusic(false); $('#toast').classList.remove('on');
+  go('title'); $('#sTitle').scrollTop = 0; syncTypeBtn();
+  if (invite) showInvite(invite, TYPES[save.type] || null); else openOn(openingNow());
+}
+/** the buttons that lead there. Someone who came by a friend's link gets the site's own front page, the link having done its part */
+function goHome() {
+  if (screen === 'walk') store();
+  if (invite) location.href = import.meta.env.BASE_URL; else if (history.state?.in) history.back(); else toTitle();
+}
+addEventListener('popstate', () => {
+  if (screen === 'title') return;
+  // something lies open on top: back closes only that
+  const over = ['#keep', '#timePanel', '#friendsPanel', '#askName', '#traceCard'].map(s => $(s)).filter(e => !e.hidden && (e.id === 'keep' || screen === 'walk'));
+  if (over.length) { over.forEach(e => { e.hidden = true; }); history.pushState({ in: 1 }, ''); return; }
+  toTitle();
+});
 
 // ------------------------------------------------------------ input
 const keys = new Set<string>();
@@ -282,6 +309,7 @@ document.addEventListener('click', e => {
   const b = (e.target as HTMLElement).closest<HTMLElement>('[data-act]'); if (!b) return;
   const a = b.dataset.act;
   if (a === 'start') start();
+  else if (a === 'home') goHome();
   else if (a === 'time') togglePanel();
   else if (a === 'setMore') { const m = $('#setMore'); m.hidden = !m.hidden; b.setAttribute('aria-expanded', String(!m.hidden)); b.textContent = m.hidden ? '더 보기' : '접기'; }
   else if (a === 'photo') pendingPhoto = true;
@@ -317,8 +345,7 @@ function start() {
   if (screen !== 'title') return;
   startSound();
   if (invite) { bumpFriend(invite.code); pendingJoin = invite.code; save.together = true; }
-  history.replaceState(null, '', location.pathname);
-  go('walk'); sittingFor = 0;
+  go('walk'); sittingFor = 0; history.replaceState({ in: 1 }, '', location.pathname);
   if (opening) stepIn(opening);
 }
 /** out of the front page's picture and into the walk: on one's feet, the camera coming round behind. Where the picture had the
@@ -1102,7 +1129,7 @@ function enterFromResult() {
   const pv = PAVS.find(p => p.name === scene.place); const f = pv || FACE[scene.place]; walker.s.yaw = f ? Math.atan2(f.x - sp.x, f.z - sp.z) : Math.atan2(sp.x, sp.z);
   cam.tYaw = cam.yaw = walker.s.yaw + Math.PI; camBlend = 0;
   startSound(); store();
-  history.replaceState(null, '', location.pathname);
+  history.replaceState({ in: 1 }, '', location.pathname);
   app.classList.add('arriving');   // out of the paper: a breath of mist, and the camera comes down through it
   go('walk');
   // the friend who sent the link sits there waiting, in person or as a painting

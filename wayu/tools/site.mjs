@@ -63,7 +63,7 @@ const NEXT = {
 const readOn = path => NEXT[path] ? `<nav class="on" aria-label="이어서 읽기"><h2>이어서 읽기</h2><ul class="cards">${NEXT[path].map(p => { const [t, l, img] = READ[p]; return `<li><a href="${p}"><img src="${img}" alt="" loading="lazy" width="960" height="600"><b>${t}</b><span>${l}</span></a></li>`; }).join('')}</ul></nav>` : '';
 
 // ---- one page
-const NAV = [['/', '와유'], ['/places/', '고원 안내'], ['/types/', '쉼 유형'], ['/sijo/', '시조'], ['/story/', '이야기'], ['/guide/', '즐기는 법'], ['/about/', '소개']];
+const NAV = [['/', '첫 화면'], ['/places/', '고원 안내'], ['/types/', '쉼 유형'], ['/sijo/', '시조'], ['/story/', '이야기'], ['/guide/', '즐기는 법'], ['/about/', '소개']];
 function page(path, title, desc, body, { ad = true, image = '/og/wayu.jpg', crumbs = [] } = {}) {
   const url = SITE + path;
   pages.push(path);
@@ -93,7 +93,6 @@ header .logo i{font-style:normal;font:700 11px/1.05 "Gowun Batang",serif;backgro
 header nav{display:flex;gap:4px 14px;flex-wrap:wrap;font-size:15px}
 header nav a{color:var(--ink2);text-decoration:none;padding:2px 0}
 header nav a[aria-current]{color:var(--seal);border-bottom:2px solid var(--seal)}
-header nav a:first-child{display:none}
 main{max-width:760px;margin:0 auto;padding:22px 18px 40px}
 .crumbs{font-size:13px;color:var(--mute);margin:0 0 6px}
 h1{font:400 50px/1.1 "Nanum Brush Script",serif;margin:.2em 0 .15em}
@@ -167,7 +166,7 @@ ${LOOKALIKE.map(([ids, h, text]) => `<h3>${esc(h)}</h3>\n<p>${esc(text)} <small>
 <p><a href="/types/pairs/">일흔여덟 장면 모두 읽기</a></p>
 <h2>흔적은 무엇인가요</h2>
 <p>이름 있는 장소에 앉아 쉬다 일어나면 그 자리에 내 유형의 흔적이 남아요. 링크로 이어진 벗은 고원에서 이 흔적과 함께 먹으로 그린 내 모습을 만나고, 곁에 앉아 쉬거나 한마디를 남길 수 있어요.</p>
-`, { crumbs: [['/', '와유'], [null, '쉼 유형']] });
+`, { crumbs: [['/', '첫 화면'], [null, '쉼 유형']] });
 
 // ---- one page for each type: who they are, an essay, and their friends
 const pairRow = (a, b) => { const c = compat(a, b); return `<li data-a="${a.id}" data-b="${b.id}"><small>${esc(a.name)} × ${esc(b.name)}</small><b>${esc(c.title)}</b><p>${esc(c.text)}</p></li>`; };
@@ -193,7 +192,7 @@ ${e.body.map(([h, ...paras], k) => `<h3>${esc(h)}</h3>\n${P(paras)}${k === e.bod
 <p class="mute"><small>쉼 유형은 재미로 만든 놀이이고, 이 글은 의학적인 조언이 아니에요. 잠이나 불안 때문에 오래 힘들다면 전문가와 이야기해 보세요.</small></p>
 <a class="go" href="/">내 쉼 유형 알아보기</a>
 <nav class="pn" aria-label="다른 유형"><a href="${typePath(prev)}">← ${esc(prev.name)}</a><a href="${typePath(next)}">${esc(next.name)} →</a></nav>
-`, { image: `/og/t${i}.jpg`, crumbs: [['/', '와유'], ['/types/', '쉼 유형'], [null, t.name]] });
+`, { image: `/og/t${i}.jpg`, crumbs: [['/', '첫 화면'], ['/types/', '쉼 유형'], [null, t.name]] });
 });
 
 // ---- all 78 pairs, by how they get on, with a row of buttons to see one type's own twelve
@@ -214,7 +213,7 @@ ${group('같은 유형 둘이 만나면', '거울을 보는 것 같아서 웃다
 <a class="go" href="/">내 쉼 유형 알아보기</a>
 <script>(function(){var b=document.querySelectorAll('.pick button'),l=document.querySelectorAll('.pairs li');function set(t){b.forEach(function(x){x.setAttribute('aria-pressed',x.dataset.t===t)});l.forEach(function(x){x.hidden=t!==''&&x.dataset.a!==t&&x.dataset.b!==t});document.querySelectorAll('main section').forEach(function(s){s.hidden=!s.querySelector('li:not([hidden])')})}
 b.forEach(function(x){x.onclick=function(){set(x.dataset.t);history.replaceState(null,'',x.dataset.t?'#t'+x.dataset.t:location.pathname)}});function at(){var m=/^#t(\\d+)$/.exec(location.hash);if(m&&b[+m[1]+1])set(m[1])}at();addEventListener('hashchange',at)})()</script>
-`, { image: '/home/scroll.jpg', crumbs: [['/', '와유'], ['/types/', '쉼 유형'], [null, '궁합']] });
+`, { image: '/home/scroll.jpg', crumbs: [['/', '첫 화면'], ['/types/', '쉼 유형'], [null, '궁합']] });
 }
 
 // ---- 고원 안내: a map drawn from the game's own terrain, and every named place with a picture taken there
@@ -248,7 +247,7 @@ ${PLACES.map(p => `<section id="${p.id}"><h2>${esc(p.name)}</h2>
 <figure class="hero"><img src="/places/${p.id}.jpg" alt="${esc(p.alt)}" width="960" height="600" loading="lazy"><figcaption>${esc(p.shot)} · ${walk(p)}</figcaption></figure>
 ${P(p.text)}</section>`).join('\n')}
 <a class="go" href="/">그림 속으로 들어가기</a>
-`, { image: '/og/wayu.jpg', crumbs: [['/', '와유'], [null, '고원 안내']] });
+`, { image: '/og/wayu.jpg', crumbs: [['/', '첫 화면'], [null, '고원 안내']] });
 }
 
 // ---- 시조: an index and one page per season
@@ -280,7 +279,7 @@ page('/sijo/', '와유의 시조 해설 · 옛 시조 24수', '와유에서 정�
 <p>어디서부터 볼지 모르겠다면 이조년의 「다정가」를 권해요. 배꽃과 달과 새소리가 차례로 나오고, 마지막에 잠 못 드는 사람이 하나 남아요. 칠백 년쯤 전 노래인데 새벽에 뒤척이는 마음은 지금과 똑같아요.</p>
 <h2>스물네 수 찾아보기</h2>
 <table><thead><tr><th>첫 줄</th><th>지은이</th><th>계절</th></tr></thead><tbody>${SEASON_PAGES.flatMap(([k, name]) => SIJO.map((s, i) => ({ s, i })).filter(({ s }) => sijoPage(s) === k).map(({ s, i }) => `<tr><td><a href="/sijo/${k}/#p${i}">${esc(s.lines[0].replace(' / ', ' '))}</a></td><td>${esc(s.by)}</td><td>${name}</td></tr>`)).join('')}</tbody></table>
-`, { ad: false, crumbs: [['/', '와유'], [null, '시조']] });
+`, { ad: false, crumbs: [['/', '첫 화면'], [null, '시조']] });
 SEASON_PAGES.forEach(([k, name], si) => {
   const list = SIJO.map((s, i) => ({ s, i })).filter(({ s }) => sijoPage(s) === k), seen = new Set();
   const intro = { spring: '봄의 시조에는 꽃과 달, 새벽 종달새, 무릉도원 같은 들뜬 마음이 담겨 있어요.', summer: '여름의 시조는 초당의 한가로움과 대나무, 맑은 물처럼 서늘한 것들을 노래해요.', autumn: '가을의 시조에는 빈 배와 달빛, 변하지 않는 바위처럼 차분하고 넉넉한 마음이 담겨 있어요.', winter: '겨울의 시조는 눈 덮인 산촌, 눈 속에 핀 매화, 푸른 소나무처럼 고요하고 굳센 것들을 노래해요.', any: '계절을 가리지 않고 어느 때나 어울리는 시조들이에요. 자연을 벗 삼아 욕심 없이 살고 싶은 마음이 담겨 있어요.' }[k];
@@ -290,7 +289,7 @@ SEASON_PAGES.forEach(([k, name], si) => {
 <p class="lead">${esc(intro)}</p>
 ${list.map(({ s, i }) => poemBlock(s, i, seen)).join('\n')}
 <nav class="pn" aria-label="다른 계절"><a href="/sijo/${prev[0]}/">← ${prev[1]}의 시조</a><a href="/sijo/${next[0]}/">${next[1]}의 시조 →</a></nav>
-`, { crumbs: [['/', '와유'], ['/sijo/', '시조'], [null, `${name}의 시조`]] });
+`, { crumbs: [['/', '첫 화면'], ['/sijo/', '시조'], [null, `${name}의 시조`]] });
 });
 
 // ---- 이야기
@@ -302,7 +301,7 @@ page('/story/', '와유 이야기 · 산수화와 선비의 쉼', '와유(臥遊
 <ul class="cards">${STORIES.map(s => `<li><a href="/story/${s.slug}/"><img src="${READ[`/story/${s.slug}/`][2]}" alt="" loading="lazy" width="960" height="600"><b>${esc(s.title)}</b><span>${esc(s.lead)}</span></a></li>`).join('')}</ul>
 <h2>쉼에 대한 열두 편</h2>
 <ul class="pairs">${TYPES.map((t, i) => `<li><a href="${typePath(t)}"><b>${esc(ESSAYS[i].title)}</b></a><p>${esc(ESSAYS[i].lead)}</p><small>${esc(t.name)}</small></li>`).join('')}</ul>
-`, { ad: false, crumbs: [['/', '와유'], [null, '이야기']] });
+`, { ad: false, crumbs: [['/', '첫 화면'], [null, '이야기']] });
 STORIES.forEach((s, i) => {
   const prev = STORIES[(i + STORIES.length - 1) % STORIES.length], next = STORIES[(i + 1) % STORIES.length];
   page(`/story/${s.slug}/`, `${s.title} · 와유 이야기`, s.lead, `
@@ -311,7 +310,7 @@ STORIES.forEach((s, i) => {
 ${s.body.map(([h, t]) => `<h2>${esc(h)}</h2>\n<p>${esc(t)}</p>`).join('\n')}
 <a class="go" href="/">그림 속으로 들어가기</a>
 <nav class="pn" aria-label="다른 이야기"><a href="/story/${prev.slug}/">← ${esc(prev.title)}</a><a href="/story/${next.slug}/">${esc(next.title)} →</a></nav>
-`, { crumbs: [['/', '와유'], ['/story/', '이야기'], [null, s.title]] });
+`, { crumbs: [['/', '첫 화면'], ['/story/', '이야기'], [null, s.title]] });
 });
 
 // ---- 즐기는 법
@@ -320,7 +319,7 @@ page('/guide/', '와유 즐기는 법 · 조작과 놀거리', '와유에서 걷
 <p class="lead">와유에는 해야 할 일이 없어요. 그래도 알아 두면 더 즐거운 것들을 정리했어요.</p>
 ${GUIDE.map(([h, t]) => `<h2>${esc(h)}</h2>\n<p>${esc(t)}</p>`).join('\n')}
 <a class="go" href="/">그림 속으로 들어가기</a>
-`, { crumbs: [['/', '와유'], [null, '즐기는 법']] });
+`, { crumbs: [['/', '첫 화면'], [null, '즐기는 법']] });
 
 // ---- 소개
 page('/about/', '와유 소개 · 누워서 노니는 산수', '와유는 수묵 산수화 속 구름 위 고원을 천천히 거니는 웹 산책이에요. 만든 뜻, 거닐 곳, 쉼 유형, 함께 거닐기, 문의처.', `
@@ -341,7 +340,7 @@ page('/about/', '와유 소개 · 누워서 노니는 산수', '와유는 수묵
 <p><a href="/places/">고원 안내</a> · <a href="/guide/">즐기는 법</a> · <a href="/sijo/">시조 해설</a> · <a href="/story/wayu/">와유라는 말의 유래</a> · <a href="/story/notes/">와유를 만들며</a></p>
 <h2>문의</h2>
 <p>불편한 점, 바라는 점, 잘못된 내용이 있다면 <a href="mailto:${CONTACT}">${CONTACT}</a>로 알려 주세요. 와유의 모든 풍경과 소리는 브라우저 안에서 직접 그리고 만들어 내요.</p>
-`, { crumbs: [['/', '와유'], [null, '소개']] });
+`, { crumbs: [['/', '첫 화면'], [null, '소개']] });
 
 // ---- 개인정보처리방침 (no ads here)
 page('/privacy/', '와유 개인정보처리방침', '와유(wayuwalk.com)의 개인정보처리방침: 저장되는 정보, 함께 거닐기에서 주고받는 정보, 쿠키와 웹 비콘, 광고, 외부 서비스, 문의처.', `
@@ -369,7 +368,7 @@ ${CLID ? `<p>와유는 웹게임 광고 서비스인 Playgama Ad(LeadToChanges L
 <h2>7. 변경</h2>
 <p>이 방침이 바뀌면 이 페이지에 알립니다.</p>
 <p class="mute">시행일: ${TODAY.replace(/^(\d+)-(\d+)-(\d+)$/, (_, y, m, d) => `${y}년 ${+m}월 ${+d}일`)}</p>
-`, { ad: false, crumbs: [['/', '와유'], [null, '개인정보처리방침']] });
+`, { ad: false, crumbs: [['/', '첫 화면'], [null, '개인정보처리방침']] });
 
 // ---- a missing address: without this file Cloudflare Pages answers every wrong address with the game's own page
 page('/404/', '찾는 페이지가 없어요 · 와유', '와유에 없는 주소예요.', `

@@ -477,3 +477,5 @@ kbd{font-family:var(--f-body);font-size:11px;color:var(--ink);background:var(--p
 @media (min-width:760px),(max-height:520px){.qart:has(~ .qbox.done){transform:translateX(calc((min(460px,50vw) + clamp(20px,4vw,56px))/2))}}
 /* a phone held sideways: the invitation still fits with its button */
 @media (max-height:520px){.tHero:has(.inviteArt:not([hidden])) .logo{display:none}.tHero:has(.inviteArt:not([hidden])) .invite{margin:4px 0 8px}.tHero:has(.inviteArt:not([hidden])) .invite b{font-size:34px;margin:0}.tHero:has(.inviteArt:not([hidden])) .inviteArt{width:min(560px,100%,58dvh)}.tHero:has(.inviteArt:not([hidden])) #inviteLine{display:none}}
+.qfoot{display:flex;justify-content:space-between}
+@media (max-width:480px){.tools{gap:5px}.tools button{padding:8px}.when{max-width:calc(100vw - 258px)}.reply{top:calc(max(14px,env(safe-area-inset-top,0px)) + 58px)}}
