@@ -33,6 +33,9 @@ class Batch {
 
 // ------------------------------------------------------------ ground
 const GSEG = 260;
+const GRASS = [0, 1, 2, 3].map(() => new THREE.Color());
+/** the greens of the meadow: two broad washes, a deeper one and a pale one; straw in autumn, hidden under the snow in winter */
+const GREENS = { green: ['#ccdba6', '#dfe5bb', '#b5cf98', '#efedc6'], straw: ['#dcc692', '#e6d5a6', '#cfae78', '#edddb0'] };
 const GROUND_COL: Record<Season, [number, number, number]> = {
   spring: [.95, .96, .88], summer: [.86, .91, .8], autumn: [.98, .91, .78], winter: [1.06, 1.06, 1.06],
 };
@@ -48,7 +51,19 @@ function buildGround(scene: THREE.Scene) {
   geo.computeVertexNormals();
   const col = new THREE.BufferAttribute(new Float32Array(n * 3), 3); geo.setAttribute('color', col);
   const t = tex(groundArt(), true); t.repeat.set(size / 14, size / 14);
-  const mat = lam({ map: t, vertexColors: true });
+  const mat = lam({ map: t, vertexColors: true }); mat.color.setScalar(1.28);
+  const gr = new THREE.BufferAttribute(new Float32Array(n), 1); geo.setAttribute('gr', gr);
+  // 풀밭: flat patches of two or three greens with ragged edges, as laid down by a wide brush, one over the other
+  mat.onBeforeCompile = sh => { sh.uniforms.uG = { value: GRASS };
+    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute float gr; varying float vG; varying vec3 vW;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvG = gr; vW = (modelMatrix * vec4(position, 1.)).xyz;');
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>
+      varying float vG; varying vec3 vW; uniform vec3 uG[4];
+      float gh(vec2 p){ return fract(sin(dot(p, vec2(127.1,311.7)))*43758.5453); } float gn(vec2 p){ vec2 i=floor(p), f=fract(p); f=f*f*(3.-2.*f); return mix(mix(gh(i),gh(i+vec2(1.,0.)),f.x),mix(gh(i+vec2(0.,1.)),gh(i+vec2(1.,1.)),f.x),f.y); }`)
+      .replace('#include <color_fragment>', `#include <color_fragment>
+      { vec2 w = vW.xz; float rag = (gn(w*vec2(9.,3.))-.5)*.16 + (gn(w*vec2(23.,7.))-.5)*.1, fw = fwidth(w.x+w.y), ed = .012+fw*.05;
+        float a = gn(w*.11+3.)*.65+gn(w*.37)*.35+rag, b = gn(w*.17+21.)*.6+gn(w*.6+5.)*.4+rag, c = gn(w*.4+40.)*.6+gn(w*1.3)*.4+rag;
+        vec3 g = mix(uG[0], uG[1], smoothstep(.5-ed,.5+ed,a)); g = mix(g, uG[2], smoothstep(.6-ed,.6+ed,b)*.85); g = mix(g, uG[3], smoothstep(.68-ed,.68+ed,c)*.8);
+        float k = smoothstep(.42-ed*3.,.42+ed*3., vG + rag*1.1); vec3 e = diffuseColor.rgb; e *= mix(1., .93, smoothstep(.55-ed,.55+ed,c)); diffuseColor.rgb = mix(e, g*(.9+.1*diffuseColor.r), k); }`); };
   const mesh = add(scene, geo, mat, false);
   const nrm = geo.attributes.normal as THREE.BufferAttribute;
   function paint(season: Season) {
@@ -61,15 +76,15 @@ function buildGround(scene: THREE.Scene) {
       const rock = smooth(.86, .62, up) * (season === 'winter' ? .4 : 1), high = smooth(18, 40, y) + smooth(-2, -20, y);
       // footpaths: trodden earth, a little darker at the edges like a brush lifted off the paper
       const path = 1 - smooth(.9, 1.7, pd), rim = (1 - smooth(1.5, 2.1, pd)) * smooth(1.1, 1.6, pd);
-      const pc = season === 'winter' ? [.93, .92, .9] : [.86, .8, .68];
+      const pc = season === 'winter' ? [.93, .92, .9] : [.97, .9, .78];
       r += (pc[0] - r) * path; g += (pc[1] - g) * path; b += (pc[2] - b) * path; r -= rim * .07; g -= rim * .07; b -= rim * .06;
       r += (.74 - r) * Math.max(rock, high * .7); g += (.72 - g) * Math.max(rock, high * .7); b += (.68 - b) * Math.max(rock, high * .7);
       // sand and pebbles at the water's edge, dark wet bed below it
       const wet = smooth(WATER_Y + .7, WATER_Y + .05, y); r += (.86 - r) * wet * .8; g += (.83 - g) * wet * .8; b += (.76 - b) * wet * .8;
       const bed = smooth(WATER_Y, WATER_Y - 1, y); r *= 1 - bed * .5; g *= 1 - bed * .45; b *= 1 - bed * .4;
-      col.setXYZ(i, r, g, b);
+      col.setXYZ(i, r, g, b); gr.setX(i, clamp(1 - path * 1.2 - rim * .35 - Math.max(rock, high * .7) * .9 - wet, 0, 1) * (season === 'winter' ? 0 : 1));
     }
-    col.needsUpdate = true;
+    col.needsUpdate = gr.needsUpdate = true; GRASS.forEach((c, i) => c.set((season === 'autumn' ? GREENS.straw : GREENS.green)[i]));
   }
   return { mesh, paint };
 }
@@ -88,7 +103,7 @@ function buildWater(scene: THREE.Scene) {
   const rip = tex(waterArt(), true); rip.colorSpace = THREE.NoColorSpace;
   const uniforms = THREE.UniformsUtils.merge([THREE.UniformsLib.fog, {
     uTime: U.time, uH: { value: heightTex() }, uRip: { value: rip }, uWorld: { value: WORLD },
-    uDeep: { value: new THREE.Color(0x3c5054) }, uShal: { value: new THREE.Color(0x7f948f) }, uSky: { value: new THREE.Color(0xebe3d1) }, uInk: { value: new THREE.Color(0x2a2a30) },
+    uDeep: { value: new THREE.Color(0x9dbfc0) }, uShal: { value: new THREE.Color(0xcfdfd6) }, uSky: { value: new THREE.Color(0xebe3d1) }, uInk: { value: new THREE.Color(0x2a2a30) },
     uLight: { value: 1 },
   }]);
   uniforms.uTime = U.time;
@@ -119,7 +134,7 @@ function buildWater(scene: THREE.Scene) {
         // an ink stroke along the shore, with a pale band just inside it
         float shore = 1. - smoothstep(.0, .09, dep), foam = smoothstep(.06, .12, dep) * (1. - smoothstep(.12, .3, dep));
         col = mix(col, vec3(.96, .95, .92) * uLight, foam * .35 * (.6 + r1 * .4));
-        col = mix(col, uInk, shore * .75);
+        col = mix(col, uInk, shore * .45);
         gl_FragColor = vec4(col, mix(.82, .94, smoothstep(0., 1.5, dep)));
         #include <fog_fragment>
       }`,

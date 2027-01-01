@@ -558,7 +558,7 @@ function tick() {
   fx.target.petals = season === 'spring' && weather !== 'rain' ? .55 : 0; fx.target.leaves = season === 'autumn' && weather !== 'snow' ? .45 : 0;
   fx.target.flies = season === 'summer' && weather !== 'rain' ? nightK : 0;
   fx.update(camera.position, dt, sky.st.fog, sky.fog.far, L);
-  post.mat.uniforms.uNight.value = nightK; post.mat.uniforms.uLine.value = [.6, 1, 1.35][save.line] ?? 1; post.mat.uniforms.uInkNear.value = [.18, .4, .62][save.line] ?? .4; post.mat.uniforms.uInkFar.value = [.55, .85, 1][save.line] ?? .85; post.mat.uniforms.uPaint.value = [.5, .8, 1][save.line] ?? .8; post.mat.uniforms.uFade.value = nap ? .12 * Math.min(1, actT / 3) : 0;
+  { const pu = post.mat.uniforms; pu.uNight.value = nightK; pu.uLine.value = [.45, 1, 1.3][save.line] ?? 1; pu.uPg.value = [.6, .78, .98][save.line] ?? .78; pu.uFade.value = nap ? .12 * Math.min(1, actT / 3) : 0; }
 
   // ---- creatures, food
   let ev: string[] = []; guard(() => { ev = life.update(dt, tNow, p, walking && walker.s.running, nightK, weather !== 'rain' && weather !== 'snow', season); });

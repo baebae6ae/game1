@@ -21,7 +21,7 @@ export function groundArt() {
   const [c, g] = canvas(1024, 1024); srand(9);
   g.fillStyle = '#f2ede2'; g.fillRect(0, 0, 1024, 1024);
   for (let i = 0; i < 260; i++) {
-    const y = rnd() * 1024, x = rnd() * 1024, l = 40 + rnd() * 240; g.strokeStyle = `rgba(50,44,40,${.025 + rnd() * .06})`; g.lineWidth = 1 + rnd() * 6;
+    const y = rnd() * 1024, x = rnd() * 1024, l = 40 + rnd() * 240; g.strokeStyle = `rgba(50,44,40,${.012 + rnd() * .022})`; g.lineWidth = 1 + rnd() * 6;
     g.beginPath(); g.moveTo(x, y); g.quadraticCurveTo(x + l / 2, y + rr(-8, 8), x + l, y + rr(-5, 5)); g.stroke();
   }
   for (let i = 0; i < 2400; i++) { g.fillStyle = `rgba(50,44,40,${rnd() * .1})`; g.fillRect(rnd() * 1024, rnd() * 1024, 2, 2); }
@@ -167,20 +167,19 @@ export function bambooArt(seed: number, season: Season) {
 }
 /** a grass tuft: thin ink blades, with 억새 plumes in autumn and flowers in spring/summer */
 export function grassArt(seed: number, season: Season) {
-  const [c, g] = canvas(128, 128); srand(seed); g.lineCap = 'round';
-  const col = season === 'spring' ? '100,140,80' : season === 'summer' ? '50,90,56' : season === 'autumn' ? '150,120,70' : '150,140,120';
-  const n = season === 'winter' ? 9 : 18;
+  const [c, g] = canvas(192, 128); srand(seed); g.lineCap = 'round';
+  const C: Record<Season, string[]> = { spring: ['#7f9c6c', '#9ab47e', '#b6c894', '#d6dcae'], summer: ['#64896a', '#82a47c', '#a3bd92', '#c9d5ac'], autumn: ['#b28a56', '#cba56c', '#dfc08a', '#ecd9ae'], winter: ['#a59a82', '#b8ad95', '#cfc6b0', '#e2dccb'] };
+  const cols = C[season], n = season === 'winter' ? 26 : 84;
   for (let i = 0; i < n; i++) {
-    const x = 30 + rnd() * 68, h = 40 + rnd() * 70, b = rr(-24, 24);
-    g.strokeStyle = `rgba(${col},${.6 + rnd() * .4})`; g.lineWidth = 1.5 + rnd() * 2;
-    g.beginPath(); g.moveTo(x, 128); g.quadraticCurveTo(x + b * .3, 128 - h * .6, x + b, 128 - h); g.stroke();
-    if (season === 'autumn' && rnd() < .3) { g.strokeStyle = 'rgba(236,228,210,.9)'; g.lineWidth = 4; g.beginPath(); g.moveTo(x + b, 128 - h); g.quadraticCurveTo(x + b * 1.3, 128 - h - 12, x + b * 1.6, 128 - h - 4); g.stroke(); }
+    const q = i / n, x = 96 + (rnd() + rnd() - 1) * 84, mid = 1 - Math.abs(x - 96) / 96, h = (26 + rnd() * 74) * (.35 + mid * .75) * (1 - q * .25), b = (x - 96) * .22 + rr(-10, 10), w = 1.6 + rnd() * 2.2;
+    g.fillStyle = cols[Math.min(3, Math.floor(q * 3.2 + rnd() * 1.1))];
+    g.beginPath(); g.moveTo(x - w, 128); g.quadraticCurveTo(x + b * .25 - w * .7, 128 - h * .6, x + b, 128 - h); g.quadraticCurveTo(x + b * .25 + w * .7, 128 - h * .55, x + w, 128); g.fill();
   }
   if (season === 'spring' || season === 'summer') {
-    const fl = season === 'spring' ? ['#d9708c', '#f0e6d0', '#e9b44c'] : ['#7d6bb0', '#f0e6d0', '#c94a3c'];
-    for (let i = 0; i < 4; i++) { if (rnd() < .4) continue; const x = 36 + rnd() * 56, y = 40 + rnd() * 50; g.fillStyle = fl[Math.floor(rnd() * 3)]; for (let k = 0; k < 5; k++) { const a = k / 5 * TAU; g.beginPath(); g.arc(x + Math.cos(a) * 3.5, y + Math.sin(a) * 3.5, 3, 0, TAU); g.fill(); } }
+    const fl = season === 'spring' ? ['#e2849c', '#fbf3e2', '#efc25e'] : ['#8f7fc2', '#fbf3e2', '#dc6a58'];
+    if (rnd() < .75) for (let i = 0; i < 5; i++) { const x = 52 + rnd() * 88, y = 34 + rnd() * 44; g.fillStyle = fl[Math.floor(rnd() * 3)]; for (let k = 0; k < 5; k++) { const a = k / 5 * TAU; g.beginPath(); g.arc(x + Math.cos(a) * 3.4, y + Math.sin(a) * 3, 2.7, 0, TAU); g.fill(); } }
   }
-  if (season === 'winter') { g.fillStyle = 'rgba(250,250,248,.95)'; g.beginPath(); g.ellipse(64, 124, 44, 8, 0, 0, TAU); g.fill(); }
+  if (season === 'winter') { g.fillStyle = 'rgba(250,250,248,.95)'; g.beginPath(); g.ellipse(96, 124, 60, 8, 0, 0, TAU); g.fill(); }
   return c;
 }
 /** a low shrub (진달래 in spring) */
@@ -200,7 +199,7 @@ export function leafArt() {
   return c;
 }
 export function snowArt() { const [c, g] = canvas(64, 64); const gr = g.createRadialGradient(32, 32, 0, 32, 32, 30); gr.addColorStop(0, 'rgba(255,255,255,1)'); gr.addColorStop(.5, 'rgba(255,255,255,.8)'); gr.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = gr; g.fillRect(0, 0, 64, 64); return c; }
-export function rainArt() { const [c, g] = canvas(16, 64); const gr = g.createLinearGradient(0, 0, 0, 64); gr.addColorStop(0, 'rgba(70,80,96,0)'); gr.addColorStop(1, 'rgba(70,80,96,.75)'); g.fillStyle = gr; g.fillRect(6, 0, 3, 64); return c; }
+export function rainArt() { const [c, g] = canvas(16, 64); const gr = g.createLinearGradient(0, 0, 0, 64); gr.addColorStop(0, 'rgba(70,80,96,0)'); gr.addColorStop(1, 'rgba(96,108,122,.42)'); g.fillStyle = gr; g.fillRect(7, 0, 1.6, 64); return c; }
 /** ripples drawn as ink rings for streams and the pond */
 export function waterArt() {
   const [c, g] = canvas(512, 512); srand(21);

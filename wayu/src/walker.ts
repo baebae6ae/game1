@@ -69,7 +69,7 @@ function cuteFigure(look: Look) {
   // root → legs (at the hips) and body (torso, arms, head); the body's origin is the hip, HIP above the ground
   const HIP = .27;
   const root = new THREE.Group(), body = new THREE.Group(), head = new THREE.Group(); root.add(body); body.add(head); body.position.y = HIP;
-  const robe = lam(ROBES[look.robe % ROBES.length]), sash = lam(SASHES[look.sash % SASHES.length]), skin = lam(0xf0d6b8), hat = lam(0x15141a, { transparent: true, opacity: .9 }), wood = lam(0x5a3e2a);
+  const robe = lam(ROBES[look.robe % ROBES.length]), sash = lam(SASHES[look.sash % SASHES.length]), skin = lam(0xf0d6b8, { emissive: 0x6b5a48 }), hat = lam(0x15141a, { transparent: true, opacity: .9 }), wood = lam(0x5a3e2a);
   const trousers = lam(0xe9e4d8), shoe = lam(0x2a2628);
   // legs: short trousers and little black shoes, each swinging from the hip
   const legs: THREE.Group[] = [];

@@ -81,12 +81,13 @@ export function buildFlora(scene: THREE.Scene, density = 1) {
   flowers(flB, FIELD.x, FIELD.z, FIELD.r, Math.round(3000 * density));
   for (let i = 0; i < 900 * density; i++) { const p = pick(PATHS), j = 1 + Math.floor(rnd() * (p.length - 1)), t = rnd(), [ax, az] = p[j - 1], [bx, bz] = p[j], side = rnd() < .5 ? -1 : 1, L = Math.hypot(bx - ax, bz - az) || 1; const x = ax + (bx - ax) * t - (bz - az) / L * side * rr(1.8, 3), z = az + (bz - az) * t + (bx - ax) / L * side * rr(1.8, 3); if (!walkable(x, z) || pathD(x, z) < 1.4) continue; put(pick(rnd() < .5 ? flA : flB), x, z, rr(.8, 1.1), rr(.7, 1)); }
   // grass and shrubs across the meadows
-  for (let i = 0; i < 6000 * density; i++) {
+  for (let i = 0; i < 34000 * density; i++) {
     const a = rnd() * TAU, r = Math.sqrt(rnd()) * 165, x = Math.cos(a) * r, z = Math.sin(a) * r;
     if (!walkable(x, z) || pathD(x, z) < 1.3 || nearPav(x, z, 3.4) || near(x, z, rx(BRIDGE.z), BRIDGE.z, 1.5)) continue;
+    if (fbm(x * .16 + 11, z * .16 - 4) < .02 + rnd() * .22 - .16 * (pathD(x, z) < 2.4 ? 1 : 0)) continue;   // in drifts, and along the path's edges
     const meadow = near(x, z, MEADOW.x, MEADOW.z, 16);
-    if (rnd() < .07 && !meadow) put(pick(shrub), x, z, rr(1.6, 2.6), rr(1, 1.6));
-    else put(pick(grass), x, z, rr(.7, 1.2) * (meadow ? 1.2 : 1), rr(.6, 1.1) * (meadow ? 1.25 : 1));
+    if (rnd() < .018 && !meadow) put(pick(shrub), x, z, rr(1.6, 2.6), rr(1, 1.6));
+    else put(pick(grass), x, z, rr(.8, 1.5), rr(.35, .68));
   }
   // reeds at the water's edge, lotus in the lake's shallows
   for (let i = 0; i < 4000 * density; i++) {
