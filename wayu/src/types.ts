@@ -137,3 +137,5 @@ export const TRACE_KINDS: { name: string; seal: string }[] = [
   { name: '대나무에 매단 글귀', seal: '글' }, { name: '김이 나는 찻잔', seal: '차' }, { name: '매화 가지', seal: '매' }, { name: '펼쳐 둔 책', seal: '책' },
   { name: '단풍잎 책갈피', seal: '잎' }, { name: '종이배', seal: '배' }, { name: '반딧불 유리병', seal: '빛' }, { name: '솔방울 더미', seal: '솔' },
 ]
+/** what someone of this type leaves behind. (Kept here, away from the 3D code, so the test can be shown before that is loaded) */
+export const traceKind = (ty: number) => TRACE_KINDS[ty] || TRACE_KINDS[0];

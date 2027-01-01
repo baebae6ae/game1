@@ -17,6 +17,7 @@ kbd{font-family:var(--f-body);font-size:11px;color:var(--ink);background:var(--p
 
 #app::after{content:"";position:absolute;inset:0;background:var(--paper);opacity:0;pointer-events:none;transition:opacity .9s ease-out}
 #app.stepping::after{opacity:1;transition:opacity .38s ease-in}
+#app.arriving::after{opacity:1;transition:none}
 
 /* HUD */
 .hud{position:absolute;inset:0;pointer-events:none;opacity:0;transition:opacity .8s}
@@ -352,7 +353,7 @@ kbd{font-family:var(--f-body);font-size:11px;color:var(--ink);background:var(--p
 .need{border-top:1px solid var(--line);padding-top:8px}.need small{color:var(--mute);font-size:12px}.need p{margin:0;font-size:15px;line-height:1.55}
 .compat[hidden]{display:none}
 /* a friend's painting: whose, and when they were here */
-.nametag.shade{text-align:center;color:rgba(27,24,32,.8)}.nametag.shade b{display:block;font-weight:400}.nametag.shade small{display:block;font:12px/1.3 "Gowun Batang",serif;color:var(--mute)}
+.nametag.shade{text-align:center;color:rgba(27,24,32,.9);background:rgba(235,227,209,.66);border-radius:9px;padding:3px 9px 2px}.nametag.shade b{display:block;font-weight:400}.nametag.shade small{display:block;font:12px/1.3 "Gowun Batang",serif;color:var(--ink2)}
 .pairLine.first{order:-1}.rcard > .rart,.rcard > .kind,.rcard > .rt,.rcard > .said{order:-2}
 .qbox h2,.invite small,.invite b{text-wrap:balance}
 /* the test paints a picture on a sheet of hanji: the painting above (beside, on a wide screen), the question below */
@@ -430,3 +431,49 @@ kbd{font-family:var(--f-body);font-size:11px;color:var(--ink);background:var(--p
 @media (orientation:landscape) and (max-height:520px){.opening .logo h1{font-size:52px}.opening .titleBtns{gap:8px}.opening .titleBtns .go{font-size:26px;padding:7px 26px 5px}.opening .titleBtns .go2{font-size:18px;padding:6px 14px 4px}}
 /* by day, a little mist on that side to read them on */
 @media (orientation:landscape){.opening:not(.openNight) .tHero{background:linear-gradient(90deg,rgba(235,227,209,.86),rgba(235,227,209,.7) 20%,rgba(235,227,209,0) 42%)}}
+
+/* someone has sent me theirs: who they are, their painting with an empty place in it, and one thing to do */
+.tHero:has(.inviteArt:not([hidden])){gap:0;padding:max(12px,env(safe-area-inset-top,0px)) 16px 14px;min-height:100%;background:linear-gradient(rgba(235,227,209,.82),rgba(235,227,209,.66) 60%,rgba(235,227,209,.25))}
+.tHero:has(.inviteArt:not([hidden])) .logo h1{font-size:40px}
+.tHero:has(.inviteArt:not([hidden])) .logo .seal{font-size:8px;margin-top:3px;padding:3px}
+.tHero:has(.inviteArt:not([hidden])) .hint{display:none}
+.tHero:has(.inviteArt:not([hidden])) .invite{background:none;border:0;box-shadow:none;backdrop-filter:none;-webkit-backdrop-filter:none;padding:0;margin:clamp(6px,2.2dvh,22px) 0 clamp(8px,1.6dvh,16px);font-size:17px;line-height:1.4;color:var(--ink2)}
+.tHero:has(.inviteArt:not([hidden])) .invite b{font-size:clamp(38px,11.5vw,54px);line-height:1;margin:6px 0 0}
+.tHero:has(.inviteArt:not([hidden])) .inviteArt{width:min(560px,100%,62dvh)}
+.inviteSay{margin:clamp(10px,1.8dvh,18px) 0 clamp(12px,2.2dvh,22px);max-width:min(420px,88vw);font-size:17px;line-height:1.5;color:var(--ink);word-break:keep-all;text-wrap:balance}
+.titleBtns.invited{flex-direction:column;align-items:center;gap:8px}
+.titleBtns.invited .go2{font-size:36px;padding:11px 46px 8px}
+.inviteHow{order:-1;font-size:14px;color:var(--ink2);margin-bottom:clamp(2px,1dvh,10px)}
+.titleBtns.invited .go{font-size:21px;background:none;border:0;box-shadow:none;text-decoration:underline;text-decoration-thickness:1px;text-underline-offset:5px;text-decoration-color:var(--mute);padding:4px 12px}
+.titleBtns.invited ~ .inapp{background:none;border:0;box-shadow:none;backdrop-filter:none;-webkit-backdrop-filter:none;font-size:12.5px;color:var(--mute);margin:clamp(6px,1.6dvh,16px) 0 0;padding:0;display:block}
+.titleBtns.invited ~ .inapp[hidden]{display:none}
+.titleBtns.invited ~ .inapp button{background:none;border:0;box-shadow:none;padding:4px;font-size:12.5px;color:var(--ink2);text-decoration:underline;text-underline-offset:3px}
+/* the result: the person in the painting is what one sees first */
+@media (max-width:859px) and (orientation:portrait){#resArt:not(.two){width:min(100%,45dvh)}.rcard .rbtns .go,.rcard .rbtns .go2{flex:1 1 calc(50% - 8px);white-space:nowrap;text-align:center;padding-left:6px;padding-right:6px}}
+@media (max-width:859px) and (max-height:700px) and (orientation:portrait){#resArt:not(.two){width:min(100%,38dvh)}}
+.rcard .desc{margin-top:0}
+/* a way back to the friend, offered once and quietly */
+.reply{position:absolute;left:max(14px,env(safe-area-inset-left,0px));top:calc(max(14px,env(safe-area-inset-top,0px)) + 44px);border:0;background:none;padding:8px 6px;font-family:var(--f-brush);font-size:22px;line-height:1;color:var(--ink);text-shadow:0 0 8px var(--paper),0 0 3px var(--paper);text-decoration:underline;text-decoration-color:var(--seal);text-decoration-thickness:1.5px;text-underline-offset:6px;opacity:0;transition:opacity .9s;pointer-events:none}
+.reply.on{opacity:1;pointer-events:auto}.reply[hidden]{display:none}
+.hud:has(#timePanel:not([hidden])) .reply,.hud:has(#friendsPanel:not([hidden])) .reply{opacity:0;pointer-events:none}
+/* a picture held up to be kept */
+.keep{position:absolute;inset:0;z-index:60;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:max(16px,env(safe-area-inset-top,0px)) 20px max(16px,env(safe-area-inset-bottom,0px));background:#e1d7bf}
+.keep[hidden]{display:none}
+.keep img{max-width:100%;max-height:calc(100dvh - 170px);min-height:0;border-radius:2px;box-shadow:0 0 0 5px #f4eddc,0 6px 20px 4px rgba(60,44,24,.24);-webkit-touch-callout:default;-webkit-user-select:auto;user-select:auto;touch-action:auto}
+.keep p{margin:0;font-size:15px;color:var(--ink2)}.keep div{display:flex;align-items:center;gap:18px}
+.keep .ghost{border:0;background:none;color:var(--ink2);font-size:15px;text-decoration:underline;text-underline-offset:4px;padding:8px}
+/* the questions keep their places from first to last, whatever their length */
+@media (orientation:portrait){.qbox h2{min-height:2.3em;display:flex;align-items:center;justify-content:center}}
+/* the last answer: whoever I turned out to be comes close, the ink spreading out from where they sit */
+.qart{position:relative}
+.qart .near{position:absolute;opacity:0;transform:scale(.97);transform-origin:50% 88%;-webkit-mask-image:radial-gradient(circle at 50% 84%,#000 0,#000 34%,transparent 66%);mask-image:radial-gradient(circle at 50% 84%,#000 0,#000 34%,transparent 66%);-webkit-mask-size:60% 60%;mask-size:60% 60%;-webkit-mask-position:50% 90%;mask-position:50% 90%;-webkit-mask-repeat:no-repeat;mask-repeat:no-repeat;transition:opacity .7s ease,transform 1.7s cubic-bezier(.2,.7,.2,1),-webkit-mask-size 1.7s ease-in,mask-size 1.7s ease-in}
+.qart .near.on{opacity:1;transform:none;-webkit-mask-size:420% 420%;mask-size:420% 420%}
+@media (prefers-reduced-motion:reduce){.qart .near{-webkit-mask-image:none;mask-image:none;transform:none;transition:opacity .4s}}
+.qart{transition:transform 2.2s cubic-bezier(.3,.1,.2,1)}
+.qart figcaption{transition:transform .9s ease;transform-origin:50% 0}
+.qart.met figcaption{transform:translateY(8px) scale(1.5);color:var(--ink)}
+@media (max-width:759px) and (min-height:521px){.qart:has(~ .qbox.done){transform:translateY(calc((100dvh - 100%)/2 - 24px))}}
+@media (max-width:759px) and (min-height:521px) and (max-height:700px){.qart:has(~ .qbox.done){transform:translateY(calc((100dvh - 100%)/2 - 24px)) scale(1.6)}.qart.met figcaption{transform:scale(1.1)}}
+@media (min-width:760px),(max-height:520px){.qart:has(~ .qbox.done){transform:translateX(calc((min(460px,50vw) + clamp(20px,4vw,56px))/2))}}
+/* a phone held sideways: the invitation still fits with its button */
+@media (max-height:520px){.tHero:has(.inviteArt:not([hidden])) .logo{display:none}.tHero:has(.inviteArt:not([hidden])) .invite{margin:4px 0 8px}.tHero:has(.inviteArt:not([hidden])) .invite b{font-size:34px;margin:0}.tHero:has(.inviteArt:not([hidden])) .inviteArt{width:min(560px,100%,58dvh)}.tHero:has(.inviteArt:not([hidden])) #inviteLine{display:none}}

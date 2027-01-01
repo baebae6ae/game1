@@ -176,7 +176,7 @@ TYPES.forEach((t, i) => {
   page(typePath(t), `${e.title} · ${t.name} · 와유`, `${e.lead} ${t.name}: ${t.no}, ${t.but}.`, `
 <h1>${esc(t.name)} <span class="seal">${t.seal}</span></h1>
 <p class="lead">${esc(t.no)}, <b>${esc(t.but)}</b></p>
-<figure class="hero"><img src="/og/t${i}.jpg?v=6" alt="${esc(t.name)}이 그린 산수화" width="1200" height="630"></figure>
+<figure class="hero"><img src="/og/t${i}.jpg?v=7" alt="${esc(t.name)}이 그린 산수화" width="1200" height="630"></figure>
 <p class="poem">“${esc(t.said)}”</p>
 <p>${esc(t.desc)}</p>
 <p>${esc(TYPE_MORE[i].day)}</p>

@@ -20,10 +20,10 @@ const PUB = path.join(__dirname, '../public/'), DATA = path.join(__dirname, 'og-
     const pair = () => joined([1, 1, 1, 3, 1, 1, 3, 0], TYPES[4], { a: [3, 0, 2, 0, 0, 3, 0, 3], t: TYPES[2] });
     if (id === -2) { const j = await pair(), o = document.createElement('canvas'); o.width = 1184; o.height = 800; o.getContext('2d').drawImage(j, 0, 0, 1184, 800); return [o.toDataURL('image/jpeg', .84), null]; }
     if (!t) {
-      const j = await pair(), w = H * j.width / j.height; g.drawImage(j, W - w, 0, w, H); bg(W - w + 2);
-      const gr = g.createLinearGradient(W - w, 0, W - w + 330, 0); gr.addColorStop(0, '#ebe3d1'); gr.addColorStop(.12, '#ebe3d1'); gr.addColorStop(1, 'rgba(235,227,209,0)'); g.fillStyle = gr; g.fillRect(W - w, 0, 330, H);
-      put('와유', 60, 250, F(190), ink); stamp('臥遊', 300, 92, 40); put('누워서 노니는 산수', 66, 318, B(32), '#4a4552');
-      put('너는 어떻게', 62, 440, F(64), ink); put('쉬는 사람이야?', 62, 500, F(64), ink); put('답할 때마다 산수화가 그려져요', 66, 560, B(25), '#4a4552');
+      const j = await pair(), w = 756, h = Math.round(w * j.height / j.width), x = W - w - 34, y = (H - h) / 2; bg(W);
+      g.save(); g.shadowColor = 'rgba(60,44,24,.35)'; g.shadowBlur = 26; g.shadowOffsetY = 8; g.fillStyle = '#f6efdf'; g.fillRect(x - 10, y - 10, w + 20, h + 20); g.restore(); g.drawImage(j, x, y, w, h);
+      put('와유', 54, 232, F(160), ink); stamp('臥遊', 262, 100, 32); put('누워서 노니는 산수', 62, 290, B(29), '#4a4552');
+      put('너는 어떻게', 58, 420, F(62), ink); put('쉬는 사람이야?', 58, 480, F(62), ink); put('답할 때마다', 62, 530, B(22), '#4a4552'); put('산수화가 그려져요', 62, 560, B(22), '#4a4552');
       return [c.toDataURL('image/jpeg', .85), null];
     }
     // the painting fills the right side, its whole height; the words are on the paper beside it

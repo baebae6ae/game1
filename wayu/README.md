@@ -66,6 +66,8 @@ Cloudflare Worker + Durable Object 하나(`wayu-together`)가 고원마다 방�
 | `src/audio.ts` | 소리 합성 |
 | `src/types.ts` | 산수 유형 12가지, 질문, 궁합, 이름 단어 |
 | `src/quiz.ts` | 테스트 화면, 결과 카드, 결과 그림, 초대 링크 |
+| `src/boot.ts` | 첫 스크립트. 친구 링크로 온 사람에게는 3D보다 먼저 친구 그림을 보여 준다 (`quiz.ts`에서 three.js를 불러오지 않게 유지할 것) |
+| `public/portrait/`, `tools/portraits/` | 열두 유형의 초상과 그것을 만드는 도구. 결과, 초대, 저장 그림, 링크 미리보기에 쓰인다 |
 | `src/net.ts` | 함께 걷기: 다른 사람 모습, 인사, 문구 말풍선, 접속·재접속 |
 | `server/src/index.ts` | 함께 걷기 서버 (Cloudflare Worker + Durable Object) |
 | `src/main.ts` | 카메라, 입력, 앉기·놀거리, 먹기, 인사, 때·날씨, 그림 저장, 이어하기 |
