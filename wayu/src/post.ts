@@ -5,6 +5,7 @@
 import * as THREE from 'three';
 import { paperArt } from './paint';
 import { tex } from './mats';
+import { drawFigures } from './sumi';
 
 export function buildPost(renderer: THREE.WebGLRenderer, samples = 4) {
   const depthTexture = new THREE.DepthTexture(1, 1); depthTexture.type = THREE.UnsignedIntType;
@@ -69,6 +70,8 @@ export function buildPost(renderer: THREE.WebGLRenderer, samples = 4) {
       mat.uniforms.uNear.value = cam.near; mat.uniforms.uFar.value = cam.far;
       renderer.setRenderTarget(rt); renderer.render(scene, cam);
       renderer.setRenderTarget(null); renderer.render(pscene, ocam);
+      // the people are painted on last, each on a sheet of their own
+      const u = mat.uniforms, z = u.uRes.value; drawFigures(renderer, cam, depthTexture, z.x, z.y, { night: u.uNight.value, line: u.uLine.value, fade: u.uFade.value, fog: scene.fog as THREE.Fog | null, samples: rt.samples });
     },
   };
 }

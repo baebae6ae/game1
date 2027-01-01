@@ -8,7 +8,7 @@ const fs = require('fs'), path = require('path');
 const PUB = path.join(__dirname, '../public/'), DATA = path.join(__dirname, 'og-data/');
 (async () => {
   const b = await chromium.launch(), p = await b.newPage(); p.on('pageerror', e => { if (!/fetch/.test(e.message)) console.log('PAGEERROR', e.message); });
-  await p.goto('http://localhost:5176/about/'); await p.waitForTimeout(800);
+  await p.goto(`http://localhost:${process.env.PORT || 5176}/about/`); await p.waitForTimeout(800);
   const one = id => p.evaluate(async id => {
     const { TYPES } = await import('/src/types.ts'), { single, joined, answersOf } = await import('/src/scroll.ts'), { sceneLine } = await import('/src/quiz.ts');
     const W = 1200, H = 630, c = document.createElement('canvas'); c.width = W; c.height = H; const g = c.getContext('2d'), t = TYPES[id];

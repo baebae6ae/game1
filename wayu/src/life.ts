@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { groundY, WATER_Y, SPOT, MEADOW, LAKE, walkable, isLake } from './terrain';
 import { damp, angDiff, rr, TAU, srand, rnd } from './util';
-import { CUTE } from './walker';
+const CUTE = !(typeof location !== 'undefined' && new URLSearchParams(location.search).has('classic'));   // ?classic shows the old tall creatures
 
 const lam = (c: number) => new THREE.MeshLambertMaterial({ color: c });
 function m(g: THREE.BufferGeometry, mat: THREE.Material, p: THREE.Object3D, x = 0, y = 0, z = 0) { const o = new THREE.Mesh(g, mat); o.position.set(x, y, z); o.castShadow = true; p.add(o); return o; }
