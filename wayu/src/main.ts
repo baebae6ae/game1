@@ -150,9 +150,10 @@ type Screen = 'title' | 'walk' | 'quiz' | 'result';
 let screen: Screen = 'title', season: Season = save.season, weather: Weather = save.weather, hour = save.hour, flow = save.flow;
 let camBlend = 0, tNow = 0, sittingFor = 0, placeName = '', hushPlace = 0, pendingPhoto = false, toastTO = 0, saveT = 0, actT = 0;
 const cam = { lift: 0, ease: 1, yaw: 0, pitch: .3, dist: 9 * FIG.cam, tYaw: 0, tPitch: .3, tDist: 9 * FIG.cam, target: new THREE.Vector3(), lastTouch: -99, orbit: 0 };
-/** the scene the front page opened on; held (with its camera) until the visitor looks round, stands up or goes elsewhere */
+/** the scene the front page opened on, with its own camera, until the walk begins */
 let opening: Opening | null = null;
-const held = { yaw: 0, pitch: 0, dist: 0 };
+/** going into the picture: the camera glides from where the front page had it to its place behind the walker (k: 0..1) */
+const glide = { k: 1, pos: new THREE.Vector3(), look: new THREE.Vector3(), yaw: 0, t: 0 };
 function go(s: Screen) {
   screen = s; app.dataset.screen = s;
   if (s === 'quiz' || s === 'result') opening = null;
@@ -316,7 +317,28 @@ function start() {
   startSound();
   if (invite) { bumpFriend(invite.code); pendingJoin = invite.code; save.together = true; }
   history.replaceState(null, '', location.pathname);
-  go('walk'); sittingFor = 0; if (opening) sitSince = performance.now();
+  go('walk'); sittingFor = 0;
+  if (opening) stepIn(opening);
+}
+/** out of the front page's picture and into the walk: on one's feet, the camera coming round behind. Where the picture had the
+ *  walker under a roof, they are put down outside it while a breath of mist covers the change. */
+function stepIn(o: Opening) {
+  const c = PAVS.find(p => p.name === o.at[0]) || HUT, sn = Math.sin(o.yaw), cs = Math.cos(o.yaw);
+  const begin = () => {
+    opening = null; arriveUntil = 0; if (screen !== 'walk') return;
+    const s = walker.s; walker.stand();
+    if (o.out) { const [f, r, turn] = o.out, x = c.x + sn * f - cs * r, z = c.z + cs * f + sn * r; s.pos.set(x, floorY(x, z), z); s.yaw = o.yaw + turn; s.sitK = 0; }
+    cam.tYaw = cam.yaw = s.yaw + Math.PI; cam.tPitch = cam.pitch = .3; cam.tDist = cam.dist = 9 * FIG.cam; cam.lift = 0; cam.ease = 1;
+    cam.target.set(s.pos.x, s.pos.y + FIG.head, s.pos.z);
+    camera.getWorldDirection(glide.look); glide.pos.copy(camera.position);
+    // the picture looked the other way: rise from low behind the walker instead of swinging right round
+    const fx = Math.sin(s.yaw), fz = Math.cos(s.yaw);
+    if (glide.look.x * fx + glide.look.z * fz < .2) { glide.pos.set(s.pos.x - fx * 7, s.pos.y + 1, s.pos.z - fz * 7); glide.look.set(s.pos.x + fx * 9, s.pos.y + 1.6, s.pos.z + fz * 9); }
+    else glide.look.multiplyScalar(glide.pos.distanceTo(cam.target)).add(glide.pos);
+    glide.k = 0; glide.yaw = cam.yaw; glide.t = tNow;
+  };
+  if (!o.out) { begin(); return; }
+  app.classList.add('stepping'); setTimeout(() => { begin(); app.classList.remove('stepping'); }, 420);
 }
 /** sit the walker down where the front page's scene is, and turn the clock, the season and the weather to it */
 function openOn(o: Opening) {
@@ -332,13 +354,11 @@ function sight(pitch: number) {
   for (let k = 2; k <= 10; k++) { const f = k / 10, x = t.x + (camPos.x - t.x) * f, z = t.z + (camPos.z - t.z) * f; if (Math.max(floorY(x, z), WATER_Y) + .45 > t.y + (camPos.y - t.y) * f) return f - .1; }
   return 1;
 }
-/** the opening's camera: it breathes a little, and the walking camera is kept in step so letting go of it is seamless */
+/** the opening's camera: it breathes a little */
 function holdOpening(o: Opening) {
   const p = walker.s.pos, sn = Math.sin(o.yaw), cs = Math.cos(o.yaw), v = innerWidth < innerHeight ? o.view : o.wide;
   const at = ([r, h, f]: readonly number[], to: THREE.Vector3) => to.set(p.x + sn * f - cs * r, p.y + h, p.z + cs * f + sn * r);
   at([v.cam[0] + Math.sin(tNow * .13) * .35, v.cam[1] + Math.sin(tNow * .17) * .1, v.cam[2]], camPos); camera.position.copy(camPos); camera.lookAt(at(v.look, cam.target));
-  cam.target.set(p.x, p.y + FIG.head - FIG.sitDrop, p.z); const d = camPos.sub(cam.target), dist = d.length();
-  held.yaw = cam.yaw = cam.tYaw = Math.atan2(d.x, d.z); held.pitch = cam.pitch = cam.tPitch = Math.asin(d.y / dist); held.dist = cam.dist = cam.tDist = dist;
 }
 
 // ------------------------------------------------------------ sitting, and what to do while sitting
@@ -477,9 +497,9 @@ function tick() {
   const dt = Math.min(clock.getDelta(), 1 / 20); tNow += dt; U.time.value = tNow;
   const walking = screen === 'walk';
   if (lastSeason !== season) { setSeason(season); lastSeason = season; }
-  // time flows; sitting lets it run faster, a nap faster still; the scene one arrived for is left almost still
+  // time flows; sitting lets it run faster, a nap faster still
   const sit = walker.s.mode === 'sit', nap = sit && walker.s.act === 'nap';
-  if (walking && flow) hour = (hour + dt * flow * (nap ? 30 : opening ? .2 : sit ? 6 : 1) / 60 * (24 / 18)) % 24;   // ~18 minutes a day
+  if (walking && flow) hour = (hour + dt * flow * (nap ? 30 : sit ? 6 : 1) / 60 * (24 / 18)) % 24;   // ~18 minutes a day
   if (walking && sit) { sittingFor += dt; actT += dt; } else sittingFor = 0;
   if (sit && walker.s.act === 'book' && actT > 9) { actT = 0; sfx.page(); }
   if (sit && walker.s.act === 'tea' && actT > 7) { actT = 0; }
@@ -505,8 +525,11 @@ function tick() {
   // ---- camera: follows behind; drifts back behind the walker when left alone; sitting pulls out wide and turns slowly
   const idle = tNow - cam.lastTouch > 2.5;
   if (camera.view && screen !== 'result') camera.clearViewOffset();
-  // the first drag, pinch or step lets go of the opening's camera
-  if (opening && screen === 'walk' && (walker.s.mode !== 'sit' || cam.tYaw !== held.yaw || cam.tPitch !== held.pitch || cam.tDist !== held.dist)) { opening = null; camBlend = 0; cam.ease = 0; cam.lastTouch = tNow; camera.getWorldDirection(cam.target).multiplyScalar(cam.dist).add(camera.position); }
+  // a drag or a pinch stops the glide where it is, and the eye turns from there
+  if (glide.k < 1 && screen === 'walk' && cam.lastTouch > glide.t) {
+    const d = camera.getWorldDirection(headV), by = cam.tYaw - glide.yaw; cam.yaw = Math.atan2(-d.x, -d.z); cam.tYaw = cam.yaw + by; cam.pitch = cam.tPitch = clamp(Math.asin(-d.y), -.05, 1.25);
+    cam.target.copy(d).multiplyScalar(cam.dist).add(camera.position); cam.ease = 0; camBlend = 0; glide.k = 1;
+  }
   if (opening && (screen === 'title' || screen === 'walk')) holdOpening(opening);
   else if (screen === 'result' && resultSpot) {
     // the walker in the type's clothes, in the type's landscape, slowly circled; the picture is lifted so they stand
@@ -530,14 +553,15 @@ function tick() {
     else if (idle && (ix || iz) && Math.abs(iz) > .2) cam.tYaw += angDiff(cam.tYaw, walker.s.yaw + Math.PI) * dt * .6;
     cam.yaw = damp(cam.yaw, cam.tYaw, 6, dt); cam.pitch = damp(cam.pitch, cam.tPitch, 6, dt); cam.dist = damp(cam.dist, cam.tDist, 4, dt);
     headV.set(p.x, p.y + FIG.head - walker.s.sitK * FIG.sitDrop, p.z);
-    cam.ease = Math.min(1, cam.ease + dt * .5); cam.target.lerp(headV, 1 - Math.exp(-dt * (1.2 + cam.ease * 6.8)));   // (eased in when leaving the opening's view)
+    cam.ease = Math.min(1, cam.ease + dt * .5); cam.target.lerp(headV, 1 - Math.exp(-dt * (1.2 + cam.ease * 6.8)));   // (eased in when the glide is cut short)
     // keep the line of sight above the ground: if a slope is in the way, look over it from higher up, and only then come in closer
     let lift = 0; while (lift < .9 && sight(cam.pitch + lift) * cam.dist < Math.min(cam.dist, 4.5) - .01) lift += .1;
     cam.lift = damp(cam.lift, lift, 3, dt);
     const clear = sight(cam.pitch + cam.lift); if (clear < 1) camPos.lerp(cam.target, 1 - Math.max(clear, Math.min(1, 2.5 / cam.dist)));
     const gy = Math.max(floorY(camPos.x, camPos.z), WATER_Y) + .7; if (camPos.y < gy) camPos.y = gy;
     camBlend = Math.min(1, camBlend + dt * .45);
-    camera.position.lerp(camPos, 1 - Math.exp(-dt * (1.2 + camBlend * camBlend * 60))); camera.lookAt(cam.target);
+    if (glide.k < 1) { glide.k = Math.min(1, glide.k + dt / 2.2); const k = smooth(0, 1, glide.k); camera.position.lerpVectors(glide.pos, camPos, k); camera.lookAt(headV.lerpVectors(glide.look, cam.target, k)); camBlend = 1; }
+    else { camera.position.lerp(camPos, 1 - Math.exp(-dt * (1.2 + camBlend * camBlend * 60))); camera.lookAt(cam.target); }
   }
 
   // ---- the air
@@ -572,7 +596,7 @@ function tick() {
   guard(() => beacons.update(dt, tNow, walker.s.mode === 'sit' ? [...net.sitters(), walker.s.pos] : net.sitters(), sky.st.light, nightK, U.wind.value, camera.position));
 
   // a small ad while resting, out of the way of any open panel
-  restAd(walking && walker.s.mode === 'sit' && sittingFor > (opening ? 25 : 4) && !app.classList.contains('bare') && !document.querySelector('#timePanel:not([hidden]),#greet:not([hidden]),#friendsPanel:not([hidden]),#traceCard:not([hidden]),#askName:not([hidden])'));
+  restAd(walking && walker.s.mode === 'sit' && sittingFor > 4 && !app.classList.contains('bare') && !document.querySelector('#timePanel:not([hidden]),#greet:not([hidden]),#friendsPanel:not([hidden]),#traceCard:not([hidden]),#askName:not([hidden])'));
   if (walking) {
     // place names as you arrive
     const pl = placeAt(p), nm = pl ? pl.name : '';

@@ -1,17 +1,18 @@
 // What the front page shows: the walker already sitting somewhere, in a scene that suits the clock on the visitor's own
-// device (the same scenes as in the short clips). Pressing 그림 속으로 only takes the page away; the visitor is then that
-// walker, sitting in that very place. Everything can be changed from there.
+// device (the same scenes as in the short clips). Pressing 그림 속으로 takes the page away and the
+// camera comes round behind the walker, now on their feet by that same place. Everything can be changed from there.
 import type { Season } from './paint';
 import type { Weather } from './sky';
 
 /** at: pavilion | 'hut', then metres forward of its middle and to the right, as the walker faces.
- *  cam, look: where the camera stands and looks, from the walker: right, up, forward (upright screens; `wide` for others) */
+ *  cam, look: where the camera stands and looks, from the walker: right, up, forward (upright screens; `wide` for others)
+ *  out: where the walk begins when that is not where they sat: forward and right as in `at`, and how far to turn */
 type View = { cam: [number, number, number]; look: [number, number, number] };
-export type Opening = { season: Season; weather: Weather; hour: number; at: [string, number, number]; yaw: number; night?: boolean; view: View; wide: View };
+export type Opening = { season: Season; weather: Weather; hour: number; at: [string, number, number]; yaw: number; out?: [number, number, number]; night?: boolean; view: View; wide: View };
 
-const PAVILION = { at: ['호숫가 정자', .6, 0] as Opening['at'], yaw: 1.03,
+const PAVILION = { at: ['호숫가 정자', .6, 0] as Opening['at'], yaw: 1.03, out: [1.5, -6.5, .07] as Opening['out'],
   view: { cam: [5.2, 3.1, 15.5], look: [0, 1.7, 0] } as View, wide: { cam: [6, 3, 13], look: [0, 1.2, 0] } as View };
-const HOUSE = { at: ['hut', 2.3, 0] as Opening['at'], yaw: .5,
+const HOUSE = { at: ['hut', 2.3, 0] as Opening['at'], yaw: .5, out: [11, 1.1, Math.PI] as Opening['out'],
   view: { cam: [1.5, 3.4, 15], look: [0, .2, 0] } as View, wide: { cam: [1.5, 2.6, 11], look: [0, .6, 0] } as View };
 const day = (season: Season, weather: Weather, hour: number, where: typeof HOUSE): Opening => ({ season, weather, hour, ...where });
 const SCENES = {
