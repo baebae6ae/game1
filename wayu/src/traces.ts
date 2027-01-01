@@ -7,9 +7,9 @@ import { glowArt } from './paint';
 import { tex } from './mats';
 import type { Trace } from './net';
 
-import { TRACE_KINDS } from './types';
+import { TRACE_KINDS, traceKind } from './types';
 export { TRACE_KINDS };
-export const traceKind = (ty: number) => TRACE_KINDS[ty] || TRACE_KINDS[0];
+export { traceKind };
 export const traceKey = (t: { na: number; nb: number; ty: number; pl: number }) => `${t.na}.${t.nb}.${t.ty}.${t.pl}`;
 
 const mats = new Map<number, THREE.MeshLambertMaterial>();

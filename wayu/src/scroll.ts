@@ -422,9 +422,9 @@ function lay(g: G, a: number[], ty: number, mirror = false, near: HTMLImageEleme
   g.restore();
 }
 const edges = (g: G, w: number, h: number) => { const gr = g.createRadialGradient(w / 2, h / 2, Math.min(w, h) * .45, w / 2, h / 2, Math.hypot(w, h) * .56); gr.addColorStop(0, 'rgba(96,74,48,0)'); gr.addColorStop(1, 'rgba(96,74,48,.2)'); g.fillStyle = gr; g.fillRect(0, 0, w, h); };
-async function ready(list: { a: number[]; t: WType }[]) {
+async function ready(list: { a: number[]; t: WType }[]) {   // the fonts, and whoever sits in it: their portrait, or (should that not arrive) the small figures
   const text = list.map(x => scrollText(x.a, x.t)).join('');
-  await Promise.all([...new Set(list.flatMap(x => castOf(x.a, x.t.id)))].map(figure).concat(['50px "Nanum Brush Script"', '700 27px "Gowun Batang"'].map(f => document.fonts.load(f, text).then(() => null, () => null)) as any));
+  await Promise.all(list.map(x => portrait(x.t.id).then(p => p || Promise.all(castOf(x.a, x.t.id).map(figure)) as any)).concat(['50px "Nanum Brush Script"', '700 27px "Gowun Batang"'].map(f => document.fonts.load(f, text).then(() => null, () => null)) as any));
 }
 /** a finished painting, signed */
 export async function single(a: number[], t: WType) {
