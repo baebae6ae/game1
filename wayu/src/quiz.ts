@@ -1,9 +1,8 @@
 // The 나의 쉼 유형 test: the questions one by one, the result card (with compatibility against the friend whose link
 // brought you here, or the types that suit you best), the shareable picture, and the invitation link itself.
 // Answering paints a landscape (scroll.ts); a friend's link carries theirs, and the two are joined into one scroll.
-import { QUESTIONS, TYPES, SLUGS, WType, Meet, decide, compat, bestWith, farFrom, nickName, SEASON_K, WEATHER_K, hourK, irae, twist } from './types';
+import { QUESTIONS, TYPES, SLUGS, WType, Meet, decide, compat, bestWith, farFrom, nickName, SEASON_K, WEATHER_K, hourK, irae, twist, traceKind } from './types';
 import { $ } from './util';
-import { traceKind } from './traces';
 import { Scroll, encode, decode, answersOf, sayOf, titleOf, single, joined, figure, castOf } from './scroll';
 export { hourK };
 
@@ -58,14 +57,19 @@ function hang(sel: string, c: HTMLCanvasElement, label: string) { const box = $(
 let running: Scroll | null = null;
 export function runQuiz(onDone: (t: WType, answers: number[]) => void) {
   const answers: number[] = [], calm = matchMedia('(prefers-reduced-motion: reduce)').matches, box0 = $('.qbox');
-  running?.drop(); const art = running = new Scroll().on($('#quizArt') as HTMLCanvasElement); art.set([]);
+  running?.drop(); const art = running = new Scroll().on($('#quizArt') as HTMLCanvasElement); art.set([]); document.querySelector('#quizArt ~ .near')?.remove(); $('.qart').classList.remove('met');
   box0.classList.remove('done');
   /** the last stroke: me, sitting in it */
   const finish = async () => {
     const t = decide(answers); box0.classList.add('done'); $('#quizBar').style.width = '100%'; $('#quizSay').textContent = sayOf(answers);
     await Promise.all(castOf(answers, t.id).map(figure)); if (running !== art) return;
     art.set(answers, t.id, calm);
-    setTimeout(() => { if (running !== art) return; onDone(t, answers.slice()); running = null; art.drop(); }, calm ? 900 : 2900);
+    // the figure sits down far off; then the ink spreads and there they are, close
+    const close = single(answers.slice(), t).catch(() => null), sheet = $('#quizArt'), at = (ms: number) => new Promise<void>(ok => setTimeout(ok, ms));
+    await at(calm ? 300 : 2100); const c = await Promise.race([close, at(1500).then(() => null)]); if (running !== art) return;
+    if (c) { c.className = 'near'; const q = getComputedStyle(sheet); c.style.cssText = `left:${sheet.offsetLeft}px;top:${sheet.offsetTop}px;width:${sheet.offsetWidth}px;height:${sheet.offsetHeight}px;box-sizing:border-box;border:${q.border};box-shadow:${q.boxShadow}`; c.setAttribute('aria-hidden', 'true'); sheet.after(c); c.offsetWidth; c.classList.add('on'); $('#quizSay').textContent = `「${t.name}」`; $('.qart').classList.add('met'); }
+    await at(calm ? 900 : 2300); if (running !== art) { c?.remove(); return; }
+    onDone(t, answers.slice()); running = null; art.drop(); setTimeout(() => c?.remove(), 800);
   };
   const show = () => {
     const i = answers.length, Q = QUESTIONS[i]; $('#quizSay').textContent = sayOf(answers);
