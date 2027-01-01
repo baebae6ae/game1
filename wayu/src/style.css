@@ -469,4 +469,11 @@ kbd{font-family:var(--f-body);font-size:11px;color:var(--ink);background:var(--p
 .qart .near{position:absolute;opacity:0;transform:scale(.97);transform-origin:50% 88%;-webkit-mask-image:radial-gradient(circle at 50% 84%,#000 0,#000 34%,transparent 66%);mask-image:radial-gradient(circle at 50% 84%,#000 0,#000 34%,transparent 66%);-webkit-mask-size:60% 60%;mask-size:60% 60%;-webkit-mask-position:50% 90%;mask-position:50% 90%;-webkit-mask-repeat:no-repeat;mask-repeat:no-repeat;transition:opacity .7s ease,transform 1.7s cubic-bezier(.2,.7,.2,1),-webkit-mask-size 1.7s ease-in,mask-size 1.7s ease-in}
 .qart .near.on{opacity:1;transform:none;-webkit-mask-size:420% 420%;mask-size:420% 420%}
 @media (prefers-reduced-motion:reduce){.qart .near{-webkit-mask-image:none;mask-image:none;transform:none;transition:opacity .4s}}
-@media (max-width:700px) and (min-height:521px){.qart{transition:transform 2.2s cubic-bezier(.3,.1,.2,1)}.qart:has(~ .qbox.done){transform:translateY(calc((100dvh - 100%)/2 - 24px))}.qart figcaption{transition:transform .9s ease;transform-origin:50% 0}.qart.met figcaption{transform:translateY(8px) scale(1.65);color:var(--ink)}}
+.qart{transition:transform 2.2s cubic-bezier(.3,.1,.2,1)}
+.qart figcaption{transition:transform .9s ease;transform-origin:50% 0}
+.qart.met figcaption{transform:translateY(8px) scale(1.5);color:var(--ink)}
+@media (max-width:759px) and (min-height:521px){.qart:has(~ .qbox.done){transform:translateY(calc((100dvh - 100%)/2 - 24px))}}
+@media (max-width:759px) and (min-height:521px) and (max-height:700px){.qart:has(~ .qbox.done){transform:translateY(calc((100dvh - 100%)/2 - 24px)) scale(1.6)}.qart.met figcaption{transform:scale(1.1)}}
+@media (min-width:760px),(max-height:520px){.qart:has(~ .qbox.done){transform:translateX(calc((min(460px,50vw) + clamp(20px,4vw,56px))/2))}}
+/* a phone held sideways: the invitation still fits with its button */
+@media (max-height:520px){.tHero:has(.inviteArt:not([hidden])) .logo{display:none}.tHero:has(.inviteArt:not([hidden])) .invite{margin:4px 0 8px}.tHero:has(.inviteArt:not([hidden])) .invite b{font-size:34px;margin:0}.tHero:has(.inviteArt:not([hidden])) .inviteArt{width:min(560px,100%,58dvh)}.tHero:has(.inviteArt:not([hidden])) #inviteLine{display:none}}

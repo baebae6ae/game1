@@ -23,7 +23,7 @@ const toast = (t: string) => { $('#toastK').textContent = ''; $('#toastT').textC
 app.classList.add('flat');
 $('#flatNote').hidden = false;
 function labels() {
-  $('#quizBtn').textContent = mine() ? '내 쉼 유형 보기' : '나는 어떻게 쉬는 사람일까?';
+  if (!invite?.type || mine()) $('#quizBtn').textContent = mine() ? '내 쉼 유형 보기' : '나는 어떻게 쉬는 사람일까?';
   $('#startBtn').textContent = '풍경 둘러보기';
 }
 labels(); titleAds();
