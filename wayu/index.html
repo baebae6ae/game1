@@ -14,7 +14,7 @@
 <meta property="og:site_name" content="와유 臥遊">
 <meta property="og:title" content="와유 · 누워서 노니는 산수">
 <meta property="og:description" content="수묵화 속 구름 위 고원을 함께 거니는 산책. 나는 어떻게 쉬는 사람일까? 답할 때마다 나만의 산수화가 그려져요.">
-<meta property="og:image" content="https://wayuwalk.com/og/wayu.jpg?v=6">
+<meta property="og:image" content="https://wayuwalk.com/og/wayu.jpg?v=7">
 <meta property="og:image:width" content="1200"><meta property="og:image:height" content="630">
 <meta property="og:url" content="https://wayuwalk.com/">
 <meta name="twitter:card" content="summary_large_image">
@@ -105,6 +105,7 @@
     <div class="poem" id="poem"><small>시조 한 수</small><p id="poemT"></p><cite id="poemSrc"></cite></div>
     <p class="keys" id="keys">WASD·방향키 걷기 · Shift 뛰기 · 끌어서 둘러보기 · 휠 멀리/가까이 · E 앉기·먹기·배 타기 · 앉아서 1~6 · Q 인사 · R 읍 · P 그림 · H 화면 숨기기</p>
     <div class="joy" id="joy" aria-hidden="true"><i id="knob"></i></div>
+    <button type="button" class="reply" id="reply" data-act="reply" hidden></button>
     <div class="walkHint" id="walkHint" hidden><i></i><span>이쪽을 끌면 걷고<br>오른쪽을 끌면 둘러봐요</span></div>
   </div>
 
@@ -116,11 +117,13 @@
     <nav class="links" aria-label="사이트 메뉴"><a href="/types/">쉼 유형</a><a href="/places/">고원 안내</a><a href="/story/">이야기</a><a href="/sijo/">시조</a><a href="/guide/">즐기는 법</a><a href="/about/">소개</a></nav>
     <div class="logo"><h1>와유</h1><span class="seal"><i>臥</i><i>遊</i></span></div>
     <p class="sub">누워서 노니는 산수</p>
-    <p class="invite" id="invite" hidden><span id="inviteWho"></span><b id="inviteName"></b><em id="inviteLine"></em><small id="inviteHow"></small></p>
+    <p class="invite" id="invite" hidden><span id="inviteWho"></span><b id="inviteName"></b></p>
     <div class="inviteArt" id="inviteArt" hidden></div>
+    <p class="inviteSay" id="inviteLine" hidden></p>
     <div class="titleBtns">
       <button type="button" class="go" data-act="start" id="startBtn">그림 속으로</button>
       <button type="button" class="go2" data-act="quiz" id="quizBtn">나는 어떻게 쉬는 사람일까?</button>
+      <small class="inviteHow" id="inviteHow" hidden></small>
     </div>
     <p class="inapp" id="inapp" hidden><span id="inappT"></span><button type="button" id="inappGo">브라우저로 열기</button></p>
     <p class="hint">소리를 켜고, 천천히 걸어 보세요.</p>
@@ -131,7 +134,7 @@
       <p>약속이 갑자기 취소되면 어떤 마음이 드나요? 쉬는 날의 여덟 장면에 답할 때마다 빈 한지에 산수화가 하나씩 그려지고, 마지막에 열두 쉼 유형 가운데 하나가 된 내가 그림 속에 앉아요.</p>
       <!--types--><ul class="hcards"><li><a href="/types/jojo/"><img src="./home/t0.jpg" width="530" height="332" loading="lazy" alt="조조 나그네의 산수화"><b>조조 나그네</b><span>삼국지 조조는 아니고, 쉬는 날에도 조조할인 시간에 눈떠</span></a></li><li><a href="/types/haljeung/"><img src="./home/t1.jpg" width="530" height="332" loading="lazy" alt="할증 은자의 산수화"><b>할증 은자</b><span>돈 더 받는 건 아니고, 밤 11시부터 기운에 할증 붙어</span></a></li><li><a href="/types/daeja/"><img src="./home/t2.jpg" width="530" height="332" loading="lazy" alt="대자 한량의 산수화"><b>대자 한량</b><span>큰사람은 아니고, 집에 오면 큰대자로 뻗어</span></a></li><li><a href="/types/bujae/"><img src="./home/t3.jpg" width="530" height="332" loading="lazy" alt="부재 시인의 산수화"><b>부재 시인</b><span>어디 간 건 아니고, 몸은 여기 있는데 정신만 외출했어</span></a></li><li><a href="/types/jeonggak/"><img src="./home/t4.jpg" width="530" height="332" loading="lazy" alt="정각 선비의 산수화"><b>정각 선비</b><span>바쁜 건 아니고, 지금 1시 58분이라 두 시 정각부터 쉬려고</span></a></li><li><a href="/types/seoron/"><img src="./home/t5.jpg" width="530" height="332" loading="lazy" alt="서론 이야기꾼의 산수화"><b>서론 이야기꾼</b><span>논문 쓰는 건 아니고, 두 시간째 수다가 아직 서론이야</span></a></li><li><a href="/types/jaga/"><img src="./home/t6.jpg" width="530" height="332" loading="lazy" alt="자가 주인장의 산수화"><b>자가 주인장</b><span>집을 산 건 아니고, 집에서 안 나가</span></a></li><li><a href="/types/ucheon/"><img src="./home/t7.jpg" width="530" height="332" loading="lazy" alt="우천 서생의 산수화"><b>우천 서생</b><span>비 온다는 건 아니고, 약속 날 우천 취소만 기다려</span></a></li><li><a href="/types/manbo/"><img src="./home/t8.jpg" width="530" height="332" loading="lazy" alt="만보 유람객의 산수화"><b>만보 유람객</b><span>운동하는 건 아니고, 쉬러 가서 이만 보 걸었어</span></a></li><li><a href="/types/jamjam/"><img src="./home/t9.jpg" width="530" height="332" loading="lazy" alt="잠잠 어부의 산수화"><b>잠잠 어부</b><span>자는 건 아니고, 단톡방에서만 잠잠해</span></a></li><li><a href="/types/ilpyeon/"><img src="./home/t10.jpg" width="530" height="332" loading="lazy" alt="일편 몽상가의 산수화"><b>일편 몽상가</b><span>일편단심은 아니고, 딱 한 편만 더 보다 해 떴어</span></a></li><li><a href="/types/muhyu/"><img src="./home/t11.jpg" width="530" height="332" loading="lazy" alt="무휴 고수의 산수화"><b>무휴 고수</b><span>무술 고수는 아니고, 쉬는 날에도 연중무휴야</span></a></li></ul><!--/types-->
       <p><button type="button" class="go2" data-act="quiz">내 산수화 그리기</button> <a href="/types/pairs/">유형끼리의 궁합 일흔여덟 장면</a></p>
-      <figure><img src="./home/scroll.jpg" width="1184" height="800" loading="lazy" alt="아침 정자에서 거문고를 타는 사람과 눈 내리는 달밤에 누운 사람이 한 폭으로 이어진 산수화"><figcaption><b>둘이 한 폭</b> 링크를 보내면 벗이 그 옆에 자기 그림을 이어 그려요.</figcaption></figure>
+      <figure><img src="./home/scroll.jpg" width="1184" height="800" loading="lazy" alt="봄 아침의 정각 선비와 눈 내리는 달밤의 대자 한량이 한 폭으로 이어진 산수화"><figcaption><b>둘이 한 폭</b> 링크를 보내면 벗이 그 옆에 자기 그림을 이어 그려요.</figcaption></figure>
       <i id="adTitleAt"></i><div class="adbox" id="adTitle" hidden></div>
       <h2>그림 속을 걷는 산책</h2>
       <p>옛사람들은 산수화를 벽에 걸어 두고 누워서 그 속을 거닐었어요. 이를 와유(臥遊)라고 해요. 이곳에서는 수묵화로 그린 구름 위 고원을 작은 선비가 되어 직접 걸어요. 설치도 회원 가입도 없고, 점수나 목표도 없어요. 걷다가 정자가 보이면 앉아서 차를 마시고, 옛 시조를 읽고, 다시 걸으면 돼요.</p>
@@ -173,11 +176,11 @@
       <div class="rt"><span class="seal big" id="resSeal"></span><div><h2 id="resName"></h2><p id="resLine"></p></div></div>
       <p class="said" id="resSaid"></p>
       <p class="desc" id="resDesc"></p>
-      <ul class="tags" id="resKeys"></ul>
       <div class="pairLine" id="resPairLine"></div>
-      <div class="need"><small>나에게 필요한 쉼</small><p id="resNeed"></p></div>
       <button type="button" class="moreBtn" id="resMoreBtn" aria-expanded="false"></button>
       <div class="more" id="resMore" hidden>
+        <ul class="tags" id="resKeys"></ul>
+        <div class="need"><small>나에게 필요한 쉼</small><p id="resNeed"></p></div>
         <div class="where" id="resWhere"></div>
         <div class="compat" id="resCompat"></div>
         <a class="readType" id="resRead" href="/types/" target="_blank" rel="noopener"></a>
@@ -193,6 +196,11 @@
     </div>
   </div>
 
+  <div class="keep" id="keep" hidden>
+    <img id="keepImg" alt="">
+    <p>그림을 길게 누르면 저장할 수 있어요</p>
+    <div><button type="button" class="go2" id="keepSend" hidden>그림 보내기</button><button type="button" class="ghost" id="keepShut">닫기</button></div>
+  </div>
 </div>
 <script type="module" src="./src/boot.ts"></script>
 </body>

@@ -36,13 +36,16 @@ export function inviteLink(code: string, type: number | null, na: number, nb: nu
 }
 
 /** the title page of someone who came through a friend's link: what the friend turned out to be, and the question back */
+let greeted = '';
 export function showInvite(v: Invite, mine: WType | null) {
+  const key = location.search + (mine?.id ?? ''); if (greeted === key) return; greeted = key;   // boot.ts has shown it already
   $('#invite').hidden = false; $('.titleBtns').classList.add('invited');
   const who = v.name ? `${v.name} 님` : '벗';
   $('#inviteWho').textContent = v.type ? `${who}은 쉬는 날` : `${v.name || nickName(v.na, v.nb)} 님이`;
   $('#inviteName').textContent = v.type ? `「${v.type.name}」${irae(v.type.name)}요` : '함께 거닐자고 합니다';
-  $('#inviteHow').textContent = !v.type ? '질문 8개에 답하면 나만의 산수화가 그려져요' : mine ? '내 그림과 이어 붙이면 어떤 풍경이 될까요?' : '오른쪽 반이 비어 있어요. 질문 8개에 답하면 내 그림이 이어져요';
-  $('#inviteLine').textContent = v.type ? `“${twist(v.type)}”` : '';
+  const how = $('#inviteHow'), say = $('#inviteLine'); how.hidden = false; say.hidden = !v.type;
+  how.textContent = v.type && mine ? '내 그림과 이어 붙이면 어떤 풍경이 될까요?' : '질문 여덟 개, 1분이면 돼요';
+  say.textContent = v.type ? `“${twist(v.type)}”` : '';
   $('#quizBtn').textContent = !v.type ? '내 산수화 그려 보기' : mine ? '내 그림 이어 보기' : '이어서 그리기';
   if (v.type && v.paint) void joined(v.paint, v.type, null).then(c => hang('#inviteArt', c, `${who}이 그린 산수화. 오른쪽 반은 비어 있어요`));
 }
@@ -72,7 +75,7 @@ export function runQuiz(onDone: (t: WType, answers: number[]) => void) {
     $('#quizQ').textContent = Q.q;
     const box = $('#quizA'); box.innerHTML = '';
     Q.a.forEach(([txt], k) => { const b = document.createElement('button'); b.type = 'button'; b.textContent = txt; b.onclick = () => { if (answers.length >= QUESTIONS.length) return; answers.push(k); if (answers.length === QUESTIONS.length) void finish(); else { show(); requestAnimationFrame(() => setTimeout(() => art.set(answers, -1, calm))); } }; box.appendChild(b); });
-    ($('#quizBack') as HTMLButtonElement).hidden = i === 0;
+    $('#quizBack').style.visibility = i ? '' : 'hidden';   // its place is kept, so nothing moves
   };
   ($('#quizBack') as HTMLButtonElement).onclick = () => { answers.pop(); show(); art.set(answers, -1, true); };
   show();
@@ -153,7 +156,7 @@ export async function resultPicture(t: WType, answers: number[], pair: Pair | nu
     y += 78; put(`${t.no},`, y, ink2, batang(36)); y += 54; put(t.but, y, seal, batang(40, true));
     y += 80; put(`${pair.with} 님과 나  ${stars(pair.tier)}`, y, mute, batang(28));
     y += 62; put(pair.title, y, ink, brush(64));
-    y += 52; g.font = batang(29); for (const l of wrap(g, pair.text, W - L * 2).slice(0, 3)) { put(l, y, ink2, batang(29)); y += 42; }
+    y += 60; g.font = batang(29); for (const l of wrap(g, pair.text, W - L * 2).slice(0, 3)) { put(l, y, ink2, batang(29)); y += 42; }
   } else {
     y += 84; put(`${t.no},`, y, ink2, batang(38)); y += 60; put(t.but, y, seal, batang(44, true));
   }
@@ -171,4 +174,17 @@ export async function share(url: string) {
   try { await navigator.clipboard.writeText(url); return 'copied'; } catch { /* no clipboard */ }
   prompt('이 링크를 복사해서 보내세요', url); return 'shown';
 }
-export function savePicture(c: HTMLCanvasElement) { const a = document.createElement('a'); a.download = '와유-나의-쉼-유형.png'; a.href = c.toDataURL('image/png'); a.click(); }
+/** keep a picture. A phone (and above all a browser inside a messenger) often ignores a download, so there the finished
+ *  picture is simply held up to be kept the way any picture is, or sent on as a picture. Says whether it was downloaded */
+export function savePicture(c: HTMLCanvasElement, name = '와유-나의-쉼-유형') {
+  if (!matchMedia('(pointer:coarse)').matches) { const a = document.createElement('a'); a.download = name + '.png'; a.href = c.toDataURL('image/png'); a.click(); return true; }
+  const box = $('#keep'), img = $('#keepImg') as HTMLImageElement, send = $('#keepSend'), url = c.toDataURL('image/jpeg', .92);
+  img.src = url; box.hidden = false; send.hidden = true;
+  const shut = () => { box.hidden = true; img.removeAttribute('src'); }; $('#keepShut').onclick = shut; box.onclick = e => { if (e.target === box) shut(); };
+  c.toBlob(b => {
+    if (!b) return; const file = new File([b], name + '.jpg', { type: 'image/jpeg' });
+    try { if (!navigator.canShare?.({ files: [file] })) return; } catch { return; }
+    send.hidden = false; send.onclick = () => { void navigator.share({ files: [file] }).catch(() => { /* changed their mind */ }); };
+  }, 'image/jpeg', .92);
+  return false;
+}
