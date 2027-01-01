@@ -3,5 +3,6 @@ four figures (`src/proto.ts`), three ink trails (`src/trail.ts`), painted ground
 `figures.cjs` and `film.cjs` take the pictures and the walking films from a dev server on port 5177.
 
 `sumi.ts` (copy to `src/`) is the traveller painted in ink: a robe of real cloth, paper white at the shoulders and soaked from the hem up, whose
-hem comes apart into ink and is drawn out behind when they walk. It renders on its own sheet, laid over the finished picture.
+hem is soft. Standing, they are a clear figure; walking, the body comes apart into a couple of dozen big brush strokes that stretch out
+behind and gather back into a person when they stop. Nothing is left on the ground. It renders on its own sheet, laid over the finished picture.
 `sumi-film.cjs <back|side|fall|sit>` films it on a phone-shaped picture, `sumi-figures.cjs <tag> <views>` takes stills.
