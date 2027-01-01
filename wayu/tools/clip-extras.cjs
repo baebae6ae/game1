@@ -5,12 +5,12 @@ const { chromium } = require('playwright'), fs = require('fs'), { CLIPS, AIR, FA
 const [,, clip, dir] = process.argv, C = CLIPS[clip], FADE = C.fade || F;
 (async () => {
   const b = await chromium.launch({ args: ['--autoplay-policy=no-user-gesture-required'] }), p = await b.newPage({ viewport: { width: 1080, height: 1920 } });
-  await p.route(/playgama|googlesynd|cloudflareinsights/, r => r.abort()); await p.goto('http://localhost:5176/about/'); await p.waitForTimeout(500);
+  await p.route(/playgama|googlesynd|cloudflareinsights/, r => r.abort()); await p.goto(`http://localhost:${process.env.PORT || 5176}/about/`); await p.waitForTimeout(500);
   const draw = (body, name) => p.evaluate(async h => { document.head.querySelectorAll('style,link[rel=stylesheet]:not([href*=fonts])').forEach(e => e.remove()); document.documentElement.style.cssText = document.body.style.cssText = 'margin:0;background:transparent;max-width:none;padding:0'; document.body.innerHTML = h; await document.fonts.ready; await Promise.all([...document.querySelectorAll('[style*=font]')].map(e => document.fonts.load(getComputedStyle(e).font, e.textContent))); return [...document.fonts].filter(f => f.status === 'loaded').length; }, body)
     .then(n => { if (!n) throw new Error('no web font loaded'); return p.screenshot({ path: `${dir}/${clip}-${name}.png`, omitBackground: true }); });
   const INK = "color:#1f1b18;text-shadow:0 0 14px #f4efe3,0 0 28px #f4efe3,0 0 50px #f4efe3,0 0 80px #f4efe3", PALE = "color:#f6f0e2;text-shadow:0 0 12px #2a2630,0 0 30px #2a2630,0 0 60px #2a2630";
   // kept clear of the parts the apps cover: the top bar, the buttons on the right, the caption at the foot
-  for (const [i, w] of C.words.entries()) await draw(`<div style="position:absolute;left:0;right:0;top:${w.top || 270}px;text-align:center;font:400 ${w.lines.join('').length < 5 ? 190 : 148}px/1.0 'Nanum Brush Script';${w.light ? PALE : INK}">${w.lines.join('<br>')}${w.by ? `<div style="font:400 40px/2.2 'Gowun Batang'">${w.by}</div>` : ''}</div>`, `word-${i}`);
+  for (const [i, w] of C.words.entries()) await draw(`<div style="position:absolute;left:0;right:0;top:${w.top || 270}px;text-align:center;font:400 ${w.lines.join('').length < 5 ? 190 : 148}px/1.0 'Nanum Brush Script';${w.light ? PALE : INK}">${w.lines.join('<br>')}${w.by ? `<div style="font:700 44px/1.9 'Gowun Batang'">${w.by}</div>` : ''}</div>`, `word-${i}`);
   const paper = C.night ? '' : `<div style="position:absolute;left:90px;right:90px;top:140px;height:560px;background:radial-gradient(closest-side,rgba(244,239,227,.94) 0 35%,rgba(244,239,227,0))"></div>`;
   await draw(`${paper}<div style="position:absolute;left:0;right:0;top:${C.night ? 480 : 260}px;text-align:center;${C.night ? PALE : INK}"><div style="font:400 230px/1 'Nanum Brush Script'">와유</div><div style="font:700 52px/1.5 'Gowun Batang';letter-spacing:.02em">wayuwalk.com</div></div>`, 'end');
   if (!process.argv.includes('words')) {
