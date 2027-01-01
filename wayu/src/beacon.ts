@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import { PAVS } from './terrain';
 import { glowArt, snowArt } from './paint';
 import { tex } from './mats';
-import { damp } from './util';
+import { damp, smooth } from './util';
 
 const SMOKE = 22;
 export function buildBeacons(scene: THREE.Scene) {
@@ -29,8 +29,8 @@ export function buildBeacons(scene: THREE.Scene) {
   });
   const dir = new THREE.Vector2();
   return {
-    /** sitters: everyone sitting (others and me); light: daylight 0..1; night: 0..1; wind: 0..1 */
-    update(dt: number, t: number, sitters: THREE.Vector3Like[], light: number, night: number, wind: number) {
+    /** sitters: everyone sitting (others and me); light: daylight 0..1; night: 0..1; wind: 0..1; eye: the camera */
+    update(dt: number, t: number, sitters: THREE.Vector3Like[], light: number, night: number, wind: number, eye: THREE.Vector3Like) {
       dir.set(Math.cos(t * .05), Math.sin(t * .05)).multiplyScalar(.6 + wind * 2.4);
       for (const b of beacons) {
         const lit = sitters.some(s => Math.hypot(s.x - b.pv.x, s.z - b.pv.z) < b.pv.r + .6);
@@ -41,14 +41,16 @@ export function buildBeacons(scene: THREE.Scene) {
         b.lantern.rotation.z = Math.sin(t * 1.3 + b.pv.x) * .05 * (1 + wind);
         const gm = b.glow.material as THREE.SpriteMaterial; gm.opacity = b.k * (.45 + night * .55); b.glow.scale.setScalar((1.2 + night * 5.5) * (.95 + Math.sin(t * 7 + b.pv.z) * .05));
         b.glow.visible = on;
+        // the plume is a sign for those far off; from close by it would only be a dark bar across the sky
+        const far = smooth(16, 40, Math.hypot(eye.x - b.pv.x, eye.z - b.pv.z)), smoking = on && far > .01;
         for (const sp of b.smoke) {
-          sp.visible = on;
-          if (!on) continue;
+          sp.visible = smoking;
+          if (!smoking) continue;
           // each puff rises from the brazier, swelling and thinning, leaning with the wind
           const k = (t * .06 + sp.userData.ph) % 1, h = .4 + k * 22;
           sp.position.set(dir.x * k * k * 7 + Math.sin(t * .6 + sp.userData.ph * 9) * .4 * k, h, dir.y * k * k * 7);
           sp.scale.setScalar(.8 + k * 8);
-          const m = sp.material as THREE.SpriteMaterial; m.opacity = b.k * Math.sin(Math.min(1, k * 1.15) * Math.PI) * .9 * (h < 3 ? .5 : 1);
+          const m = sp.material as THREE.SpriteMaterial; m.opacity = b.k * far * Math.sin(Math.min(1, k * 1.15) * Math.PI) * .9 * (h < 3 ? .5 : 1);
           // an ink-grey plume: dark enough to read against a paper sky, paler as it thins out
           // ink-dark against a day sky, pale and lit from below against a night sky
           const day = (.16 + k * .3) * (.6 + light * .4), nite = .62 + k * .15, v = day + (nite - day) * night; m.color.setRGB(v, v * .96 * (1 - night * .1), v * .92 * (1 - night * .18));

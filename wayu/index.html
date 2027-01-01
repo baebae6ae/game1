@@ -36,24 +36,28 @@
   <div class="hud" id="hud">
     <div class="when" id="when"><b id="whenS">봄</b><span id="whenT">아침</span><em id="place"></em><em id="others"></em></div>
     <nav class="tools" aria-label="도구">
-      <button type="button" data-act="time" title="때와 날씨 (T)"><i>時</i><span>때·날씨</span></button>
-      <button type="button" data-act="photo" title="그림으로 남기기 (P)"><i>畵</i><span>그림</span></button>
-      <button type="button" data-act="sound" id="soundBtn" title="소리 (M)"><i>音</i><span>소리</span></button>
+      <button type="button" data-act="time" title="시간과 날씨, 설정 (T)">시간·날씨</button>
+      <button type="button" data-act="photo" title="그림으로 남기기 (P)">사진</button>
+      <button type="button" data-act="sound" id="soundBtn" title="소리 (M)">소리</button>
     </nav>
     <div class="panel" id="timePanel" hidden>
       <div class="row"><label for="hour">시각</label><input id="hour" type="range" min="0" max="24" step="0.05"><output id="hourOut"></output></div>
-      <div class="row"><span class="lbl">흐름</span><div class="seg" id="flowSeg"><button data-flow="0">멈춤</button><button data-flow="1">천천히</button><button data-flow="4">빠르게</button></div></div>
+      <div class="row"><span class="lbl"></span><div class="seg"><button data-hour="7">해돋이</button><button data-hour="12">한낮</button><button data-hour="18.1">노을</button><button data-hour="20">달밤</button></div></div>
       <div class="row"><span class="lbl">계절</span><div class="seg" id="seasonSeg"><button data-season="spring">봄</button><button data-season="summer">여름</button><button data-season="autumn">가을</button><button data-season="winter">겨울</button></div></div>
       <div class="row"><span class="lbl">날씨</span><div class="seg" id="weatherSeg"><button data-weather="clear">맑음</button><button data-weather="cloudy">흐림</button><button data-weather="mist">안개</button><button data-weather="rain">비</button><button data-weather="snow">눈</button></div></div>
+      <div class="row"><span class="lbl">흐름</span><div class="seg" id="flowSeg"><button data-flow="0">멈춤</button><button data-flow="1">천천히</button><button data-flow="4">빠르게</button></div></div>
       <div class="row"><label for="vol">소리</label><input id="vol" type="range" min="0" max="100" step="1"><output id="volOut"></output></div>
-      <div class="row"><span class="lbl">기록</span><div class="seg"><button data-reset="1">기록 지우고 처음부터</button></div></div>
-      <div class="row"><span class="lbl">시점</span><div class="seg" id="lookSeg"><button data-look="grab">풍경 끌기</button><button data-look="look">고개 돌리기</button></div></div>
-      <div class="row"><span class="lbl">화질</span><div class="seg" id="qualitySeg"><button data-quality="saver">절전</button><button data-quality="high">고화질</button></div></div>
-      <div class="row"><span class="lbl">안내</span><div class="seg"><a class="lnk" href="./about/" target="_blank">소개</a><a class="lnk" href="./privacy/" target="_blank">개인정보처리방침</a></div></div>
-      <div class="row"><span class="lbl">유형</span><div class="seg"><button data-act="quiz" id="typeBtn">나의 쉼 유형</button></div></div>
-      <div class="row" id="togetherRow"><span class="lbl">함께</span><div class="seg" id="togetherSeg"><button data-together="1">함께 걷기</button><button data-together="0">홀로 걷기</button></div></div>
-      <div class="row"><span class="lbl">가락</span><div class="seg" id="musicSeg"><button data-music="1">켬</button><button data-music="0">끔</button></div></div>
-      <div class="row"><span class="lbl">수묵</span><div class="seg" id="lineSeg"><button data-line="0">옅게</button><button data-line="1">보통</button><button data-line="2">진하게</button></div></div>
+      <button type="button" class="moreBtn" data-act="setMore" aria-expanded="false" aria-controls="setMore">더 보기</button>
+      <div class="more" id="setMore" hidden>
+        <div class="row"><span class="lbl">음악</span><div class="seg" id="musicSeg"><button data-music="1">켬</button><button data-music="0">끔</button></div></div>
+        <div class="row" id="togetherRow"><span class="lbl">함께</span><div class="seg" id="togetherSeg"><button data-together="1">함께 걷기</button><button data-together="0">홀로 걷기</button></div></div>
+        <div class="row"><span class="lbl">시점</span><div class="seg" id="lookSeg"><button data-look="grab">풍경 끌기</button><button data-look="look">고개 돌리기</button></div></div>
+        <div class="row"><span class="lbl">화질</span><div class="seg" id="qualitySeg"><button data-quality="saver">절전</button><button data-quality="high">고화질</button></div></div>
+        <div class="row"><span class="lbl">수묵</span><div class="seg" id="lineSeg"><button data-line="0">옅게</button><button data-line="1">보통</button><button data-line="2">진하게</button></div></div>
+        <div class="row"><span class="lbl">유형</span><div class="seg"><button data-act="quiz" id="typeBtn">나의 쉼 유형</button></div></div>
+        <div class="row"><span class="lbl">안내</span><div class="seg"><a class="lnk" href="./about/" target="_blank">소개</a><a class="lnk" href="./privacy/" target="_blank">개인정보처리방침</a></div></div>
+        <div class="row"><span class="lbl">기록</span><div class="seg"><button data-reset="1">기록 지우고 처음부터</button></div></div>
+      </div>
       <div class="adbox adPanel" id="adSet" hidden></div>
     </div>
     <button type="button" class="prompt" id="prompt" data-act="use"><kbd>E</kbd><span id="promptT">앉기</span></button>
@@ -65,7 +69,7 @@
       <button type="button" data-act="pastime" data-a="book"><kbd>5</kbd>책 읽기</button>
       <button type="button" data-act="pastime" data-a="nap"><kbd>6</kbd>낮잠</button>
     </div>
-    <button type="button" class="greetBtn" data-act="greet" title="인사 (Q)"><i>揖</i><span>인사</span></button>
+    <button type="button" class="greetBtn" data-act="greet" title="인사 (Q)">인사</button>
     <div class="greet" id="greet" hidden>
       <div class="emotes"><button type="button" data-act="emote" data-k="0">읍하기</button><button type="button" data-act="emote" data-k="1">손 흔들기</button><button type="button" data-act="emote" data-k="2">고개 숙이기</button></div>
       <div class="phrases" id="greetPhrases"></div>
@@ -138,7 +142,7 @@
       <figure><img src="./home/winter.jpg" width="960" height="600" loading="lazy" alt="털모자를 쓴 작은 인물이 눈 내리는 고원의 소나무 곁에 서 있는 겨울 풍경"><figcaption><b>겨울</b> 눈 내리는 천년송 곁이에요. 고원 가장자리 너머로 구름바다와 먼 봉우리가 보여요.</figcaption></figure>
       <h2>거닐 곳</h2>
       <!--places--><ul class="hcards"><li><a href="/places/#falls"><img src="./places/falls.jpg" width="960" height="600" loading="lazy" alt="벚꽃 핀 봄, 바위 언덕에서 떨어지는 폭포와 그 앞의 정자"><b>폭포 정자</b><span>봄 아침</span></a></li><li><a href="/places/#grove"><img src="./places/grove.jpg" width="960" height="600" loading="lazy" alt="짙은 초록 대나무가 빽빽하게 선 여름 대숲 앞의 작은 인물"><b>대숲</b><span>여름 오후</span></a></li><li><a href="/places/#lakeside"><img src="./places/lakeside.jpg" width="960" height="600" loading="lazy" alt="해가 진 가을 저녁, 단풍나무 아래 호숫가 정자 앞에 선 작은 인물"><b>호숫가 정자</b><span>가을 해 질 녘</span></a></li><li><a href="/places/#west"><img src="./places/west.jpg" width="960" height="600" loading="lazy" alt="노을빛에 물든 가을 벼랑 끝의 정자와 소나무"><b>서쪽 벼랑 정자</b><span>가을 노을</span></a></li><li><a href="/places/#hut"><img src="./places/hut.jpg" width="960" height="600" loading="lazy" alt="눈 내린 겨울, 붉은 매화 사이로 보이는 초가집과 나무 울타리"><b>초당</b><span>겨울 한낮</span></a></li><li><a href="/places/#north"><img src="./places/north.jpg" width="960" height="600" loading="lazy" alt="여름 아침 구름바다를 등지고 벼랑 끝에 선 정자"><b>북쪽 벼랑 정자</b><span>안개 낀 여름 아침</span></a></li></ul><!--/places-->
-      <p>계절과 시간, 날씨는 화면 위의 "時"에서 언제든 바꿀 수 있어요. <a href="/places/">고원 안내</a>에서 안내도와 열세 곳의 풍경을 미리 볼 수 있고, 걷는 법은 <a href="/guide/">즐기는 법</a>에 있어요.</p>
+      <p>계절과 시간, 날씨는 화면 위의 "시간·날씨"에서 언제든 바꿀 수 있어요. <a href="/places/">고원 안내</a>에서 안내도와 열세 곳의 풍경을 미리 볼 수 있고, 걷는 법은 <a href="/guide/">즐기는 법</a>에 있어요.</p>
       <i id="adHomeAt"></i><div class="adbox" id="adHome" hidden></div>
       <h2>쉬면서 궁금했던 것들</h2>
       <p>쉬는 날에도 새벽에 깨는 까닭, 영상을 넘길수록 심심해지는 까닭처럼 쉬면서 한 번쯤 궁금했을 이야기를 실제 연구와 함께 풀어 썼어요.</p>
@@ -188,7 +192,6 @@
       <div class="adbox" id="adResult" hidden></div>
     </div>
   </div>
-  <div class="screen s-intro" id="sIntro"><p id="introLine"></p><span class="hint">클릭 · Enter</span></div>
 
 </div>
 <script type="module" src="./src/boot.ts"></script>

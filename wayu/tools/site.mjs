@@ -237,12 +237,12 @@ b.forEach(function(x){x.onclick=function(){set(x.dataset.t);history.replaceState
 <polyline points="${river}" fill="none" stroke="#a3b3b8" stroke-width="7" stroke-linecap="round"/><ellipse cx="${LAKE.x}" cy="${LAKE.z}" rx="${LAKE.rx}" ry="${LAKE.rz}" fill="#a3b3b8"/>
 ${PATHS.map(l => `<polyline points="${l.map(([x, z]) => f(x) + ',' + f(z)).join(' ')}" fill="none" stroke="#8a7f70" stroke-width="1.6" stroke-dasharray="4 4"/>`).join('')}
 ${PLACES.map(p => { const [dx, dy, anchor] = LABEL[p.id] || [0, -8, 'middle'], x = Math.max(-150, Math.min(150, p.x)) + dx; return `<a href="#${p.id}"><circle cx="${f(p.x)}" cy="${f(p.z)}" r="4.5" fill="#b3262b"/><text x="${f(x)}" y="${f(p.z + dy)}" text-anchor="${anchor}">${esc(p.name)}</text></a>`; }).join('')}
-<circle cx="12" cy="44" r="4" fill="#1b1820"/><text x="19" y="42" class="s">처음 서는 곳</text><text x="0" y="-174" text-anchor="middle" class="s">북</text>
+<circle cx="12" cy="44" r="4" fill="#1b1820"/><text x="19" y="42" class="s">호숫가 길</text><text x="0" y="-174" text-anchor="middle" class="s">북</text>
 </svg>`;
   page('/places/', '와유 고원 안내 · 안내도와 열세 곳', '와유 고원의 안내도와, 일곱 정자를 비롯한 열세 곳을 실제 화면과 함께 소개해요. 가는 길과 걸리는 시간, 어울리는 계절과 시각까지.', `
 <h1>고원 안내</h1>
 <p class="lead">와유의 고원에는 이름 붙은 곳이 열세 곳 있어요. 어디에 있는지, 언제 가면 좋은지 그림과 함께 적어 두었어요.</p>
-<p>꼭 다 돌아볼 필요는 없어요. 마음에 드는 그림을 하나 골라 그곳까지만 걸어 보세요. 걸리는 시간은 처음 서는 자리에서 뛰지 않고 길을 따라 걸었을 때예요. 그림은 모두 와유 안에서 찍었고, 그림 아래 적힌 계절과 시각으로 맞추면 같은 풍경을 볼 수 있어요.</p>
+<p>꼭 다 돌아볼 필요는 없어요. 마음에 드는 그림을 하나 골라 그곳까지만 걸어 보세요. 걸리는 시간은 호숫가 길에서 뛰지 않고 길을 따라 걸었을 때예요. 그림은 모두 와유 안에서 찍었고, 그림 아래 적힌 계절과 시각으로 맞추면 같은 풍경을 볼 수 있어요.</p>
 <figure class="hero">${map}<figcaption>고원 안내도. 점선은 길이에요. 이름을 누르면 설명으로 가요.</figcaption></figure>
 ${PLACES.map(p => `<section id="${p.id}"><h2>${esc(p.name)}</h2>
 <figure class="hero"><img src="/places/${p.id}.jpg" alt="${esc(p.alt)}" width="960" height="600" loading="lazy"><figcaption>${esc(p.shot)} · ${walk(p)}</figcaption></figure>
@@ -327,7 +327,7 @@ page('/about/', '와유 소개 · 누워서 노니는 산수', '와유는 수묵
 <h1>와유 <span class="seal">臥<br>遊</span></h1>
 <p class="lead">누워서 노니는 산수</p>
 <p>옛사람들은 산수화를 방에 걸어 두고 누워서 그 그림 속을 거닐었어요. 이를 와유(臥遊)라고 해요. 와유는 그 마음을 빌려 와, 수묵화로 그린 구름 위 고원을 천천히 거니는 웹 산책으로 만들었어요. 설치나 회원 가입 없이 휴대폰과 컴퓨터의 브라우저에서 바로 열 수 있어요.</p>
-<p>점수도 목표도 없어요. 걷다가 마음에 드는 정자에 앉아 차를 마시고, 옛 시조 한 수를 읽고, 길가에서 계절 먹거리를 주워 먹고, 다시 걸으면 돼요. 껐다가 다시 열어도 마지막에 있던 자리에서 이어서 걸을 수 있어요.</p>
+<p>점수도 목표도 없어요. 걷다가 마음에 드는 정자에 앉아 차를 마시고, 옛 시조 한 수를 읽고, 길가에서 계절 먹거리를 주워 먹고, 다시 걸으면 돼요. 언제 열어도 그 시간에 어울리는 풍경에서 시작해요. 아침에는 해돋이, 밤에는 달이 떠 있어요.</p>
 <a class="go" href="/">그림 속으로</a>
 <h2>거닐 곳</h2>
 <p>사방이 트인 고원 가장자리 벼랑에 서면 발아래로 구름바다가 깔리고, 구름 위로 먼 봉우리들이 겹겹이 솟아 있어요. 바위 언덕에서 떨어지는 폭포, 개울과 나무다리, 징검다리, 연꽃 피는 호수와 나룻배, 대숲과 천년송, 호숫가 초당, 그리고 언덕과 벼랑 끝에 놓인 일곱 채의 정자가 있어요.</p>

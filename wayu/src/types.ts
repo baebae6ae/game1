@@ -133,7 +133,7 @@ export const nickName = (a: number, b: number) => `${NICK_A[a % NICK_A.length]} 
 
 /** one kind per 쉼 유형 (the same order as TYPES) */
 export const TRACE_KINDS: { name: string; seal: string }[] = [
-  { name: '돌탑', seal: '石' }, { name: '거문고 한 줄', seal: '琴' }, { name: '꽃잎 방석', seal: '花' }, { name: '바위에 적은 시 한 구절', seal: '詩' },
-  { name: '대나무에 매단 글귀', seal: '竹' }, { name: '김이 나는 찻잔', seal: '茶' }, { name: '매화 가지', seal: '梅' }, { name: '펼쳐 둔 책', seal: '書' },
-  { name: '단풍잎 책갈피', seal: '楓' }, { name: '종이배', seal: '舟' }, { name: '반딧불 유리병', seal: '螢' }, { name: '솔방울 더미', seal: '松' },
+  { name: '돌탑', seal: '돌' }, { name: '거문고 한 줄', seal: '줄' }, { name: '꽃잎 방석', seal: '꽃' }, { name: '바위에 적은 시 한 구절', seal: '시' },
+  { name: '대나무에 매단 글귀', seal: '글' }, { name: '김이 나는 찻잔', seal: '차' }, { name: '매화 가지', seal: '매' }, { name: '펼쳐 둔 책', seal: '책' },
+  { name: '단풍잎 책갈피', seal: '잎' }, { name: '종이배', seal: '배' }, { name: '반딧불 유리병', seal: '빛' }, { name: '솔방울 더미', seal: '솔' },
 ]
