@@ -8,3 +8,4 @@ behind and gather back into a person when they stop. Nothing is left on the grou
 `sumi-film.cjs <back|side|fall|sit>` films it on a phone-shaped picture, `sumi-figures.cjs <tag> <views>` takes stills.
 `sumi({ face: 1..4, way: 'cloth' | 'ink' | 'redraw' })`: four faces (under the hat, smiling lines, two dots, bearded) and three quiet ways of moving.
 The brush-stroke way (`strokes`) was turned down: the body itself should stay whole.
+Chosen: face 4 with `redraw`. The walk itself is never held; only the line and the ink pass from one drawing into the next.
