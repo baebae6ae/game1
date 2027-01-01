@@ -331,6 +331,22 @@ function drawMe(g: G, a: number[], ty: number) {
   if (a[7] === 1) { const [p, q] = bestWith(TYPES[ty]); put(p.id, 2, ME.x + 176, ME.y - 34, 220, true); put(q.id, 1, ME.x - 172, ME.y - 40, 216); }   // the friends who came
   put(ty, a[7], ME.x, ME.y + (a[7] === 3 ? 14 : 0), ME.s);
 }
+/** A type's portrait, for when the picture is finished and its person comes close: modelled and painted beforehand
+ *  (tools/portraits), one still picture each, fetched only when it is about to be looked at. 12: nobody yet, a shape
+ *  in pale ink. Resolves whether or not it arrives; without it the little figure stays. */
+const faces = new Map<number, Promise<HTMLImageElement | null>>();
+export function portrait(ty: number) {
+  let p = faces.get(ty);
+  if (!p) { p = new Promise(ok => { const im = new Image(); const end = (v: HTMLImageElement | null) => { if (!v) faces.delete(ty); ok(v); }; im.onload = () => im.decode().then(() => end(im), () => end(im)); im.onerror = () => end(null); setTimeout(() => ok(im.complete && im.naturalWidth ? im : null), 9000); im.src = `${import.meta.env.BASE_URL}portrait/${ty}.webp`; }); faces.set(ty, p); }
+  return p;
+}
+const CLOSE = { w: 690, x: 400, y: 1012 };   // how large they sit in the painting: the width of the sheet, its middle, its foot
+/** someone close, lit by the painting's own sky */
+function drawClose(g: G, a: number[], im: HTMLImageElement, x = CLOSE.x, pale = 1) {
+  const w = CLOSE.w, h = w * im.naturalHeight / im.naturalWidth, [c, h2] = mk(w, Math.round(h)); h2.drawImage(im, 0, 0, w, h); h2.globalCompositeOperation = 'source-atop';
+  const tint = a[0] === 3 ? 'rgba(44,50,92,.10)' : a[0] === 0 ? 'rgba(226,150,110,.08)' : ''; if (tint) { h2.fillStyle = tint; h2.fillRect(0, 0, w, h); }
+  g.save(); g.globalAlpha = pale; if (pale === 1) bloom(g, x, CLOSE.y - h * .115, w * .44, 56, a[0] === 3 ? '16,18,34' : '34,34,40', .42); g.drawImage(c, x - w / 2, CLOSE.y - h); g.restore(); c.width = c.height = 0;
+}
 /** whose figures a painting needs */
 export const castOf = (a: number[], ty: number) => a[7] === 1 ? [ty, ...bestWith(TYPES[ty]).map(t => t.id)] : [ty];
 
@@ -398,10 +414,11 @@ export class Scroll {
 }
 
 /** a finished painting laid down in one go, on a single sheet (the same as a Scroll that has settled) */
-function lay(g: G, a: number[], ty: number, mirror = false) {
+function lay(g: G, a: number[], ty: number, mirror = false, near: HTMLImageElement | null = null) {
   g.save(); if (mirror) { g.translate(PW, 0); g.scale(-1, 1); }
-  let me = false;
-  for (const p of PARTS) { if (p.z > 12 && !me) { me = true; drawMe(g, a, ty); } seedFor(p, a); g.save(); p.draw(g, a, mirror ? -1 : 1); g.restore(); }
+  let me = false; const veil = (p: Part) => !!near && p.q === 1 && a[1] === 3;   // mist drifts behind someone who is close, not across them
+  for (const p of near ? [...PARTS.filter(p => p.z <= 12 || veil(p)), ...PARTS.filter(p => p.z > 12 && !veil(p))] : PARTS) { if (p.z > 12 && !veil(p) && !me) { me = true; if (near) { g.save(); if (mirror) { g.translate(PW, 0); g.scale(-1, 1); } drawClose(g, a, near, mirror ? PW - CLOSE.x + 40 : CLOSE.x - 40); g.restore(); } else drawMe(g, a, ty); } seedFor(p, a); g.save(); p.draw(g, a, mirror ? -1 : 1); g.restore(); }
+  if (near && !me) { if (mirror) { g.translate(PW, 0); g.scale(-1, 1); } drawClose(g, a, near, mirror ? PW - CLOSE.x + 40 : CLOSE.x - 40); }
   g.restore();
 }
 const edges = (g: G, w: number, h: number) => { const gr = g.createRadialGradient(w / 2, h / 2, Math.min(w, h) * .45, w / 2, h / 2, Math.hypot(w, h) * .56); gr.addColorStop(0, 'rgba(96,74,48,0)'); gr.addColorStop(1, 'rgba(96,74,48,.2)'); g.fillStyle = gr; g.fillRect(0, 0, w, h); };
@@ -411,19 +428,19 @@ async function ready(list: { a: number[]; t: WType }[]) {
 }
 /** a finished painting, signed */
 export async function single(a: number[], t: WType) {
-  await ready([{ a, t }]); const [c, g] = mk(PW, PH); hanji(g, PW, PH); lay(g, a, t.id); edges(g, PW, PH); inscribe(g, a, t, PW - 44, a[0] === 3); return c;
+  const [near] = await Promise.all([portrait(t.id), ready([{ a, t }])]); const [c, g] = mk(PW, PH); hanji(g, PW, PH); lay(g, a, t.id, false, near); edges(g, PW, PH); inscribe(g, a, t, PW - 44, a[0] === 3); return c;
 }
 /** two paintings joined into one: theirs on the left, mine facing it on the right, one water and one line of hills.
  *  Without mine, the right half is bare paper, waiting. */
 export async function joined(a: number[], t: WType, mine: { a: number[]; t: WType } | null) {
-  await ready([{ a, t }, ...(mine ? [mine] : [])]);
+  const [near, nearMe] = await Promise.all([portrait(t.id), portrait(mine ? mine.t.id : 12), ready([{ a, t }, ...(mine ? [mine] : [])])]);
   const W = PW * 2 - JOIN, [c, g] = mk(W, PH); hanji(g, W, PH);
-  const half = (b: number[], ty: number, x: number, left: boolean, soft: number) => { const [hc, hg] = mk(PW, PH); hanji(hg, PW, PH); lay(hg, b, ty, !left);   // each on its own paper, so the one laid over hides the other
+  const half = (b: number[], ty: number, x: number, left: boolean, soft: number, who: HTMLImageElement | null) => { const [hc, hg] = mk(PW, PH); hanji(hg, PW, PH); lay(hg, b, ty, !left, who);   // each on its own paper, so the one laid over hides the other
     if (soft) { hg.globalCompositeOperation = 'destination-in'; const gr = left ? hg.createLinearGradient(PW - soft, 0, PW, 0) : hg.createLinearGradient(soft, 0, 0, 0); gr.addColorStop(0, '#000'); gr.addColorStop(1, 'rgba(0,0,0,0)'); hg.fillStyle = gr; hg.fillRect(0, 0, PW, PH); } g.drawImage(hc, x, 0); hc.width = hc.height = 0; };
-  half(a, t.id, 0, true, mine ? 0 : 230);
-  if (mine) half(mine.a, mine.t.id, PW - JOIN, false, JOIN);
+  half(a, t.id, 0, true, mine ? 0 : 230, near);
+  if (mine) half(mine.a, mine.t.id, PW - JOIN, false, JOIN, nearMe);
   edges(g, W, PH);
   stamp(g, t, 34, PH - 104); if (mine) stamp(g, mine.t, W - 72, PH - 104);
-  else { g.textAlign = 'center'; g.fillStyle = 'rgba(27,24,32,.42)'; g.font = '92px "Nanum Brush Script", serif'; g.fillText('이 자리에', W * .77, 470); g.fillText('내 그림을 이어요', W * .77, 570); }
+  else { if (nearMe) drawClose(g, a, nearMe, W - 390, .999); g.textAlign = 'center'; g.fillStyle = 'rgba(27,24,32,.42)'; g.font = '92px "Nanum Brush Script", serif'; const y = nearMe ? 170 : 470; g.fillText('이 자리에', W * .77, y); g.fillText('내 그림을 이어요', W * .77, y + 96); }
   return c;
 }
