@@ -57,7 +57,7 @@ const FADE = .5, PI = Math.PI, CLIPS = {
     { secs: 5.5, hour: 17.9, sit: ['호숫가 정자', 'look', 1.03, .6], cam: [[5, 3.1, 11], [6.4, 4, 15]], look: [0, 1.9, 0] } ],
     cuts: [[0, 2.1], [1, 1.8], [2, 1.8], [3, 1.8], [4, 5.5]], words: [{ at: 0, to: 1.9, lines: ['오늘 한 일'] }, { at: 1.95, to: 3.5, lines: ['차 마심'] }, { at: 3.5, to: 5.05, lines: ['구름 봄'] }, { at: 5.05, to: 6.6, top: 560, lines: ['낮잠'] }, { at: 7, to: 9.2, lines: ['바빴다'] }] },
   // one thing happens in each of these, quietly
-  wait: { season: 'spring', weather: 'clear', look: { robe: 1, sash: 0 }, end: 2.5, fade: .7, shots: [
+  wait: { season: 'spring', weather: 'clear', look: { robe: 1, sash: 0 }, end: 2.5, fade: .7, clear: true, shots: [
     { secs: 2.9, season: 'spring', weather: 'clear', hour: 14, sit: ['호숫가 정자', 'look', 1.03, .6], cam: [[3.0, 2.3, 8.8], [3.0, 2.3, 8.8]], look: [0, 2.7, 0], stills: [1] },
     { secs: 2.2, season: 'summer', weather: 'rain', hour: 15, sit: ['호숫가 정자', 'look', 1.03, .6], cam: [[3.0, 2.3, 8.8], [3.0, 2.3, 8.8]], look: [0, 2.7, 0], stills: [1] },
     { secs: 2.2, season: 'autumn', weather: 'clear', hour: 16.5, sit: ['호숫가 정자', 'look', 1.03, .6], cam: [[3.0, 2.3, 8.8], [3.0, 2.3, 8.8]], look: [0, 2.7, 0], stills: [1] },
