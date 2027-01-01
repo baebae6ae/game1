@@ -258,7 +258,7 @@ const comp = new THREE.ShaderMaterial({ glslVersion: THREE.GLSL3, transparent: t
         float pa=fb(f*26.)*.5+ns(f*120.)*.3+ns(f*260.)*.2, lu=dot(c,vec3(.333)), tooth=smoothstep(.50,.78,ns(f*vec2(150.,34.))*.6+ns(f*vec2(70.,16.))*.4); c=mix(c,c+vec3(.085),tooth*smoothstep(.9,.35,lu)*(1.-hd*.6)*step(c.r-c.b,.25)); c*=1.-(.5-pa)*.09; c*=1.-.13*smoothstep(7.9,5.,ba)*step(.5,A.a)*smoothstep(.35,.7,lu);
         { float bo=fm(f*vec2(13.,5.)+50.,2.3); c=mix(c,c*c*1.02,clamp((bo-.50)*2.4,0.,.45)*smoothstep(.97,.6,lu)*(1.-hd)); c=mix(c,sqrt(c),clamp((.44-bo)*1.6,0.,.22)*smoothstep(.95,.5,lu)*(1.-hd)); }
         ln*=.9*uLine; c=mix(c,vec3(.085,.085,.10),ln); float al=A.a+(1.-A.a)*ln;
-        float gy=dot(c,vec3(.3,.59,.11)); c=mix(c,mix(vec3(.93,.915,.88),vec3(gy*.9+.1),.72),uShade); al*=1.-.16*uShade;      // someone who is only here as a painting: no colour, paler ink
+        float gy=dot(c,vec3(.3,.59,.11)); c=mix(c,mix(vec3(.93,.915,.88),vec3(gy*.86+.04),.86),uShade); al*=1.-.06*uShade;      // someone who is only here as a painting: no colour, paler ink
         float pt=B.y/max(B.a,.01), glow=step(.645,pt)*step(pt,.675)*step(.5,B.a); c*=mix(vec3(1.),mix(vec3(.40,.45,.60),vec3(1.18,1.30,1.05),glow),uNight); c=mix(c,uFog.rgb,uFog.a); c=mix(c,vec3(.94,.915,.855),uFade);
         o=vec4(c*al,al); }` });
 const sheets = new THREE.Scene(), quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), comp); quad.frustumCulled = false; sheets.add(quad);

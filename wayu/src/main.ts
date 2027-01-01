@@ -153,7 +153,7 @@ const cam = { lift: 0, ease: 1, yaw: 0, pitch: .3, dist: 9 * FIG.cam, tYaw: 0, t
 /** the scene the front page opened on, with its own camera, until the walk begins */
 let opening: Opening | null = null;
 /** going into the picture: the camera glides from where the front page had it to its place behind the walker (k: 0..1) */
-const glide = { k: 1, pos: new THREE.Vector3(), look: new THREE.Vector3(), yaw: 0, t: 0 };
+const glide = { k: 1, dur: 2.2, pos: new THREE.Vector3(), look: new THREE.Vector3(), yaw: 0, t: 0 };
 function go(s: Screen) {
   screen = s; app.dataset.screen = s;
   if (s === 'quiz' || s === 'result') opening = null;
@@ -298,6 +298,7 @@ document.addEventListener('click', e => {
   else if (a === 'retake') beginQuiz();
   else if (a === 'enter') enterFromResult();
   else if (a === 'shareType') inviteFriends();
+  else if (a === 'reply') { noReply(); inviteFriends(); }
   else if (a === 'invite') {
     // from the greeting panel with no name yet: offer the name field once, right before sending
     const fromGreet = !!b.closest('#greet'); toggleGreet(false); $('#friendsPanel').hidden = true;
@@ -335,7 +336,7 @@ function stepIn(o: Opening) {
     const fx = Math.sin(s.yaw), fz = Math.cos(s.yaw);
     if (glide.look.x * fx + glide.look.z * fz < .2) { glide.pos.set(s.pos.x - fx * 7, s.pos.y + 1, s.pos.z - fz * 7); glide.look.set(s.pos.x + fx * 9, s.pos.y + 1.6, s.pos.z + fz * 9); }
     else glide.look.multiplyScalar(glide.pos.distanceTo(cam.target)).add(glide.pos);
-    glide.k = 0; glide.yaw = cam.yaw; glide.t = tNow;
+    glide.k = 0; glide.dur = 2.2; glide.yaw = cam.yaw; glide.t = tNow;
   };
   if (!o.out) { begin(); return; }
   app.classList.add('stepping'); setTimeout(() => { begin(); app.classList.remove('stepping'); }, 420);
@@ -560,7 +561,7 @@ function tick() {
     const clear = sight(cam.pitch + cam.lift); if (clear < 1) camPos.lerp(cam.target, 1 - Math.max(clear, Math.min(1, 2.5 / cam.dist)));
     const gy = Math.max(floorY(camPos.x, camPos.z), WATER_Y) + .7; if (camPos.y < gy) camPos.y = gy;
     camBlend = Math.min(1, camBlend + dt * .45);
-    if (glide.k < 1) { glide.k = Math.min(1, glide.k + dt / 2.2); const k = smooth(0, 1, glide.k); camera.position.lerpVectors(glide.pos, camPos, k); camera.lookAt(headV.lerpVectors(glide.look, cam.target, k)); camBlend = 1; }
+    if (glide.k < 1) { glide.k = Math.min(1, glide.k + dt / glide.dur); const k = smooth(0, 1, glide.k); camera.position.lerpVectors(glide.pos, camPos, k); camera.lookAt(headV.lerpVectors(glide.look, cam.target, k)); camBlend = 1; }
     else { camera.position.lerp(camPos, 1 - Math.exp(-dt * (1.2 + camBlend * camBlend * 60))); camera.lookAt(cam.target); }
   }
 
@@ -591,7 +592,7 @@ function tick() {
   guard(() => net.update(dt, tNow, walker.s, camera, innerWidth, innerHeight, screen === 'walk'));
   guard(() => together(dt));
   guard(() => traceTick(walking));
-  guard(() => shadeTick(dt, walking));
+  guard(() => shadeTick(dt, walking)); replyTick();
   // pavilions where someone sits (anyone, me included) light a lantern and send up tea smoke
   guard(() => beacons.update(dt, tNow, walker.s.mode === 'sit' ? [...net.sitters(), walker.s.pos] : net.sitters(), sky.st.light, nightK, U.wind.value, camera.position));
 
@@ -642,9 +643,9 @@ function finishPhoto(c: HTMLCanvasElement, g: CanvasRenderingContext2D, withWho 
   const sy = 90 * s + title.length * 46 * s + 10 * s;
   g.fillStyle = '#b3262b'; g.fillRect(x - 22 * s, sy, 44 * s, 76 * s);
   g.fillStyle = '#f2ead6'; g.font = `700 ${30 * s}px "Gowun Batang", serif`; g.fillText('臥', x, sy + 32 * s); g.fillText('遊', x, sy + 66 * s);
-  const a = document.createElement('a'); a.download = `와유-${SEASON_K[season]}-${Date.now()}.png`; a.href = c.toDataURL('image/png'); a.click();
+  const kept = savePicture(c, `와유-${SEASON_K[season]}-${Date.now()}`);
   $('#app').animate([{ background: 'rgba(255,255,255,.6)' }, { background: 'transparent' }], { duration: 400 });
-  toast('', withWho ? '함께 그림으로 남겼다' : '그림으로 남겼다', 1800);
+  if (kept) toast('', withWho ? '함께 그림으로 남겼다' : '그림으로 남겼다', 1800);
 }
 
 /** the usual starting place: on the lake path, facing north up the stream */
@@ -1070,6 +1071,20 @@ function showTypeScene(t: WType) {
 let previewShot = false;   // development only: no lift, for the link-preview pictures
 /** what to look at on arriving somewhere that is not a pavilion: the lake from the ferry, the house, the bridge */
 const FACE: Record<string, { x: number; z: number }> = { '나루': LAKE, '초당': HUT, '나무다리': { x: rx(BRIDGE.z), z: BRIDGE.z } };
+/** Where to come out at a pavilion: on the ground before it, where nothing stands between the eye and the roof. side: the way
+ *  the friend waiting there looks out, if one is */
+function before(pv: { x: number; z: number; y: number }, side?: number) {
+  let best: { x: number; z: number } | null = null, low = 1e9;
+  for (let k = 0; k < 32; k++) for (const d of [10, 11.5, 8.4]) {
+    const a = k / 32 * Math.PI * 2, sn = Math.sin(a), cs = Math.cos(a), x = pv.x + sn * d, z = pv.z + cs * d; if (!walkable(x, z) || !walker.free(x, z)) continue;
+    let bad = Math.abs(d - 10) * .3 + Math.max(0, pv.y - 1.6 - floorY(x, z)) * .8;
+    if (side !== undefined) bad += Math.abs(Math.abs(angDiff(side, a)) - Math.PI / 6) * 4.5;   // they sit against a pillar: seen from a little to one side, between two
+    for (const b of blockers) { const dx = b.x - pv.x, dz = b.z - pv.z, along = dx * sn + dz * cs; if (along < 4 || along > d + 11) continue; const off = Math.abs(dx * cs - dz * sn) - b.r; if (off < 2.6) bad += (2.6 - off) * (along > d ? 1.6 : 1); }
+    const ex = pv.x + sn * (d + 8), ez = pv.z + cs * (d + 8); bad += Math.max(0, floorY(ex, ez) - floorY(x, z) - 1) * 1.5;
+    if (bad < low) { low = bad; best = { x, z }; }
+  }
+  return best;
+}
 /** go walking after the test: into the landscape I painted, beside the friend who sent the link if they are here */
 function enterFromResult() {
   const t = resultType; if (!t) return;
@@ -1088,13 +1103,36 @@ function enterFromResult() {
   cam.tYaw = cam.yaw = walker.s.yaw + Math.PI; camBlend = 0;
   startSound(); store();
   history.replaceState(null, '', location.pathname);
+  app.classList.add('arriving');   // out of the paper: a breath of mist, and the camera comes down through it
   go('walk');
   // the friend who sent the link sits there waiting, in person or as a painting
-  if (invite && meet) { meetAt.set(`${invite.na}.${invite.nb}`, meet.place); refreshShades(); const s = hostShade(); if (s) { standBy(s); arriveFrom.copy(walker.s.pos); } }
+  let s: Shade | null | undefined = null;
+  if (invite && meet) { meetAt.set(`${invite.na}.${invite.nb}`, meet.place); refreshShades(); s = hostShade(); }
+  const at = pv && before(pv, s?.yaw);
+  if (pv && at) { walker.s.pos.set(at.x, floorY(at.x, at.z), at.z); walker.s.yaw = Math.atan2(pv.x - at.x, pv.z - at.z); cam.tYaw = cam.yaw = walker.s.yaw + Math.PI + .09; }
+  else if (s) standBy(s);
+  arriveFrom.copy(walker.s.pos);
+  cam.tPitch = cam.pitch = .17; cam.tDist = cam.dist = 8.6 * FIG.cam; cam.lift = 0; cam.ease = 1;   // eyes on the view, not the ground
+  {
+    const p = walker.s.pos, sn = Math.sin(cam.yaw), cs = Math.cos(cam.yaw); cam.target.set(p.x, p.y + FIG.head, p.z);
+    glide.pos.set(p.x + sn * 17 + cs * 3, p.y + 10.5, p.z + cs * 17 - sn * 3); glide.look.set(p.x - sn * 9, p.y + 3.4, p.z - cs * 9);
+    glide.k = 0; glide.dur = matchMedia('(prefers-reduced-motion: reduce)').matches ? .01 : 4.6; glide.yaw = cam.yaw; glide.t = tNow; camera.position.copy(glide.pos); camera.lookAt(glide.look);
+  }
+  setTimeout(() => app.classList.remove('arriving'), 260);
+  if (!sentMine) replyAt = performance.now();
   hushPlace = tNow + 4;
   // one quiet line: whose landscape, and what it is
-  if (meet && resultPair) toast(meet.name, `${resultPair.with} 님과 나의 풍경`, 3600); else { toast('내 그림 속으로', titleOf(myPaint(t)), 4200); cam.tPitch = cam.pitch = .12; cam.tDist = cam.dist = 13 * FIG.cam; }   // eyes on the view, not the ground
+  if (meet && resultPair) toast(meet.name, `${resultPair.with} 님과 나의 풍경`, 3600); else toast('내 그림 속으로', titleOf(myPaint(t)), 4200);
 }
+/** Having come from the result and walked for a while without sending anything: a small line at the edge, once, for whoever
+ *  thinks of it. It stays quiet, goes by itself, and never covers anything. replyAt: when the walk began (ms), or none */
+let replyAt = 0, sentMine = false;
+function replyTick() {
+  if (!replyAt || screen !== 'walk') return; const gone = (performance.now() - replyAt) / 1000, b = $('#reply'), on = b.classList.contains('on');
+  if (gone > 25 && gone < 95 && !on) { b.textContent = invite?.name ? `${invite.name} 님에게 내 그림 답장하기` : invite ? '벗에게 내 그림 답장하기' : '내 그림을 벗에게 보내기'; b.hidden = false; b.offsetWidth; b.classList.add('on'); }
+  else if (gone >= 95) noReply();
+}
+function noReply() { replyAt = 0; const b = $('#reply'); b.classList.remove('on'); setTimeout(() => { b.hidden = true; }, 900); }
 /** share an invitation. Sharing also moves me to my own friends'
  *  highland so whoever opens the link finds me there. */
 /** the friends' highland my links lead to: the one I came to through a link, or the one I am in with friends right
@@ -1105,6 +1143,7 @@ function inviteFriends() {
   void share(url).then(r => afterShare(r));
 }
 function afterShare(r: string) {
+  if (r !== 'cancelled') { noReply(); sentMine = true; }
   if (r === 'cancelled') return;
   if (r === 'copied') toast('', '링크를 복사했다. 벗에게 붙여 보내자', 2600);
   // no need to wait anywhere: I hear about it wherever I walk when someone comes through the link
@@ -1117,7 +1156,7 @@ async function fontsFor(text: string) {
 }
 async function saveCard() {
   const t = resultType; if (!t) return;
-  try { savePicture(await resultPicture(t, myPaint(t), resultPair, invite)); toast('', '그림을 저장했다', 1800); } catch { toast('', '그림을 저장하지 못했다', 2200); }
+  try { if (savePicture(await resultPicture(t, myPaint(t), resultPair, invite))) toast('', '그림을 저장했다', 1800); } catch { toast('', '그림을 저장하지 못했다', 2200); }
 }
 function startSound() {
   setVolume(save.volume); const heard = initAudio(); setSound(save.sound); setMusic(save.music); $('#soundBtn').setAttribute('aria-pressed', String(save.sound && heard));
