@@ -10,3 +10,4 @@ behind and gather back into a person when they stop. Nothing is left on the grou
 The brush-stroke way (`strokes`) was turned down: the body itself should stay whole.
 Chosen: face 4 with `redraw`. The walk itself is never held; only the line and the ink pass from one drawing into the next.
 The outline must never be displaced over time (it read as the body warping): only line weight and the ink in the cloth change, head and hat stay fixed.
+To keep it a painting without warping: the colour and shape stay put, and the brush line is its own layer laid a little off them; only that layer and the ink in the cloth are drawn again. Folds are single strokes. Face 4 now has narrow eyes, hair up under a headband, a thin beard.
