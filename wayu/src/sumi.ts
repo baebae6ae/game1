@@ -11,6 +11,16 @@ import faceNone from './img/face-none.webp';
 import faceShort from './img/face-short.webp';
 import faceLong from './img/face-long.webp';
 
+/** the same normals three.js would work out, on the bare numbers: this runs for every sheet of cloth in every frame */
+function normals(g: THREE.BufferGeometry) {
+  const p = g.attributes.position.array as Float32Array, ix = g.index!.array; let at = g.attributes.normal as THREE.BufferAttribute | undefined; if (!at) g.setAttribute('normal', at = new THREE.BufferAttribute(new Float32Array(p.length), 3)); const n = at.array as Float32Array; n.fill(0);
+  for (let i = 0; i < ix.length; i += 3) {
+    const a = ix[i] * 3, b = ix[i + 1] * 3, c = ix[i + 2] * 3, bx = p[b], by = p[b + 1], bz = p[b + 2], ux = p[c] - bx, uy = p[c + 1] - by, uz = p[c + 2] - bz, vx = p[a] - bx, vy = p[a + 1] - by, vz = p[a + 2] - bz, x = uy * vz - uz * vy, y = uz * vx - ux * vz, z = ux * vy - uy * vx;
+    n[a] += x; n[a + 1] += y; n[a + 2] += z; n[b] += x; n[b + 1] += y; n[b + 2] += z; n[c] += x; n[c + 1] += y; n[c + 2] += z;
+  }
+  for (let i = 0; i < n.length; i += 3) { const l = Math.sqrt(n[i] * n[i] + n[i + 1] * n[i + 1] + n[i + 2] * n[i + 2]) || 1; n[i] /= l; n[i + 1] /= l; n[i + 2] /= l; }
+  at.needsUpdate = true;
+}
 const hash = (n: number) => { const s = Math.sin(n * 127.1) * 43758.5453; return s - Math.floor(s); };
 const curve = (pts: number[][]) => (t: number) => { let i = 0; while (i < pts.length - 2 && t > pts[i + 1][0]) i++; const p0 = pts[Math.max(0, i - 1)], p1 = pts[i], p2 = pts[i + 1], p3 = pts[Math.min(pts.length - 1, i + 2)], k = cl((t - p1[0]) / (p2[0] - p1[0]), 0, 1), d = p2[0] - p1[0], m1 = (p2[1] - p0[1]) / ((p2[0] - p0[0]) || 1) * d, m2 = (p3[1] - p1[1]) / ((p3[0] - p1[0]) || 1) * d, k2 = k * k, k3 = k2 * k; return (2 * k3 - 3 * k2 + 1) * p1[1] + (k3 - 2 * k2 + k) * m1 + (-2 * k3 + 3 * k2) * p2[1] + (k3 - k2) * m2; };
 const NOISE = `
@@ -228,7 +238,7 @@ export function inkFigure(look: InkLook, fine: boolean, me = false) {
     },
     /** the cloth, as it hangs now */
     lay() {
-      for (const s of skins) { const p = s.g.attributes.position as THREE.BufferAttribute, W = s.NA + 1; for (let i = 0; i < s.n; i++) { const w = s.f((i % W) / s.NA, Math.floor(i / W) / s.NT); if (!s.head) bend(w); p.setXYZ(i, w.x, w.y, w.z); } p.needsUpdate = true; s.g.computeVertexNormals(); if (s.wrap) { const N = s.g.attributes.normal as THREE.BufferAttribute; for (let j = 0; j <= s.NT; j++) { const a = j * W, b = a + s.NA; v.set(N.getX(a) + N.getX(b), N.getY(a) + N.getY(b), N.getZ(a) + N.getZ(b)).normalize(); N.setXYZ(a, v.x, v.y, v.z); N.setXYZ(b, v.x, v.y, v.z); } } }
+      for (const s of skins) { const p = s.g.attributes.position as THREE.BufferAttribute, W = s.NA + 1; for (let i = 0; i < s.n; i++) { const w = s.f((i % W) / s.NA, Math.floor(i / W) / s.NT); if (!s.head) bend(w); p.setXYZ(i, w.x, w.y, w.z); } p.needsUpdate = true; normals(s.g); if (s.wrap) { const N = s.g.attributes.normal as THREE.BufferAttribute; for (let j = 0; j <= s.NT; j++) { const a = j * W, b = a + s.NA; v.set(N.getX(a) + N.getX(b), N.getY(a) + N.getY(b), N.getZ(a) + N.getZ(b)).normalize(); N.setXYZ(a, v.x, v.y, v.z); N.setXYZ(b, v.x, v.y, v.z); } } }
       fig.dirty = false; },
     /** this figure's own share of the brush */
     dip() { U.uT.value = S.t; U.uSoak.value = S.soak; U.uGo.value = Math.min(1, S.sp); U.uPool.value = look.shade ? .7 : 1; },

@@ -2,9 +2,11 @@
 // the waterfall off the knoll, a footbridge, ford stones, a thatched hut by the lake and the pavilions.
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
-import { groundY, rx, rw, fbm, WATER_Y, LAKE, POOL, KNOLL, HUT, BRIDGE, FORD, WORLD, CLOUD_Y, PAVS, Pav, SPOT, bridgeY, lakeE, wet, pathD, edgeR } from './terrain';
+import { groundY, rx, rw, fbm, WATER_Y, LAKE, POOL, KNOLL, HUT, BRIDGE, FORD, WORLD, CLOUD_Y, PAVS, OLD_PAVS, Pav, SPOT, MIRROR, TOWERS, bridgeY, lakeE, mirrorE, wet, pathD, edgeR, coreR } from './terrain';
 import { groundArt, rockArt, stoneArt, woodArt, tileArt, thatchArt, fallArt, waterArt, mistArt, Season } from './paint';
-import { tex, snowy, U } from './mats';
+import { tex, snowy, U, mirrorU, mirrorSolidMat } from './mats';
+import { SHADE_GLSL, SHADE_PARS, shadeUniforms, castSolid } from './light';
+import { grow, still } from './grow';
 import { srand, rnd, rr, TAU, clamp, smooth, canvas } from './util';
 
 export type Blocker = { x: number; z: number; r: number };
@@ -14,7 +16,7 @@ export const ledges: { x: number; y: number; z: number; s: number }[] = [];
 
 const lam = (o: THREE.MeshLambertMaterialParameters) => new THREE.MeshLambertMaterial(o);
 function add(scene: THREE.Object3D, geo: THREE.BufferGeometry, mat: THREE.Material, shadow = true) {
-  const m = new THREE.Mesh(geo, mat); m.castShadow = shadow; m.receiveShadow = true; scene.add(m); return m;
+  const m = new THREE.Mesh(geo, mat); m.castShadow = shadow; m.receiveShadow = true; scene.add(still(m)); return m;
 }
 /** collects transformed pieces per material and merges them into one mesh each */
 class Batch {
@@ -26,50 +28,81 @@ class Batch {
     if (!this.parts.has(mat)) this.parts.set(mat, []); this.parts.get(mat)!.push(g);
   }
   build(scene: THREE.Object3D, shadow = true) {
-    for (const [mat, gs] of this.parts) add(scene, mergeGeometries(gs), mat, shadow);
-    this.parts.clear();
+    const out = new Map<THREE.Material, THREE.Mesh>(); for (const [mat, gs] of this.parts) out.set(mat, add(scene, mergeGeometries(gs), mat, shadow));
+    this.parts.clear(); return out;
   }
 }
 
 // ------------------------------------------------------------ ground
-const GSEG = 260;
 const GRASS = [0, 1, 2, 3].map(() => new THREE.Color());
 /** the greens of the meadow: two broad washes, a deeper one and a pale one; straw in autumn, hidden under the snow in winter */
 const GREENS = { green: ['#ccdba6', '#dfe5bb', '#b5cf98', '#efedc6'], straw: ['#dcc692', '#e6d5a6', '#cfae78', '#edddb0'] };
 const GROUND_COL: Record<Season, [number, number, number]> = {
   spring: [.95, .96, .88], summer: [.86, .91, .8], autumn: [.98, .91, .78], winter: [1.06, 1.06, 1.06],
 };
+// The land is laid in tiles, each either rough (seen from afar) or fine (where one walks). Everything is there roughly from
+// the start; the tiles round the walker are made fine at once and the others little by little. Tiles behind one's back
+// are not drawn at all.
+const TILE = 64, FINE = 40, ROUGH = 8;
+type Tile = { x: number; z: number; seg: number; mesh: THREE.Mesh; y: Float32Array; info: Float32Array; asked: boolean };
+const tileIndex = new Map<number, THREE.BufferAttribute>();
+/** the triangles of a tile, and a short curtain round its edge that hides the cracks where fine meets rough */
+function indexFor(s: number) {
+  let b = tileIndex.get(s); if (b) return b; const W = s + 1, ix: number[] = [], q = (a: number, b: number, c: number, d: number) => ix.push(a, b, c, b, d, c);
+  for (let j = 0; j < s; j++) for (let i = 0; i < s; i++) { const a = j * W + i; ix.push(a, a + W, a + 1, a + W, a + W + 1, a + 1); }
+  const K = W * W; for (let i = 0; i < s; i++) { q(i, i + 1, K + i, K + i + 1); q(s * W + i + 1, s * W + i, K + W + i + 1, K + W + i); q((i + 1) * W, i * W, K + 2 * W + i + 1, K + 2 * W + i); q(i * W + s, (i + 1) * W + s, K + 3 * W + i, K + 3 * W + i + 1); }
+  b = new THREE.BufferAttribute(new Uint16Array(ix), 1); tileIndex.set(s, b); return b;
+}
+/** random numbers on a grid, smoothed by the graphics card itself: one look-up instead of working out four */
+function noiseTex() {
+  const d = new Uint8Array(65536 * 4); let s = 7; for (let i = 0; i < d.length; i++) { s = (s * 16807) % 2147483647; d[i] = s >> 11; }
+  const t = new THREE.DataTexture(d, 256, 256); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.magFilter = t.minFilter = THREE.LinearFilter; t.needsUpdate = true; return t;
+}
 function buildGround(scene: THREE.Scene) {
-  const size = WORLD * 2;
-  const geo = new THREE.PlaneGeometry(size, size, GSEG, GSEG); geo.rotateX(-Math.PI / 2);
-  const pos = geo.attributes.position as THREE.BufferAttribute, n = pos.count;
-  const info = new Float32Array(n * 3);   // height, footpath distance, noise
-  for (let i = 0; i < n; i++) {
-    const x = pos.getX(i), z = pos.getZ(i), y = groundY(x, z); pos.setY(i, y);
-    info[i * 3] = y; info[i * 3 + 1] = y > -3 ? pathD(x, z) : 99; info[i * 3 + 2] = fbm(x * .08 + 9, z * .08);
-  }
-  geo.computeVertexNormals();
-  const col = new THREE.BufferAttribute(new Float32Array(n * 3), 3); geo.setAttribute('color', col);
-  const t = tex(groundArt(), true); t.repeat.set(size / 14, size / 14);
+  const t = tex(groundArt(), true);
   const mat = lam({ map: t, vertexColors: true }); mat.color.setScalar(1.28);
-  const gr = new THREE.BufferAttribute(new Float32Array(n), 1); geo.setAttribute('gr', gr);
   // 풀밭: flat patches of two or three greens with ragged edges, as laid down by a wide brush, one over the other
-  mat.onBeforeCompile = sh => { sh.uniforms.uG = { value: GRASS };
+  mat.onBeforeCompile = sh => { Object.assign(sh.uniforms, shadeUniforms); sh.uniforms.uG = { value: GRASS }; sh.uniforms.uNz = { value: noiseTex() };
     sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute float gr; varying float vG; varying vec3 vW;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvG = gr; vW = (modelMatrix * vec4(position, 1.)).xyz;');
     sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>
-      varying float vG; varying vec3 vW; uniform vec3 uG[4];
-      float gh(vec2 p){ return fract(sin(dot(p, vec2(127.1,311.7)))*43758.5453); } float gn(vec2 p){ vec2 i=floor(p), f=fract(p); f=f*f*(3.-2.*f); return mix(mix(gh(i),gh(i+vec2(1.,0.)),f.x),mix(gh(i+vec2(0.,1.)),gh(i+vec2(1.,1.)),f.x),f.y); }`)
+      varying float vG; varying vec3 vW; uniform vec3 uG[4]; ${SHADE_PARS}
+      uniform sampler2D uNz; float gn(vec2 p){ vec2 i=floor(p), f=p-i; f=f*f*(3.-2.*f); return texture2D(uNz, (i+f+.5)/256.).r; }`)
       .replace('#include <color_fragment>', `#include <color_fragment>
       { vec2 w = vW.xz; float rag = (gn(w*vec2(9.,3.))-.5)*.16 + (gn(w*vec2(23.,7.))-.5)*.1, fw = fwidth(w.x+w.y), ed = .012+fw*.05;
         float a = gn(w*.11+3.)*.65+gn(w*.37)*.35+rag, b = gn(w*.17+21.)*.6+gn(w*.6+5.)*.4+rag, c = gn(w*.4+40.)*.6+gn(w*1.3)*.4+rag;
         vec3 g = mix(uG[0], uG[1], smoothstep(.5-ed,.5+ed,a)); g = mix(g, uG[2], smoothstep(.6-ed,.6+ed,b)*.85); g = mix(g, uG[3], smoothstep(.68-ed,.68+ed,c)*.8);
-        float k = smoothstep(.42-ed*3.,.42+ed*3., vG + rag*1.1); vec3 e = diffuseColor.rgb; e *= mix(1., .93, smoothstep(.55-ed,.55+ed,c)); diffuseColor.rgb = mix(e, g*(.9+.1*diffuseColor.r), k); }`); };
-  const mesh = add(scene, geo, mat, false);
-  const nrm = geo.attributes.normal as THREE.BufferAttribute;
-  function paint(season: Season) {
-    const base = GROUND_COL[season];
-    for (let i = 0; i < n; i++) {
-      const y = info[i * 3], pd = info[i * 3 + 1], nz = info[i * 3 + 2], up = nrm.getY(i);
+        float k = smoothstep(.42-ed*3.,.42+ed*3., vG + rag*1.1); vec3 e = diffuseColor.rgb; e *= mix(1., .93, smoothstep(.55-ed,.55+ed,c)); diffuseColor.rgb = mix(e, g*(.9+.1*diffuseColor.r), k); ${SHADE_GLSL} }`); };
+  const tiles: Tile[] = [], group = new THREE.Group(); scene.add(group); let season: Season | null = null;
+  function* shape(T: Tile, s: number): Generator<void, void, void> {
+    const W = s + 1, d = TILE / s, E = s + 3, H = new Float32Array(E * E), n = W * W + 4 * W;
+    for (let j = 0; j < E; j++) { for (let i = 0; i < E; i++) H[j * E + i] = groundY(T.x + (i - 1) * d, T.z + (j - 1) * d); if (s > 20 && j % 6 === 5) yield; }
+    const pos = new Float32Array(n * 3), nor = new Float32Array(n * 3), uv = new Float32Array(n * 2), info = new Float32Array(W * W * 4); let lo = 1e9, hi = -1e9;
+    const set = (k: number, x: number, y: number, z: number, from: number) => { pos[k * 3] = x; pos[k * 3 + 1] = y; pos[k * 3 + 2] = z; if (from >= 0) { nor[k * 3] = nor[from * 3]; nor[k * 3 + 1] = nor[from * 3 + 1]; nor[k * 3 + 2] = nor[from * 3 + 2]; } uv[k * 2] = (x + WORLD) / 14; uv[k * 2 + 1] = (WORLD - z) / 14; };
+    for (let j = 0; j < W; j++) {
+      for (let i = 0; i < W; i++) {
+        const h = (j + 1) * E + i + 1, y = H[h], x = T.x + i * d, z = T.z + j * d, k = j * W + i; lo = Math.min(lo, y); hi = Math.max(hi, y);
+        const nx = H[h - 1] - H[h + 1], nz = H[h - E] - H[h + E], ny = 2 * d, L = 1 / Math.sqrt(nx * nx + ny * ny + nz * nz); nor[k * 3] = nx * L; nor[k * 3 + 1] = ny * L; nor[k * 3 + 2] = nz * L; set(k, x, y, z, -1);
+        info[k * 4] = y; info[k * 4 + 1] = y > -3 ? pathD(x, z) : 99; info[k * 4 + 2] = fbm(x * .08 + 9, z * .08); info[k * 4 + 3] = ny * L;
+      }
+      if (s > 20 && j % 8 === 7) yield;
+    }
+    const K = W * W, drop = d * .35 + .3; for (let i = 0; i < W; i++) for (const [e, k] of [[0, i], [1, s * W + i], [2, i * W], [3, i * W + s]]) set(K + e * W + i, pos[k * 3], pos[k * 3 + 1] - drop, pos[k * 3 + 2], k);
+    const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.BufferAttribute(pos, 3)); geo.setAttribute('normal', new THREE.BufferAttribute(nor, 3)); geo.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
+    geo.setAttribute('color', new THREE.BufferAttribute(new Float32Array(n * 3), 3)); geo.setAttribute('gr', new THREE.BufferAttribute(new Float32Array(n), 1)); geo.setIndex(indexFor(s));
+    geo.boundingSphere = new THREE.Sphere(new THREE.Vector3(T.x + TILE / 2, (lo + hi) / 2, T.z + TILE / 2), Math.hypot(TILE * .71, (hi - lo) / 2 + 1));
+    const old = T.mesh.geometry; T.info = info; T.seg = s; T.mesh.geometry = geo; if (season) paintTile(T, season); old.dispose();
+  }
+  const now = (g: Generator<void, void, void>) => { while (!g.next().done); };
+  for (let j = 0; j < WORLD * 2 / TILE; j++) for (let i = 0; i < WORLD * 2 / TILE; i++) {
+    const x = i * TILE - WORLD, z = j * TILE - WORLD; let any = false;
+    for (let b = 0; b <= 4 && !any; b++) for (let a = 0; a <= 4; a++) { const X = x + a * 16, Z = z + b * 16; if (Math.hypot(X, Z) < edgeR(Math.atan2(Z, X)) + 24) { any = true; break; } }
+    if (!any) continue;      // nothing but cloud
+    const mesh = still(new THREE.Mesh(new THREE.BufferGeometry(), mat)); group.add(mesh); const T = { x, z, seg: 0, mesh, y: null!, info: null!, asked: false } as unknown as Tile; tiles.push(T);
+  }
+  function paintTile(T: Tile, season: Season) {
+    const base = GROUND_COL[season], info = T.info, g = T.mesh.geometry, col = g.attributes.color as THREE.BufferAttribute, gr = g.attributes.gr as THREE.BufferAttribute, W = T.seg + 1, K = W * W, s = T.seg;
+    for (let i = 0; i < K; i++) {
+      const y = info[i * 4], pd = info[i * 4 + 1], nz = info[i * 4 + 2], up = info[i * 4 + 3];
       let r = base[0], g = base[1], b = base[2];
       // dry-brush: patches of darker growth, pale on steep or high rock
       const k = .9 + nz * .14; r *= k; g *= k; b *= k;
@@ -84,18 +117,29 @@ function buildGround(scene: THREE.Scene) {
       const bed = smooth(WATER_Y, WATER_Y - 1, y); r *= 1 - bed * .5; g *= 1 - bed * .45; b *= 1 - bed * .4;
       col.setXYZ(i, r, g, b); gr.setX(i, clamp(1 - path * 1.2 - rim * .35 - Math.max(rock, high * .7) * .9 - wet, 0, 1) * (season === 'winter' ? 0 : 1));
     }
-    col.needsUpdate = gr.needsUpdate = true; GRASS.forEach((c, i) => c.set((season === 'autumn' ? GREENS.straw : GREENS.green)[i]));
+    for (let i = 0; i < W; i++) for (const [e, k] of [[0, i], [1, s * W + i], [2, i * W], [3, i * W + s]]) { const q = K + e * W + i; col.setXYZ(q, col.getX(k), col.getY(k), col.getZ(k)); gr.setX(q, gr.getX(k)); }
+    col.needsUpdate = gr.needsUpdate = true;
   }
-  return { mesh, paint };
+  const far = (T: Tile, x: number, z: number) => Math.hypot(Math.max(T.x - x, 0, x - T.x - TILE), Math.max(T.z - z, 0, z - T.z - TILE));
+  let px = 0, pz = 0, tick = 0;
+  return {
+    paint(s: Season) { GRASS.forEach((c, i) => c.set((s === 'autumn' ? GREENS.straw : GREENS.green)[i])); if (s === season) return; season = s; for (const T of tiles) if (T.seg) paintTile(T, s); },
+    /** the walker is here: what lies within `at once` metres is made fine now, what lies within `soon` as time allows */
+    around(x: number, z: number, atOnce: number, soon: number) {
+      px = x; pz = z;
+      for (const T of tiles) { const d = far(T, x, z); if (T.seg === FINE) continue; if (d < atOnce) { T.asked = true; now(shape(T, FINE)); } else if (d < soon && !T.asked) { T.asked = true; if (!T.seg) now(shape(T, ROUGH)); grow(shape(T, FINE), () => far(T, px, pz)); } else if (!T.seg) now(shape(T, ROUGH)); }
+    },
+    follow(x: number, z: number, atOnce: number, soon: number) { if (tick++ % 20 === 0) this.around(x, z, atOnce, soon); },
+  };
 }
 
 // ------------------------------------------------------------ water (one sheet at the river's level; the ground hides it where it is dry)
 function heightTex() {
-  const N = 384, data = new Uint8Array(N * N * 4);
+  const N = WORLD * 2, data = new Uint8Array(N * N * 4);
   for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) {
     const x = (i + .5) / N * WORLD * 2 - WORLD, z = (j + .5) / N * WORLD * 2 - WORLD;
-    const v = clamp((groundY(x, z) + 4.5) / 6, 0, 1) * 255, k = (j * N + i) * 4;
-    data[k] = v; data[k + 1] = clamp(1 - lakeE(x, z), 0, 1) * 255; data[k + 2] = wet(x, z) ? 255 : 0; data[k + 3] = 255;
+    const k = (j * N + i) * 4; data[k] = data[k + 3] = 255; if (!wet(x, z)) continue;      // (most of the land is dry: nothing to work out there)
+    data[k] = clamp((groundY(x, z) + 4.5) / 6, 0, 1) * 255; data[k + 1] = clamp(1 - Math.min(lakeE(x, z), mirrorE(x, z)), 0, 1) * 255; data[k + 2] = 255;
   }
   const t = new THREE.DataTexture(data, N, N); t.magFilter = t.minFilter = THREE.LinearFilter; t.needsUpdate = true; return t;
 }
@@ -104,9 +148,11 @@ function buildWater(scene: THREE.Scene) {
   const uniforms = THREE.UniformsUtils.merge([THREE.UniformsLib.fog, {
     uTime: U.time, uH: { value: heightTex() }, uRip: { value: rip }, uWorld: { value: WORLD },
     uDeep: { value: new THREE.Color(0x9dbfc0) }, uShal: { value: new THREE.Color(0xcfdfd6) }, uSky: { value: new THREE.Color(0xebe3d1) }, uInk: { value: new THREE.Color(0x2a2a30) },
-    uLight: { value: 1 },
+    uLight: { value: 1 }, uGlow: { value: new THREE.Color(0, 0, 0) },
   }]);
-  uniforms.uTime = U.time;
+  uniforms.uTime = U.time; mirrorU.uH.value = uniforms.uH.value; mirrorU.uRip.value = rip; mirrorU.uWorld.value = WORLD; mirrorU.uWY.value = WATER_Y;
+  // the sky it mirrors, as one picture (see sky.ts)
+  Object.assign(uniforms, { uSun: { value: new THREE.Vector3(0, 1, 0) }, uPan: { value: null } });
   const mat = new THREE.ShaderMaterial({
     uniforms, fog: true, transparent: true, depthWrite: false,
     vertexShader: `
@@ -117,8 +163,9 @@ function buildWater(scene: THREE.Scene) {
       }`,
     fragmentShader: `
       #include <fog_pars_fragment>
-      uniform float uTime, uWorld, uLight; uniform sampler2D uH, uRip; uniform vec3 uDeep, uShal, uSky, uInk;
+      uniform float uTime, uWorld, uLight; uniform sampler2D uH, uRip; uniform vec3 uDeep, uShal, uSky, uInk, uSun, uGlow; uniform sampler2D uPan;
       varying vec3 vW;
+      float turn(vec2 p) { vec2 a = abs(p); float k = min(a.x, a.y) / max(max(a.x, a.y), .0001), s = k * k, r = ((-.0464964749 * s + .15931422) * s - .327622764) * s * k + k; if (a.x > a.y) r = 1.57079637 - r; if (p.y < 0.) r = 3.14159274 - r; return p.x < 0. ? -r : r; }   // atan(x, z), near enough
       void main() {
         vec2 huv = (vW.xz + uWorld) / (2. * uWorld);
         vec4 h = texture2D(uH, huv);
@@ -129,8 +176,12 @@ function buildWater(scene: THREE.Scene) {
         float r1 = texture2D(uRip, uv).r, r2 = texture2D(uRip, vW.xz * .021 + vec2(uTime * .006, -uTime * .04 * flow)).r;
         vec3 col = mix(uShal, uDeep, smoothstep(.0, 1.4, dep));
         col *= mix(.78, 1.04, r1 * r2);
-        vec3 V = normalize(cameraPosition - vW); float fres = pow(1. - clamp(V.y, 0., 1.), 3.);
-        col = mix(col, uSky, fres * .3) * uLight;
+        vec3 V = normalize(cameraPosition - vW); float fres = 1. - clamp(V.y, 0., 1.); fres *= fres * fres;
+        col *= uLight;
+        // the sky, the far peaks and the light lie on it, shaken a little by the ripples; the flatter one looks, the clearer
+        vec3 R = vec3(-V.x + (r1 - .5) * .07, max(V.y + (r2 - .5) * .10 + (r1 - .5) * .05, .004), -V.z + (r2 - .5) * .07);
+        vec3 sk = textureLod(uPan, vec2(turn(R.xz) * .1591549, sqrt(R.y)), 0.).rgb; float calm = smoothstep(.05, .7, dep); col = mix(col, sk * vec3(.80, .93, .95) * mix(.88, 1.06, r1), (.16 + .74 * fres) * calm);
+        float up = dot(normalize(vec3(R.x, R.y * .35, R.z)), uSun); col += uGlow * exp2(130. * (up - 1.)) * smoothstep(.50, .74, r1 * .6 + r2 * .5) * calm;
         // an ink stroke along the shore, with a pale band just inside it
         float shore = 1. - smoothstep(.0, .09, dep), foam = smoothstep(.06, .12, dep) * (1. - smoothstep(.12, .3, dep));
         col = mix(col, vec3(.96, .95, .92) * uLight, foam * .35 * (.6 + r1 * .4));
@@ -139,7 +190,13 @@ function buildWater(scene: THREE.Scene) {
         #include <fog_fragment>
       }`,
   });
-  const geo = new THREE.PlaneGeometry(WORLD * 2, WORLD * 2, 1, 1); geo.rotateX(-Math.PI / 2);
+  // laid only where there is water, in squares of 16 m
+  const C = 16, n = WORLD * 2 / C, px = (uniforms.uH.value as THREE.DataTexture).image.data as Uint8Array, v: number[] = [], ix: number[] = [];
+  for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) {
+    let any = false; for (let b = -1; b <= C && !any; b += 2) for (let a = -1; a <= C; a += 2) { const X = clamp(i * C + a, 0, WORLD * 2 - 1), Z = clamp(j * C + b, 0, WORLD * 2 - 1); if (px[(Z * WORLD * 2 + X) * 4 + 2]) { any = true; break; } }
+    if (!any) continue; const x = i * C - WORLD, z = j * C - WORLD, k = v.length / 3; v.push(x, 0, z, x + C, 0, z, x, 0, z + C, x + C, 0, z + C); ix.push(k, k + 2, k + 1, k + 2, k + 3, k + 1);
+  }
+  const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute(v, 3)); geo.setIndex(ix);
   const m = new THREE.Mesh(geo, mat); m.position.y = WATER_Y; m.renderOrder = 2; scene.add(m);
   return mat;
 }
@@ -167,8 +224,10 @@ function boulderGeo(seed: number) {
   for (let i = 0; i < p.count; i++) { const v = new THREE.Vector3().fromBufferAttribute(p, i); const f = 1 + .3 * fbm(v.x * 1.4 + seed, v.y * 1.4 + v.z * 1.1); v.multiplyScalar(f); if (v.y < -.2) v.y = -.2 + (v.y + .2) * .3; p.setXYZ(i, v.x, v.y * .75, v.z); }
   g.computeVertexNormals(); return g;
 }
+/** the three rocks' paints, and the islets in the lake as they were made (to draw them again in the water) */
+let peakMats: THREE.Material[] = []; const lakeRocks: { g: THREE.BufferGeometry; at: THREE.Vector3; turn: number }[] = [];
 function buildPeaks(b: Batch) {
-  const mats = [0, 1, 2].map(i => { const t = tex(rockArt(i * 31 + 5)); return snowy(lam({ map: t })); });
+  const mats = peakMats = [0, 1, 2].map(i => { const t = tex(rockArt(i * 31 + 5)); return snowy(lam({ map: t })); });
   srand(77);
   // rocks crowning the knoll the stream falls from, a couple of islets in the lake
   const list: [number, number, number, number, number][] = [
@@ -182,7 +241,7 @@ function buildPeaks(b: Batch) {
   for (let i = 0; i < 18; i++) { const a = i / 18 * TAU + rr(-.12, .12), r = rr(380, 560), h = top(50, 130); list.push([Math.cos(a) * r, Math.sin(a) * r, h, h * rr(.12, .18), 1]); }
   list.forEach(([x, z, h, r, far], i) => {
     const y = far ? CLOUD_Y - 30 : groundY(x, z) - 2, H = h, g = peakGeo(r, H, i * 3.1);
-    b.put(g, mats[i % 3], { x, y, z }, new THREE.Euler(0, rnd() * TAU, 0));
+    const turn = rnd() * TAU; b.put(g, mats[i % 3], { x, y, z }, new THREE.Euler(0, turn, 0)); if (i === 4 || i === 5) lakeRocks.push({ g, at: new THREE.Vector3(x, y, z), turn });
     ledges.push({ x, y: y + H * .97 + r * .2, z, s: clamp(H / 30, .5, 1.8) });
     for (let k = 0; k < (far ? 2 : 3); k++) { const a = rnd() * TAU, t = .5 + rnd() * .35; ledges.push({ x: x + Math.cos(a) * r * (1 - .5 * t) * .95, y: y + H * t, z: z + Math.sin(a) * r * (1 - .5 * t) * .95, s: .5 + rnd() * .5 }); }
     if (!far) blockers.push({ x, z, r: r * 1.05 });
@@ -198,9 +257,18 @@ function buildPeaks(b: Batch) {
   }
   for (let i = 0; i < 22; i++) { const a = rr(-.9, .9) + Math.PI * 1.5, r = POOL.r * rr(.8, 1.3), x = POOL.x + Math.cos(a) * r * 1.3, z = POOL.z + Math.sin(a) * r * .7 - 2, s = rr(1, 2.6); b.put(bg[i % 4], smat, { x, y: groundY(x, z) - .4, z }, new THREE.Euler(0, rnd() * TAU, 0), s); }
   // flat sitting stones scattered in the meadows
-  for (let i = 0; i < 40; i++) { const a = rr(0, TAU), r = rr(20, 140), x = Math.cos(a) * r, z = Math.sin(a) * r; if (wet(x, z) || pathD(x, z) < 3 || r > edgeR(a) - 6) continue; const s = rr(.5, 1.2); b.put(bg[i % 4], smat, { x, y: groundY(x, z) - .25, z }, new THREE.Euler(0, rnd() * TAU, 0), { x: s * 1.4, y: s * .6, z: s * 1.2 }); blockers.push({ x, z, r: s * 1.1 }); }
+  for (let i = 0; i < 40; i++) { const a = rr(0, TAU), r = rr(20, 140), x = Math.cos(a) * r, z = Math.sin(a) * r; if (wet(x, z) || pathD(x, z, true) < 3 || r > coreR(a) - 6) continue; const s = rr(.5, 1.2), turn = rnd() * TAU; if (pathD(x, z) < 2.2) continue; b.put(bg[i % 4], smat, { x, y: groundY(x, z) - .25, z }, new THREE.Euler(0, turn, 0), { x: s * 1.4, y: s * .6, z: s * 1.2 }); blockers.push({ x, z, r: s * 1.1 }); }
   b.put(bg[1], smat, { x: SPOT.turtle.x, y: WATER_Y - .6, z: SPOT.turtle.z }, null, { x: 2.2, y: 1.1, z: 1.6 });
   b.put(bg[2], smat, { x: SPOT.pine.x, y: groundY(SPOT.pine.x, SPOT.pine.z) - .6, z: SPOT.pine.z }, null, { x: 3, y: 1.6, z: 2.6 });
+  // the outer lands: stones in the grass, along the pond, and the stone towers (돌탑) passers-by have piled up
+  srand(311);
+  for (let i = 0; i < 70; i++) { const a = rr(0, TAU), r = rr(150, 290), x = Math.cos(a) * r, z = Math.sin(a) * r; if (r > edgeR(a) - 7 || wet(x, z) || pathD(x, z) < 3) continue; const s = rr(.5, 1.5); b.put(bg[i % 4], smat, { x, y: groundY(x, z) - .25, z }, new THREE.Euler(0, rnd() * TAU, 0), { x: s * 1.4, y: s * .7, z: s * 1.2 }); blockers.push({ x, z, r: s * 1.1 }); }
+  for (let i = 0; i < 26; i++) { const a = i / 26 * TAU + rr(-.1, .1), x = MIRROR.x + Math.cos(a) * MIRROR.rx * rr(1.0, 1.12), z = MIRROR.z + Math.sin(a) * MIRROR.rz * rr(1.0, 1.12), s = rr(.4, 1.5); if (x < MIRROR.x - 20 && rnd() < .7) continue; b.put(bg[i % 4], smat, { x, y: groundY(x, z) - s * .25, z }, new THREE.Euler(0, rnd() * TAU, 0), { x: s * 1.3, y: s * .8, z: s }); blockers.push({ x, z, r: s }); }
+  for (let i = 0; i < 17; i++) {
+    const a = i * 2.4, r = 3 + Math.sqrt(i / 17) * (TOWERS.r - 3), x = TOWERS.x + Math.cos(a) * r, z = TOWERS.z + Math.sin(a) * r; if (pathD(x, z) < 2) continue; const H = i % 5 === 0 ? 3.4 : rr(1, 2.3); let y = groundY(x, z) - .15, w = H * .34;
+    const n = Math.round(H / .3); for (let k = 0; k < n; k++) { const h = H / n * rr(.85, 1.25); b.put(bg[(i + k) % 4], smat, { x: x + rr(-.07, .07) * w, y, z: z + rr(-.07, .07) * w }, new THREE.Euler(0, rnd() * TAU, 0), { x: w * rr(.9, 1.1), y: h * .78, z: w * rr(.85, 1.1) }); y += h * .78; w *= .87; }
+    blockers.push({ x, z, r: H * .36 });
+  }
   return smat;
 }
 /** 괴석: a tall rock worn through with holes, like a scholar's stone */
@@ -363,7 +431,7 @@ function buildMist(scene: THREE.Scene) {
       uniforms: { uMap: { value: t }, uOp: { value: op }, uCol: { value: new THREE.Color(1, 1, 1) }, uOff: { value: new THREE.Vector2() } }, transparent: true, depthWrite: false,
       vertexShader: 'varying vec2 vUv; varying float vD; varying vec2 vW; void main(){ vUv = uv; vW = (modelMatrix * vec4(position, 1.)).xz; vec4 mv = modelViewMatrix * vec4(position, 1.); vD = -mv.z; gl_Position = projectionMatrix * mv; }',
       // the bands stay over the highland: out beyond the cliffs they would slice the far peaks into stripes
-      fragmentShader: 'uniform sampler2D uMap; uniform float uOp; uniform vec3 uCol; uniform vec2 uOff; varying vec2 vUv; varying float vD; varying vec2 vW; void main(){ vec4 t = texture2D(uMap, vUv * vec2(3., 9.) + uOff); float a = t.a * uOp * smoothstep(18., 70., vD) * (1. - smoothstep(110., 165., length(vW))); if (a < .004) discard; gl_FragColor = vec4(uCol, a); }',
+      fragmentShader: 'uniform sampler2D uMap; uniform float uOp; uniform vec3 uCol; uniform vec2 uOff; varying vec2 vUv; varying float vD; varying vec2 vW; void main(){ float a = uOp * smoothstep(18., 70., vD) * (1. - smoothstep(140., 235., length(vW))); if (a < .004) discard; a *= texture2D(uMap, vUv * vec2(3., 9.) + uOff).a; if (a < .004) discard; gl_FragColor = vec4(uCol, a); }',
     });
     const m = new THREE.Mesh(new THREE.PlaneGeometry(WORLD * 2.4, WORLD * 2.4), mat);
     m.rotation.x = -Math.PI / 2; m.position.y = h; m.renderOrder = 5; m.userData.base = op; scene.add(m); layers.push(m);
@@ -378,16 +446,26 @@ export function buildWorld(scene: THREE.Scene) {
   const smat = buildPeaks(b);
   holeyRock(b, snowy(lam({ map: tex(stoneArt(160)) })));
   const fall = buildFall(scene);
-  const wood = lam({ map: tex(woodArt('#5c3b27')) }), dark = lam({ color: 0x3a2a22 });
-  buildBridge(b, lam({ map: tex(woodArt('#7a5638')) }), dark);
+  const wood = lam({ map: tex(woodArt('#5c3b27')) }), dark = lam({ color: 0x3a2a22 }), planks = lam({ map: tex(woodArt('#7a5638')) });
+  buildBridge(b, planks, dark);
   buildFord(b, smat);
   const roofM = snowy(lam({ map: tex(tileArt(), true), side: THREE.DoubleSide, emissive: 0x2c2a2a }), 1.2), band = lam({ map: tex(bandArt(), true) }), floor = lam({ map: tex(woodArt('#8a6446')) });
   (band.map as THREE.Texture).repeat.set(3, 1);
   for (const p of PAVS) buildPavilion(b, wood, smat, roofM, band, floor, p);
   buildHut(b, wood, smat);
-  b.build(scene);
+  const built = b.build(scene, false);
   const clouds = buildClouds(scene);
   const mist = buildMist(scene);
+  // later, while one is already looking: what these throw on the ground, and how they stand in the water
+  grow((function* () {
+    for (const [m, mesh] of built) { if (peakMats.includes(m)) continue; castSolid(mesh.geometry); yield; }
+    const r = new Batch(), c = (hex: number) => new THREE.MeshBasicMaterial({ color: hex }), W = c(0x4a2f20), S = c(0x8f8a82), R = c(0x4b4d52), B = c(0x3a6a62), F = c(0x6a4a34), P = c(0x8c857b);
+    for (const p of [PAVS[3], PAVS[OLD_PAVS + 2]]) { const k = blockers.length; buildPavilion(r, W, S, R, B, F, p); blockers.length = k; } yield;
+    buildBridge(r, F, W); yield;
+    for (const k of lakeRocks) r.put(k.g, P, k.at, new THREE.Euler(0, k.turn, 0)); yield;
+    const gs: THREE.BufferGeometry[] = []; for (const [m, parts] of r.parts) for (const g of parts) { const n = g.attributes.position.count, a = new Float32Array(n * 3), k = (m as THREE.MeshBasicMaterial).color; for (let i = 0; i < n; i++) k.toArray(a, i * 3); g.setAttribute('color', new THREE.BufferAttribute(a, 3)); g.deleteAttribute('uv'); gs.push(g); } yield;
+    const m = new THREE.Mesh(mergeGeometries(gs), mirrorSolidMat()); m.frustumCulled = false; m.renderOrder = 3; scene.add(still(m));
+  })());
   return { ground, water, fall, mist, clouds };
 }
 export type World = ReturnType<typeof buildWorld>;

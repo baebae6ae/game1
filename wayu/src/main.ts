@@ -19,12 +19,14 @@ import { buildFx } from './fx';
 import { buildFood } from './food';
 import { buildPost } from './post';
 import { pickPoem } from './poems';
-import { U, tex } from './mats';
+import { U, tex, mirrorU } from './mats';
 import { initAudio, ambience, sfx, setSound, setMusic, setZither, setVolume, soundOn, musicIsOn } from './audio';
 import { glowArt } from './paint';
-import { floorY, walkable, edgeR, rx, rw, POOL, PAVS, SPOT, GROVE, HUT, LAKE, MEADOW, FLOWER, FIELD, BRIDGE, FORD, WATER_Y } from './terrain';
+import { floorY, walkable, edgeR, rx, rw, POOL, PAVS, OLD_PAVS, SILVER, TEA, MIRROR, TOWERS, mirrorE, SPOT, GROVE, HUT, LAKE, MEADOW, FLOWER, FIELD, BRIDGE, FORD, WATER_Y } from './terrain';
 import { Season } from './paint';
 import { openingNow, Opening } from './opening';
+import { buildLight } from './light';
+import { growTick, growAll, growing } from './grow';
 import { $, clamp, damp, angDiff, smooth, setTextureScale } from './util';
 
 // ------------------------------------------------------------ renderer and scene
@@ -35,7 +37,6 @@ const coarse = matchMedia('(pointer:coarse)').matches;
 type Quality = 'saver' | 'high';
 let quality: Quality = (() => { try { const q = JSON.parse(localStorage.getItem('wayu.v2') || '{}').quality; if (q === 'saver' || q === 'high') return q; } catch { /* nothing saved */ } return coarse ? 'saver' : 'high'; })();
 const renderer = new THREE.WebGLRenderer({ canvas: cv, antialias: false, powerPreference: quality === 'saver' ? 'low-power' : 'high-performance' });
-renderer.shadowMap.enabled = quality === 'high'; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 const scene = new THREE.Scene();
 const camera = new THREE.PerspectiveCamera(48, 16 / 9, .1, 2400);
 const post = buildPost(renderer, quality === 'saver' ? 2 : 4);
@@ -43,7 +44,7 @@ const post = buildPost(renderer, quality === 'saver' ? 2 : 4);
 setTextureScale(quality === 'saver' ? .5 : .75);
 U.a2c = quality === 'high';   // battery-saving mode draws with 2 samples: leaf and grass edges cut cleanly instead of breaking into dots
 const sky = buildSky(scene);
-if (coarse) sky.dir.shadow.mapSize.set(1024, 1024);
+const light = buildLight(renderer, scene, quality === 'high');
 const world = buildWorld(scene);
 const flora = buildFlora(scene, quality === 'saver' ? .6 : 1);
 // how this walker looks to others: picked once and kept
@@ -285,7 +286,7 @@ function syncPanel() {
 }
 function togglePanel() { const p = $('#timePanel'); p.hidden = !p.hidden; if (!p.hidden) { syncPanel(); panelAd('adSet'); } }
 function toggleSound() { setSound(!soundOn()); save.sound = soundOn(); store(); $('#soundBtn').setAttribute('aria-pressed', String(soundOn())); }
-function setSeason(s: Season) { season = s; flora.setSeason(s); world.ground.paint(s); food.setSeason(s); store(); syncPanel(); }
+function setSeason(s: Season) { season = lastSeason = s; flora.setSeason(s); world.ground.paint(s); food.setSeason(s); store(); syncPanel(); }
 function setWeather(w: Weather) { weather = w; store(); syncPanel(); }
 $('#timePanel').addEventListener('click', e => {
   const b = (e.target as HTMLElement).closest('button'); if (!b) return;
@@ -472,7 +473,7 @@ function use() { if (screen === 'walk' && act) act.run(); }
 
 // ------------------------------------------------------------ places
 const PLACES: { name: string; x: number; z: number; r: number }[] = [
-  ...PAVS.map(p => ({ name: p.name, x: p.x, z: p.z, r: 7 })),
+  ...PAVS.slice(0, OLD_PAVS).map(p => ({ name: p.name, x: p.x, z: p.z, r: 7 })),
   { name: '폭포', x: POOL.x, z: POOL.z + 4, r: 16 },
   { name: '대숲', x: GROVE.x, z: GROVE.z, r: GROVE.r },
   { name: '사슴 풀밭', x: MEADOW.x, z: MEADOW.z, r: 14 },
@@ -483,17 +484,23 @@ const PLACES: { name: string; x: number; z: number; r: number }[] = [
   { name: '나무다리', x: rx(BRIDGE.z), z: BRIDGE.z, r: 8 },
   { name: '징검다리', x: rx(FORD.z), z: FORD.z, r: 7 },
   { name: '천년송', x: SPOT.pine.x, z: SPOT.pine.z, r: 10 },
+  // (known to the server by number, 24 at most: new places only ever go at the end)
+  ...PAVS.slice(OLD_PAVS).map(p => ({ name: p.name, x: p.x, z: p.z, r: 7 })),
+  { name: '억새밭', x: SILVER.x, z: SILVER.z, r: SILVER.r * .9 },
+  { name: '차밭', x: TEA.x, z: TEA.z, r: TEA.r * .95 },
+  { name: '거울못', x: MIRROR.x, z: MIRROR.z, r: 34 },
 ];
 function placeAt(p: THREE.Vector3) {
   const pl = PLACES.find(q => Math.hypot(p.x - q.x, p.z - q.z) < q.r); if (pl) return pl;
   if (Math.hypot(p.x, p.z) > edgeR(Math.atan2(p.z, p.x)) - 14) return { name: '구름 바다', x: 0, z: 0, r: 0 };
+  if (Math.hypot(p.x - TOWERS.x, p.z - TOWERS.z) < TOWERS.r + 4) return { name: '돌탑', x: TOWERS.x, z: TOWERS.z, r: TOWERS.r };
   return null;
 }
 
 // ------------------------------------------------------------ main loop
 const clock = new THREE.Clock(), v3 = new THREE.Vector3(), camPos = new THREE.Vector3(), headV = new THREE.Vector3();
 let isDark = false, lastSeason: Season | null = null, gust = 0;
-const WHITE = new THREE.Color(1, 1, 1);
+const WHITE = new THREE.Color(1, 1, 1), WASH = new THREE.Color(0x9dbfc0); const feet: { x: number; y: number; z: number; h: number; w: number }[] = [];
 /** One frame. Each part is guarded on its own, so a fault in one (sound, the network, an animal) can never stop the
  *  walker or freeze the picture: the rest of the frame still runs and the scene is always drawn. */
 let faults = 0;
@@ -600,8 +607,12 @@ function tick() {
   U.snow.value = damp(U.snow.value, season === 'winter' ? .9 : weather === 'snow' ? .7 : 0, .3, dt);
   sky.update(hour, weather, p, camera.position, dt);
   flora.setTint(sky.st.tint);
+  // the land is finished as one goes: what is near first, a little in each frame
+  { const save = quality === 'saver', q = screen === 'title' && !opening ? camera.position : p; world.ground.follow(q.x, q.z, 24, save ? 150 : 260); flora.follow(p.x, p.z); growTick(tickCount < 4 ? 0 : dt > .05 ? 1.5 : save ? 3 : 4); }
+  light.update(dt, sky.st.to, sky.st.lit, sky.st.warm, nightK, p);
+  feet.length = 0; if (walker.s.mode !== 'boat') feet.push({ x: p.x, y: p.y, z: p.z, h: FIG.tag - walker.s.sitK * .45, w: .95 }); for (const o of net.positions()) feet.push({ x: o.x, y: o.y, z: o.z, h: FIG.tag, w: .95 }); life.standing(feet); light.feet(feet, camera.position);
   const L = sky.st.light;
-  const wu = world.water.uniforms; wu.uLight.value = .35 + L * .7; wu.uSky.value.copy(sky.st.fog);
+  const wu = world.water.uniforms; wu.uLight.value = .35 + L * .7; wu.uSky.value.copy(sky.st.fog); sky.reflect(renderer, tNow); wu.uPan.value = sky.mirror; wu.uGlow.value.copy(sky.glow); wu.uSun.value.copy(sky.st.to).setY(sky.st.to.y * .35).normalize(); mirrorU.uTint.value.copy(sky.st.tint); mirrorU.uWash.value.copy(sky.hor).lerp(WASH, .45).multiplyScalar(.35 + L * .6); mirrorU.uFogR.value.set(sky.fog.near, sky.fog.far);
   (world.fall.uniforms.uLight as any).value = .45 + L * .6;
   const dawn = smooth(4, 5.5, hour) * (1 - smooth(7.5, 9.5, hour));
   world.mist.forEach((m, i) => { const u = (m.material as THREE.ShaderMaterial).uniforms; u.uOp.value = m.userData.base * clamp(sky.st.mist + dawn * .9 - i * .1, 0, 1.6) * .7; u.uCol.value.copy(sky.st.fog).lerp(WHITE, .35 * (1 - nightK)); u.uOff.value.set(tNow * .006 * (i + 1), tNow * .004); });
@@ -640,9 +651,10 @@ function tick() {
   // ---- sound follows the place
   const rd = Math.abs(p.x - rx(p.z)) - rw(p.z), riverK = p.z < 60 && p.z > -95 ? clamp(1 - rd / 26, 0, 1) : 0;
   const lakeK = clamp(1 - (Math.hypot((p.x - LAKE.x) / LAKE.rx, (p.z - LAKE.z) / LAKE.rz) - 1) * 2.5, 0, .35);
+  const pondK = clamp(1 - (mirrorE(p.x, p.z) - 1) * 2.5, 0, .22);
   const fallK = Math.pow(clamp(1 - Math.hypot(p.x - POOL.x, p.z - POOL.z) / 70, 0, 1), 1.6);
   const edgeK = smooth(-40, -5, Math.hypot(p.x, p.z) - edgeR(Math.atan2(p.z, p.x)));
-  guard(() => ambience({ wind: clamp(U.wind.value + edgeK * .5, 0, 1.4), river: Math.max(riverK, lakeK), fall: fallK, rain: weather === 'rain' ? 1 : 0, night: nightK,
+  guard(() => ambience({ wind: clamp(U.wind.value + edgeK * .5, 0, 1.4), river: Math.max(riverK, lakeK, pondK), fall: fallK, rain: weather === 'rain' ? 1 : 0, night: nightK,
     birds: (1 - nightK) * (weather === 'rain' ? .1 : weather === 'snow' ? .2 : 1) * (season === 'winter' ? .35 : 1) * smooth(4.8, 6, hour),
     insects: nightK * (season === 'summer' ? 1 : season === 'autumn' ? .9 : season === 'spring' ? .35 : 0) * (weather === 'rain' ? .2 : 1) }));
 
@@ -1227,6 +1239,7 @@ if (invite) {
   else homeSpot();
   cam.tYaw = cam.yaw = walker.s.yaw + Math.PI;
 } else openOn(openingNow());
+world.ground.around(walker.s.pos.x, walker.s.pos.z, 36, quality === 'saver' ? 150 : 260);
 camera.position.set(0, 60, 160); syncPanel();
 $('#soundBtn').setAttribute('aria-pressed', String(save.sound));
 requestAnimationFrame(frame);
@@ -1235,16 +1248,15 @@ titleAds();
 // ------------------------------------------------------------ quality
 function setQuality(q: Quality) {
   quality = q; save.quality = q; store();
-  renderer.shadowMap.enabled = q === 'high'; sky.dir.castShadow = q === 'high';
   U.a2c = q === 'high';
   scene.traverse(o => { const mm = (o as THREE.Mesh).material as THREE.Material | THREE.Material[] | undefined; if (mm) (Array.isArray(mm) ? mm : [mm]).forEach(x => { if ((x as any).alphaToCoverage !== undefined && x.alphaTest > 0) (x as any).alphaToCoverage = U.a2c; x.needsUpdate = true; }); });
   post.setSamples(q === 'saver' ? 2 : 4);
   U.cullSmall.value = q === 'saver' ? 60 : 170;
   resize(); syncPanel();
 }
-sky.dir.castShadow = quality === 'high'; U.cullSmall.value = quality === 'saver' ? 60 : 170;
+U.cullSmall.value = quality === 'saver' ? 60 : 170;
 
 // a handle for scripted checks during development only
 if (import.meta.env.DEV) (window as any).__wayu = { traces3d, shades, refreshShades, goToShade, PLACES, trMap, notice, openTrace, renderer, walker, cam, life, food, setSeason, setWeather, setHour: (h: number) => { hour = h; }, setFlow: (f: number) => { flow = f; }, pastime, floorY, pavs: PAVS, beginQuiz, save, types: TYPES, sceneLine,
   preview: (id: number) => { previewShot = true; if (id >= 0) showTypeScene(TYPES[id]); go(id >= 0 ? 'result' : 'title'); app.classList.add('previewShot'); },
-  lineup: (from = 0, n = 6) => { const p = walker.s.pos; for (let i = from; i < from + n; i++) { const f = figure({ robe: 0, sash: 0, ty: i }); const k = i - from; f.root.position.set(p.x + (k - (n - 1) / 2) * 1.25, floorY(p.x, p.z), p.z - 3.2); f.root.rotation.y = .35; scene.add(f.root); } }, use, store, blockers, scene, beacons, net, setQuality, post, camera };
+  lineup: (from = 0, n = 6) => { const p = walker.s.pos; for (let i = from; i < from + n; i++) { const f = figure({ robe: 0, sash: 0, ty: i }); const k = i - from; f.root.position.set(p.x + (k - (n - 1) / 2) * 1.25, floorY(p.x, p.z), p.z - 3.2); f.root.rotation.y = .35; scene.add(f.root); } }, use, store, blockers, growAll, growing, light, world, scene, beacons, net, setQuality, post, camera };

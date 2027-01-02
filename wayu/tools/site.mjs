@@ -38,8 +38,8 @@ function midAd(body) {
 
 // ---- the game's own data (types, compatibility, poems), bundled for node
 const tmp = new URL('./.data.mjs', import.meta.url).pathname;
-buildSync({ stdin: { contents: "export * from '../src/types.ts'; export { SIJO } from '../src/poems.ts'; export { PAVS, PATHS, SPOT, BRIDGE, GROVE, HUT, FIELD, LAKE, KNOLL, HILL, FLOWER, rx, edgeR } from '../src/terrain.ts';", resolveDir: new URL('.', import.meta.url).pathname, loader: 'ts' }, bundle: true, format: 'esm', platform: 'node', outfile: tmp, logLevel: 'error' });
-const { TYPES, SLUGS, TRACE_KINDS, compat, bestWith, farFrom, SEASON_K, WEATHER_K, hourK, SIJO, PAVS, PATHS, SPOT, BRIDGE, GROVE, HUT, FIELD, LAKE, KNOLL, HILL, FLOWER, rx, edgeR } = await import(tmp + '?' + Date.now());
+buildSync({ stdin: { contents: "export * from '../src/types.ts'; export { SIJO } from '../src/poems.ts'; export { PAVS, PATHS, SPOT, BRIDGE, GROVE, HUT, FIELD, LAKE, KNOLL, HILL, FLOWER, SILVER, TEA, MOON, TOWERS, MIRROR, rx, edgeR } from '../src/terrain.ts';", resolveDir: new URL('.', import.meta.url).pathname, loader: 'ts' }, bundle: true, format: 'esm', platform: 'node', outfile: tmp, logLevel: 'error' });
+const { TYPES, SLUGS, TRACE_KINDS, compat, bestWith, farFrom, SEASON_K, WEATHER_K, hourK, SIJO, PAVS, PATHS, SPOT, BRIDGE, GROVE, HUT, FIELD, LAKE, KNOLL, HILL, FLOWER, SILVER, TEA, MOON, TOWERS, MIRROR, rx, edgeR } = await import(tmp + '?' + Date.now());
 rmSync(tmp);
 
 const esc = s => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
@@ -51,7 +51,7 @@ const pages = [];   // for the sitemap
 
 // ---- what to read next, at the foot of a page: [title, a line, picture]
 const READ = {
-  '/places/': ['고원 안내', '안내도와 이름 붙은 열세 곳', '/places/bridge.jpg'], '/types/': ['나는 어떻게 쉬는 사람일까', '열두 쉼 유형과 벗과의 궁합', '/home/t3.jpg'], '/types/pairs/': ['쉼 유형 궁합', '둘이 쉬면 생기는 일흔여덟 장면', '/home/scroll.jpg'], '/guide/': ['즐기는 법', '걷고, 앉고, 벗을 부르는 법', '/places/ferry.jpg'],
+  '/places/': ['고원 안내', '안내도와 이름 붙은 열여덟 곳', '/places/bridge.jpg'], '/types/': ['나는 어떻게 쉬는 사람일까', '열두 쉼 유형과 벗과의 궁합', '/home/t3.jpg'], '/types/pairs/': ['쉼 유형 궁합', '둘이 쉬면 생기는 일흔여덟 장면', '/home/scroll.jpg'], '/guide/': ['즐기는 법', '걷고, 앉고, 벗을 부르는 법', '/places/ferry.jpg'],
   '/sijo/spring/': ['봄의 시조', '꽃과 달, 새벽 종달새', '/home/spring.jpg'], '/sijo/summer/': ['여름의 시조', '초당의 한가로움과 맑은 물', '/home/summer.jpg'], '/sijo/autumn/': ['가을의 시조', '빈 배와 달빛', '/home/autumn.jpg'], '/sijo/winter/': ['겨울의 시조', '눈 속의 소나무', '/home/winter.jpg'], '/sijo/any/': ['사철의 시조', '어느 계절에나 어울리는 노래', '/places/pine.jpg'],
   '/story/wayu/': ['누워서 노니는 산수', '와유라는 이름의 유래', '/places/north.jpg'], '/story/sansuhwa/': ['산수화를 보는 법', '천천히 걸어 들어가는 그림', '/places/falls.jpg'], '/story/jeongja/': ['정자에 앉아 노는 법', '시와 차, 거문고', '/places/lakeside.jpg'], '/story/meokgeori/': ['길에서 만나는 먹거리', '화전부터 군밤까지', '/places/field.jpg'], '/story/notes/': ['와유를 만들며', '목표도 점수도 없는 까닭', '/places/hut.jpg'],
 };
@@ -175,7 +175,7 @@ TYPES.forEach((t, i) => {
   page(typePath(t), `${e.title} · ${t.name} · 와유`, `${e.lead} ${t.name}: ${t.no}, ${t.but}.`, `
 <h1>${esc(t.name)} <span class="seal">${t.seal}</span></h1>
 <p class="lead">${esc(t.no)}, <b>${esc(t.but)}</b></p>
-<figure class="hero"><img src="/og/t${i}.jpg?v=7" alt="${esc(t.name)}이 그린 산수화" width="1200" height="630"></figure>
+<figure class="hero"><img src="/og/t${i}.jpg?v=8" alt="${esc(t.name)}이 그린 산수화" width="1200" height="630"></figure>
 <p class="poem">“${esc(t.said)}”</p>
 <p>${esc(t.desc)}</p>
 <p>${esc(TYPE_MORE[i].day)}</p>
@@ -218,7 +218,7 @@ b.forEach(function(x){x.onclick=function(){set(x.dataset.t);history.replaceState
 
 // ---- 고원 안내: a map drawn from the game's own terrain, and every named place with a picture taken there
 {
-  const at = { bridge: { x: rx(BRIDGE.z), z: BRIDGE.z }, ferry: SPOT.boat, grove: GROVE, hut: HUT, pine: SPOT.pine, field: FIELD };
+  const at = { bridge: { x: rx(BRIDGE.z), z: BRIDGE.z }, ferry: SPOT.boat, grove: GROVE, hut: HUT, pine: SPOT.pine, field: FIELD, towers: TOWERS };
   for (const p of PLACES) Object.assign(p, at[p.id] ? { x: at[p.id].x, z: at[p.id].z } : (({ x, z }) => ({ x, z }))(PAVS.find(q => q.name === p.name)));
   // walking time from where a new walker stands: the shortest way along the footpaths, at walking speed (2.1 a second)
   const pts = PATHS.flat(), key = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]), edges = [];
@@ -229,18 +229,18 @@ b.forEach(function(x){x.onclick=function(){set(x.dataset.t);history.replaceState
   const walk = p => { const d = Math.min(key([12, 44], [p.x, p.z]) < 25 ? key([12, 44], [p.x, p.z]) : 1e9, ...pts.map(q => (dist.get(id(q)) ?? 1e9) + key(q, [p.x, p.z]))), s = d / 2.1; return s < 45 ? '걸어서 1분 안쪽' : `걸어서 ${Math.round(s / 60) || 1}분쯤`; };
   const f = v => v.toFixed(1), land = Array.from({ length: 120 }, (_, i) => { const a = i / 120 * Math.PI * 2, r = edgeR(a); return `${f(Math.cos(a) * r)},${f(Math.sin(a) * r)}`; }).join(' ');
   const river = Array.from({ length: 31 }, (_, i) => { const z = -88 + i * 5; return `${f(rx(z))},${f(z)}`; }).join(' ');
-  const LABEL = { pine: [0, 17, 'middle'], ferry: [2, 17, 'middle'], lakeside: [-8, 4, 'end'], grove: [-8, 4, 'end'], bridge: [9, 4, 'start'], hut: [0, 17, 'middle'], east: [0, 17, 'middle'] };   // where a name sits when above its dot is taken
-  const map = `<svg class="map" viewBox="-190 -190 380 380" role="img" aria-label="와유 고원 안내도: 북쪽에 폭포와 천년송, 가운데 개울과 나무다리, 남쪽에 호수가 있어요">
+  const LABEL = { pine: [0, 17, 'middle'], ferry: [2, 17, 'middle'], lakeside: [-8, 4, 'end'], grove: [-8, 4, 'end'], bridge: [9, 4, 'start'], hut: [0, 17, 'middle'], east: [0, 17, 'middle'], towers: [0, 17, 'middle'], mirror: [-9, 4, 'end'], silver: [0, 17, 'middle'] };   // where a name sits when above its dot is taken
+  const map = `<svg class="map" viewBox="-262 -262 524 524" role="img" aria-label="와유 고원 안내도: 북쪽에 폭포와 천년송, 가운데 개울과 나무다리, 남쪽에 호수와 억새 언덕, 서쪽에 차밭, 북동쪽에 거울못이 있어요">
 <polygon points="${land}" fill="#f3ecdc" stroke="#1b1820" stroke-width="2.5" stroke-linejoin="round"/>
-<circle cx="${KNOLL.x}" cy="${KNOLL.z}" r="24" fill="#cfc7b4"/><circle cx="${HILL.x}" cy="${HILL.z}" r="28" fill="#e2dac6"/><circle cx="${FLOWER.x}" cy="${FLOWER.z}" r="30" fill="#edd3d4"/><circle cx="${FIELD.x}" cy="${FIELD.z}" r="26" fill="#ece3b8"/><circle cx="${GROVE.x}" cy="${GROVE.z}" r="15" fill="#a9bd9c"/>
-<polyline points="${river}" fill="none" stroke="#a3b3b8" stroke-width="7" stroke-linecap="round"/><ellipse cx="${LAKE.x}" cy="${LAKE.z}" rx="${LAKE.rx}" ry="${LAKE.rz}" fill="#a3b3b8"/>
+<circle cx="${KNOLL.x}" cy="${KNOLL.z}" r="24" fill="#cfc7b4"/><circle cx="${HILL.x}" cy="${HILL.z}" r="28" fill="#e2dac6"/><circle cx="${FLOWER.x}" cy="${FLOWER.z}" r="30" fill="#edd3d4"/><circle cx="${FIELD.x}" cy="${FIELD.z}" r="26" fill="#ece3b8"/><circle cx="${GROVE.x}" cy="${GROVE.z}" r="15" fill="#a9bd9c"/><circle cx="${SILVER.x}" cy="${SILVER.z}" r="34" fill="#ece4cf"/><circle cx="${TEA.x}" cy="${TEA.z}" r="30" fill="#b9c9a4"/><circle cx="${MOON.x}" cy="${MOON.z}" r="30" fill="#e2dac6"/><circle cx="${TOWERS.x}" cy="${TOWERS.z}" r="14" fill="#d8d0bd"/>
+<polyline points="${river}" fill="none" stroke="#a3b3b8" stroke-width="7" stroke-linecap="round"/><ellipse cx="${LAKE.x}" cy="${LAKE.z}" rx="${LAKE.rx}" ry="${LAKE.rz}" fill="#a3b3b8"/><ellipse cx="${MIRROR.x}" cy="${MIRROR.z}" rx="${MIRROR.rx}" ry="${MIRROR.rz}" fill="#a3b3b8"/>
 ${PATHS.map(l => `<polyline points="${l.map(([x, z]) => f(x) + ',' + f(z)).join(' ')}" fill="none" stroke="#8a7f70" stroke-width="1.6" stroke-dasharray="4 4"/>`).join('')}
-${PLACES.map(p => { const [dx, dy, anchor] = LABEL[p.id] || [0, -8, 'middle'], x = Math.max(-150, Math.min(150, p.x)) + dx; return `<a href="#${p.id}"><circle cx="${f(p.x)}" cy="${f(p.z)}" r="4.5" fill="#b3262b"/><text x="${f(x)}" y="${f(p.z + dy)}" text-anchor="${anchor}">${esc(p.name)}</text></a>`; }).join('')}
-<circle cx="12" cy="44" r="4" fill="#1b1820"/><text x="19" y="42" class="s">호숫가 길</text><text x="0" y="-174" text-anchor="middle" class="s">북</text>
+${PLACES.map(p => { const [dx, dy, anchor] = LABEL[p.id] || [0, -8, 'middle'], x = Math.max(-215, Math.min(215, p.x)) + dx; return `<a href="#${p.id}"><circle cx="${f(p.x)}" cy="${f(p.z)}" r="4.5" fill="#b3262b"/><text x="${f(x)}" y="${f(p.z + dy)}" text-anchor="${anchor}">${esc(p.name)}</text></a>`; }).join('')}
+<circle cx="12" cy="44" r="4" fill="#1b1820"/><text x="19" y="42" class="s">호숫가 길</text><text x="0" y="-246" text-anchor="middle" class="s">북</text>
 </svg>`;
-  page('/places/', '와유 고원 안내 · 안내도와 열세 곳', '와유 고원의 안내도와, 일곱 정자를 비롯한 열세 곳을 실제 화면과 함께 소개해요. 가는 길과 걸리는 시간, 어울리는 계절과 시각까지.', `
+  page('/places/', '와유 고원 안내 · 안내도와 열여덟 곳', '와유 고원의 안내도와, 열한 정자를 비롯한 열여덟 곳을 실제 화면과 함께 소개해요. 가는 길과 걸리는 시간, 어울리는 계절과 시각까지.', `
 <h1>고원 안내</h1>
-<p class="lead">와유의 고원에는 이름 붙은 곳이 열세 곳 있어요. 어디에 있는지, 언제 가면 좋은지 그림과 함께 적어 두었어요.</p>
+<p class="lead">와유의 고원에는 이름 붙은 곳이 열여덟 곳 있어요. 어디에 있는지, 언제 가면 좋은지 그림과 함께 적어 두었어요.</p>
 <p>꼭 다 돌아볼 필요는 없어요. 마음에 드는 그림을 하나 골라 그곳까지만 걸어 보세요. 걸리는 시간은 호숫가 길에서 뛰지 않고 길을 따라 걸었을 때예요. 그림은 모두 와유 안에서 찍었고, 그림 아래 적힌 계절과 시각으로 맞추면 같은 풍경을 볼 수 있어요.</p>
 <figure class="hero">${map}<figcaption>고원 안내도. 점선은 길이에요. 이름을 누르면 설명으로 가요.</figcaption></figure>
 ${PLACES.map(p => `<section id="${p.id}"><h2>${esc(p.name)}</h2>
@@ -329,7 +329,7 @@ page('/about/', '와유 소개 · 누워서 노니는 산수', '와유는 수묵
 <p>점수도 목표도 없어요. 걷다가 마음에 드는 정자에 앉아 차를 마시고, 옛 시조 한 수를 읽고, 길가에서 계절 먹거리를 주워 먹고, 다시 걸으면 돼요. 언제 열어도 그 시간에 어울리는 풍경에서 시작해요. 아침에는 해돋이, 밤에는 달이 떠 있어요.</p>
 <a class="go" href="/">그림 속으로</a>
 <h2>거닐 곳</h2>
-<p>사방이 트인 고원 가장자리 벼랑에 서면 발아래로 구름바다가 깔리고, 구름 위로 먼 봉우리들이 겹겹이 솟아 있어요. 바위 언덕에서 떨어지는 폭포, 개울과 나무다리, 징검다리, 연꽃 피는 호수와 나룻배, 대숲과 천년송, 호숫가 초당, 그리고 언덕과 벼랑 끝에 놓인 일곱 채의 정자가 있어요.</p>
+<p>사방이 트인 고원 가장자리 벼랑에 서면 발아래로 구름바다가 깔리고, 구름 위로 먼 봉우리들이 겹겹이 솟아 있어요. 바위 언덕에서 떨어지는 폭포, 개울과 나무다리, 징검다리, 연꽃 피는 호수와 나룻배, 대숲과 천년송, 호숫가 초당, 남쪽의 억새 언덕과 서쪽의 차밭, 소나무가 비치는 거울못, 그리고 언덕과 벼랑 끝에 놓인 열한 채의 정자가 있어요.</p>
 <p>계절마다 풍경이 바뀌어요. 봄에는 진달래와 유채, 벚꽃길이 피고, 여름에는 수국과 메밀꽃, 연꽃과 반딧불이, 가을에는 코스모스와 억새, 단풍이, 겨울에는 눈 덮인 소나무 사이로 붉은 매화가 피어요. 새벽 안개, 한낮, 노을, 달밤, 비와 눈까지 시간과 날씨도 직접 고를 수 있어요.</p>
 <h2>나의 쉼 유형</h2>
 <p>약속이 갑자기 취소됐을 때 드는 마음처럼, 쉬는 날의 여덟 장면으로 나는 어떻게 쉬는 사람인지 알아봐요. 답할 때마다 빈 한지에 산수화가 하나씩 그려지고, 링크를 받은 벗은 그 옆에 자기 그림을 이어 그려 둘의 궁합을 볼 수 있어요. <a href="/types/">열두 유형 모두 보기</a></p>

@@ -38,7 +38,7 @@ export function buildSky(scene: THREE.Scene) {
     fragmentShader: `uniform vec3 uTop, uHor, uSun, uSunC; varying vec3 vD;
       void main(){ float h = max(vD.y, 0.); vec3 c = mix(uHor, uTop, pow(h, .55)); c += uSunC * pow(max(dot(vD, uSun), 0.), 10.) * .35; gl_FragColor = vec4(c, 1.); }`,
   }));
-  sky.renderOrder = -10; scene.add(sky);
+  sky.renderOrder = 10; scene.add(sky);      // after everything solid, so that it is painted only where it shows
   const spr = (c: HTMLCanvasElement, s: number) => { const m = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex(c), fog: false, depthWrite: false, transparent: true })); m.scale.setScalar(s); m.renderOrder = -9; scene.add(m); return m; };
   const sun = spr(sunArt(), 70), moon = spr(moonArt(), 46);
   // stars
@@ -55,8 +55,18 @@ export function buildSky(scene: THREE.Scene) {
   const rings = ([[560, 230, -30, 7, 11, '#3f6c66', '#b8cbbf', .62], [460, 150, -22, 9, 14, '#4b7a70', '#c0d0c2', .42], [370, 95, -14, 11, 18, '#2f5650', '#a9bcb0', .22]] as [number, number, number, number, number, string, string, number][])
     .map(([r, h, y, sd, n, top, bot, haze]) => {
       const t = tex(peaksArt(sd, n, top, bot, false)); t.wrapS = THREE.RepeatWrapping;
-      const m = new THREE.Mesh(new THREE.CylinderGeometry(r, r, h, 64, 1, true), ringMat(t)); m.position.y = y + h / 2; m.rotation.y = sd; m.renderOrder = -9 + (600 - r) / 1000; m.userData.haze = haze; scene.add(m); return m;
+      const m = new THREE.Mesh(new THREE.CylinderGeometry(r, r, h, 64, 1, true), ringMat(t)); m.position.y = y + h / 2; m.rotation.y = sd; m.renderOrder = -9 + (600 - r) / 1000; m.userData.haze = haze; m.userData.ring = [r, h, y, sd]; scene.add(m); return m;
     });
+  const seen = [rings[0], rings[2]];      // the two that the water shows
+  const pano = new THREE.WebGLRenderTarget(512, 64, { depthBuffer: false, type: THREE.HalfFloatType }); pano.texture.wrapS = THREE.RepeatWrapping; let lastPano = -9;
+  const ringU = (i: number) => ({ t: (seen[i].material as THREE.ShaderMaterial).uniforms.uMap, q: { value: new THREE.Vector4().fromArray(seen[i].userData.ring) } });
+  const panoM = new THREE.ShaderMaterial({ depthTest: false, depthWrite: false, uniforms: { uTop: skyU.uTop, uHor: skyU.uHor, uR0: ringU(0).t, uQ0: ringU(0).q, uR1: ringU(1).t, uQ1: ringU(1).q, uFogC: { value: new THREE.Color() }, uRL: { value: new THREE.Vector3(1, .5, .5) } },
+    vertexShader: 'varying vec2 vU; void main(){ vU = uv; gl_Position = vec4(position.xy, 0., 1.); }',
+    fragmentShader: `uniform vec3 uTop, uHor, uFogC, uRL; uniform sampler2D uR0, uR1; uniform vec4 uQ0, uQ1; varying vec2 vU;
+      // a ring; q: how far off, how tall, its foot, how it is turned
+      vec4 ring(sampler2D t, vec4 q, float rise, float haze) { float v = (q.x * rise - q.z) / q.y; vec4 c = texture2D(t, vec2(vU.x - q.w / 6.28318, clamp(v, .002, .998))); return vec4(mix(c.rgb * uRL.x, uFogC, haze), c.a * step(v, 1.)); }
+      void main(){ float y = vU.y * vU.y, rise = y / sqrt(max(1. - y * y, .001)); vec3 c = mix(uHor, uTop, pow(y, .55)); vec4 a = ring(uR0, uQ0, rise, uRL.y), b = ring(uR1, uQ1, rise, uRL.z); c = mix(c, a.rgb, a.a); c = mix(c, b.rgb, b.a); gl_FragColor = vec4(c, 1.); }` });
+  const panoQ = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), panoM), panoS = new THREE.Scene(), panoC = new THREE.Camera(); panoQ.frustumCulled = false; panoS.add(panoQ);
   // and between them, a faint ring of ink-washed hills in the manner of 잔영's painted backdrops
   {
     const t = tex(inkHillsArt(4.2, .75)); t.wrapS = THREE.RepeatWrapping;
@@ -67,11 +77,10 @@ export function buildSky(scene: THREE.Scene) {
   clouds.position.y = 40; clouds.renderOrder = -7; scene.add(clouds);
 
   const hemi = new THREE.HemisphereLight(0xffffff, 0x888070, .9); scene.add(hemi);
-  const dir = new THREE.DirectionalLight(0xffffff, 1.2); dir.castShadow = true;
-  dir.shadow.mapSize.set(2048, 2048); Object.assign(dir.shadow.camera, { left: -45, right: 45, top: 45, bottom: -45, near: 1, far: 260 }); dir.shadow.bias = -.0006; dir.shadow.normalBias = .04;
+  const dir = new THREE.DirectionalLight(0xffffff, 1.2);      // (its shadows: see light.ts)
   scene.add(dir); scene.add(dir.target);
 
-  const st = { night: 0, fog: new THREE.Color(), tint: new THREE.Color(), light: 1, mist: .5, sunUp: 0, hour: 8, weather: 'clear' as Weather };
+  const st = { night: 0, fog: new THREE.Color(), tint: new THREE.Color(), light: 1, mist: .5, sunUp: 0, hour: 8, weather: 'clear' as Weather, /** towards the sun or the moon, and how much things are lit from that side alone */ to: new THREE.Vector3(0, 1, 0), lit: 0, warm: new THREE.Color(1, 1, 1) };
   let wNear = 40, wFar = 330, wGrey = 0, wDim = 1, wMist = .5;
   const sunDir = new THREE.Vector3(), moonDir = new THREE.Vector3();
   const pal = (h: number, key: keyof Pal, out: THREE.Color) => {
@@ -83,6 +92,14 @@ export function buildSky(scene: THREE.Scene) {
   const grey = new THREE.Color(0xb9bcbd);
   return {
     st, sun, dir, fog,
+    /** what the water mirrors: the sky and its rings of peaks, all round, in one small picture (across: the direction; up:
+     *  the square root of how high). Made again twice a second, so the water has only this one picture to look at */
+    mirror: pano.texture, hor: skyU.uHor.value, glow: new THREE.Color(),
+    reflect(r: THREE.WebGLRenderer, t: number) {
+      this.glow.copy(skyU.uSunC.value).multiplyScalar(.55 * (1 - .4 * st.night)); if (t - lastPano < .5 && t >= lastPano) return; lastPano = t;
+      const u = panoM.uniforms, M = (i: number) => (seen[i].material as THREE.ShaderMaterial).uniforms; u.uFogC.value.copy(st.fog); u.uRL.value.set(M(0).uLight.value, M(0).uHaze.value, M(1).uHaze.value);
+      const old = r.getRenderTarget(); r.setRenderTarget(pano); r.render(panoS, panoC); r.setRenderTarget(old);
+    },
     update(hour: number, weather: Weather, focus: THREE.Vector3, cam: THREE.Vector3, dt: number) {
       st.hour = hour; st.weather = weather;
       const W = WEATHER[weather], k = 1 - Math.exp(-dt * 1.2);
@@ -105,7 +122,10 @@ export function buildSky(scene: THREE.Scene) {
       clouds.position.x = cam.x; clouds.position.z = cam.z; clouds.rotation.y += dt * .004; (clouds.material as THREE.MeshBasicMaterial).color.copy(st.fog).lerp(ca.set(0xffffff), .5 * (1 - st.night)); (clouds.material as THREE.MeshBasicMaterial).opacity = .5 + wGrey * .4;
       // lights
       hemi.color.copy(pal(hour, 'sky', ca)); hemi.groundColor.copy(pal(hour, 'gnd', ca)); hemi.intensity = num(hour, 'hemiI') * lerp(1, .85, wGrey);
-      const useSun = st.sunUp > .02; dir.color.copy(pal(hour, 'sun', ca)); dir.intensity = num(hour, 'sunI') * wDim * (useSun ? st.sunUp : .9 * (1 - wGrey));
+      const useSun = st.sunUp > .02; dir.color.copy(pal(hour, 'sun', ca)); const low = 1 - smooth(.15, .6, sunDir.y);
+      // on a clear day the light comes more from one side than from all round, the more so the lower the sun
+      const clear = Math.max(0, 1 - wGrey * 1.9) * (weather === 'mist' ? .35 : 1); hemi.intensity *= 1 - .20 * clear * (1 - st.night); dir.intensity = num(hour, 'sunI') * wDim * (useSun ? st.sunUp : .9 * (1 - wGrey)) * (1 + (useSun ? .30 + .35 * low : 0) * clear);
+      st.to.copy(useSun ? sunDir : moonDir); st.lit = clear * (useSun ? smooth(-.06, .12, sunDir.y) * .80 : .46 * smooth(0, .2, moonDir.y)); st.warm.copy(dir.color); { const m = Math.max(st.warm.r, st.warm.g, st.warm.b, .01); st.warm.multiplyScalar(1 / m); }
       dir.position.copy(focus).addScaledVector(useSun ? sunDir : moonDir, 120); dir.target.position.copy(focus);
       pal(hour, 'tint', st.tint).lerp(g2, wGrey * .3).multiplyScalar(lerp(1, .9, wGrey));
       st.light = (st.tint.r + st.tint.g + st.tint.b) / 3; st.mist = wMist;

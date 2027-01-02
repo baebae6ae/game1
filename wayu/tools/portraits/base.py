@@ -39,6 +39,11 @@ def grid(name, fn, nu, nv, mat=None, close_u=False, close_v=False, sub=0, smooth
     for p in o.data.polygons:
         for li in p.loop_indices:
             vi = o.data.loops[li].vertex_index; uv.data[li].uv = ((vi % nu) / max(1, nu - 1), (vi // nu) / max(1, nv - 1))
+    # the same, measured out in cloth: threads are as thick on a sleeve as on a skirt, and run on across the seam
+    mid = (nv * 2 // 3) * nu; lu = sum((V[mid + i] - V[mid + i + 1]).length for i in range(nu - 1)) / max(1, nu - 1); lv = sum((V[j * nu + nu // 3] - V[(j + 1) * nu + nu // 3]).length for j in range(nv - 1)) / max(1, nv - 1); el = o.data.uv_layers.new(name='ell')
+    for p in o.data.polygons:
+        vs = [o.data.loops[li].vertex_index for li in p.loop_indices]; over = close_u and max(v % nu for v in vs) == nu - 1 and min(v % nu for v in vs) == 0
+        for li, vi in zip(p.loop_indices, vs): el.data[li].uv = ((vi % nu + (nu if over and vi % nu == 0 else 0)) * lu, (vi // nu) * lv)
     return o
 
 
@@ -111,6 +116,21 @@ def link_noise(m, scale, strength, detail=6, distance=.02, stretch=(1, 1, 1), ki
     return m
 
 
+WEAVE = 'ramie'   # what the clothes are cut from: 'ramie' (모시: slubbed threads, crisp) or 'silk' (비단: a sheen, and blossoms woven into it)
+
+
+def blossoms():
+    """the figure in the silk: five-petalled flowers and small dots, in staggered rows"""
+    im = bpy.data.images.get('blossoms')
+    if im: return im
+    n = 256; y, x = np.mgrid[0:n, 0:n] / n; a = np.zeros((n, n), 'f4')
+    for cx, cy, r, turn in ((.25, .25, .135, 0), (.75, .75, .135, .6), (.75, .25, .030, None), (.25, .75, .030, None)):
+        dx, dy = (x - cx + .5) % 1 - .5, (y - cy + .5) % 1 - .5; d = np.hypot(dx, dy); th = np.arctan2(dy, dx)
+        if turn is None: a = np.maximum(a, np.clip((r - d) * 60, 0, 1)); continue
+        edge = r * (.66 + .34 * np.abs(np.cos(2.5 * (th + turn)))); a = np.maximum(a, np.clip((edge - d) * 60, 0, 1) * np.clip((d - r * .20) * 60, 0, 1) * np.clip(.35 + np.abs(np.sin(2.5 * (th + turn))) * 0 + np.abs(np.cos(2.5 * (th + turn))) * 3, 0, 1))
+    im = bpy.data.images.new('blossoms', n, n); im.colorspace_settings.name = 'Non-Color'; im.pixels.foreach_set(np.repeat(a[..., None], 4, 2).astype('f4').ravel()); im.update(); im.pack(); return im
+
+
 def cloth(name, color, hem=None, z0=0, z1=.9, weave=.25, sheen=.35, edge=None):
     """ramie or cotton. hem: the colour it runs into towards the ground, as if ink had been drawn up into it"""
     m = principled(name, color, .82, Sheen_Weight=sheen, Sheen_Roughness=.5); nt = m.node_tree; b = next(n for n in nt.nodes if n.type == 'BSDF_PRINCIPLED'); L = nt.links.new
@@ -127,8 +147,24 @@ def cloth(name, color, hem=None, z0=0, z1=.9, weave=.25, sheen=.35, edge=None):
         mx = nt.nodes.new('ShaderNodeMix'); mx.data_type = 'RGBA'; mx.inputs[6].default_value = rgb(hem); mx.inputs[7].default_value = rgb(color); L(mr.outputs[0], mx.inputs[0]); L(mx.outputs[2], hs.inputs['Color'])
     else: hs.inputs['Color'].default_value = rgb(color)
     L(hs.outputs[0], b.inputs['Base Color'])
-    w = nt.nodes.new('ShaderNodeTexWave'); w.inputs['Scale'].default_value = 60; w.inputs['Distortion'].default_value = 1.5; L(tc.outputs['UV'], w.inputs['Vector']) ; bp = nt.nodes.new('ShaderNodeBump'); bp.inputs['Strength'].default_value = weave * .25; bp.inputs['Distance'].default_value = .006
-    n3 = nt.nodes.new('ShaderNodeTexNoise'); n3.inputs['Scale'].default_value = 130; n3.inputs['Detail'].default_value = 3; L(tc.outputs['Object'], n3.inputs['Vector']); L(n3.outputs[0], bp.inputs['Height']); L(bp.outputs[0], b.inputs['Normal'])
+    # the threads: warp and weft, each a little thicker here and thinner there
+    uv = nt.nodes.new('ShaderNodeUVMap'); uv.uv_map = 'ell'; silk = WEAVE == 'silk'; fine = 118 if silk else 78
+    def threads(su, sv, seed):
+        mp = nt.nodes.new('ShaderNodeMapping'); mp.inputs['Scale'].default_value = (su, sv, 1); mp.inputs['Location'].default_value = (seed, seed * 1.7, 0); n = nt.nodes.new('ShaderNodeTexNoise'); n.inputs['Scale'].default_value = 1; n.inputs['Detail'].default_value = 1.5; L(uv.outputs[0], mp.inputs[0]); L(mp.outputs[0], n.inputs['Vector']); return n.outputs[0]
+    def calc(op, x, y, z=None):
+        k = nt.nodes.new('ShaderNodeMath'); k.operation = op
+        for i, q in enumerate((x, y, z)):
+            if q is None: continue
+            if isinstance(q, (int, float)): k.inputs[i].default_value = q
+            else: L(q, k.inputs[i])
+        return k.outputs[0]
+    th = calc('ADD', threads(fine, 2.6, 3), threads(2.2, fine, 9)); dep = .22 if silk else .62
+    val = calc('MULTIPLY', r1.outputs[0], calc('MULTIPLY_ADD', th, dep, 1 - dep)); bump = th
+    if silk:
+        im = nt.nodes.new('ShaderNodeTexImage'); im.image = blossoms(); mp = nt.nodes.new('ShaderNodeMapping'); mp.inputs['Scale'].default_value = (2.9, 2.9, 1); L(uv.outputs[0], mp.inputs[0]); L(mp.outputs[0], im.inputs[0]); g = nt.nodes.new('ShaderNodeSeparateColor'); L(im.outputs[0], g.inputs[0])
+        val = calc('MULTIPLY', val, calc('MULTIPLY_ADD', g.outputs[0], .27, .92)); L(calc('MULTIPLY_ADD', g.outputs[0], -.16, .66), b.inputs['Roughness']); b.inputs['Sheen Weight'].default_value = .6; b.inputs['Specular IOR Level'].default_value = .5
+    L(val, hs.inputs['Value'])
+    bp = nt.nodes.new('ShaderNodeBump'); bp.inputs['Strength'].default_value = weave * (.5 if silk else 1.3); bp.inputs['Distance'].default_value = .006; L(bump, bp.inputs['Height']); L(bp.outputs[0], b.inputs['Normal'])
     return m
 
 

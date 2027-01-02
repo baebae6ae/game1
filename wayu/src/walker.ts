@@ -64,8 +64,14 @@ export function buildWalker(scene: THREE.Scene, look: Look) {
     boatYaw: Math.PI / 2, boatV: 0, boatTurn: 0,
   };
   const out = { stepped: false, surface: 'earth' as 'earth' | 'wood' | 'water' | 'stone' };
+  // what stands in the way is looked up by where it is (there are thousands of trees), in squares of 8 m
+  const cells = new Map<number, typeof blockers>(); let sorted = 0;
+  function around(x: number, z: number) {
+    for (; sorted < blockers.length; sorted++) { const b = blockers[sorted], r = b.r + 2; for (let j = Math.floor((b.z - r) / 8); j <= Math.floor((b.z + r) / 8); j++) for (let i = Math.floor((b.x - r) / 8); i <= Math.floor((b.x + r) / 8); i++) { const k = j * 1000 + i, c = cells.get(k); if (c) c.push(b); else cells.set(k, [b]); } }
+    return cells.get(Math.floor(z / 8) * 1000 + Math.floor(x / 8)) || [];
+  }
   function resolve(x: number, z: number) {
-    for (let it = 0; it < 2; it++) for (const b of blockers) {
+    for (let it = 0; it < 2; it++) for (const b of around(x, z)) {
       const dx = x - b.x, dz = z - b.z, rr = b.r + .3, d2 = dx * dx + dz * dz;
       if (d2 < rr * rr && d2 > 1e-6) { const d = Math.sqrt(d2), k = (rr - d) / d; x += dx * k; z += dz * k; }
     }

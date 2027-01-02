@@ -5,6 +5,7 @@ import { PAVS } from './terrain';
 import { glowArt, snowArt } from './paint';
 import { tex } from './mats';
 import { damp, smooth } from './util';
+import { asleep } from './grow';
 
 const SMOKE = 22;
 export function buildBeacons(scene: THREE.Scene) {
@@ -14,7 +15,7 @@ export function buildBeacons(scene: THREE.Scene) {
     const g = new THREE.Group(); g.position.set(pv.x, pv.y, pv.z); scene.add(g);
     // the lantern hangs from the roof's centre on a cord
     const lm = lanternM(), lantern = new THREE.Mesh(new THREE.CylinderGeometry(.16, .16, .34, 12), lm); lantern.position.y = 2.35; g.add(lantern);
-    for (const y of [2.16, 2.54]) { const cap = new THREE.Mesh(new THREE.CylinderGeometry(.17, .17, .04, 12), new THREE.MeshLambertMaterial({ color: 0x2f3f6a })); cap.position.y = y; g.add(cap); }
+    const caps: THREE.Mesh[] = []; for (const y of [2.16, 2.54]) { const cap = new THREE.Mesh(new THREE.CylinderGeometry(.17, .17, .04, 12), new THREE.MeshLambertMaterial({ color: 0x2f3f6a })); cap.position.y = y; g.add(cap); caps.push(cap); }
     const cord = new THREE.Mesh(new THREE.CylinderGeometry(.01, .01, .4, 4), new THREE.MeshLambertMaterial({ color: 0x2a2420 })); cord.position.y = 2.72; g.add(cord);
     const glow = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, opacity: 0 }));
     glow.position.y = 2.35; g.add(glow);
@@ -24,8 +25,8 @@ export function buildBeacons(scene: THREE.Scene) {
       const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: puffTex, transparent: true, depthWrite: false, opacity: 0, color: 0xd8d4cc }));
       sp.userData.ph = i / SMOKE; g.add(sp); return sp;
     });
-    for (const o of [lantern, brazier, cord]) o.visible = false;
-    return { pv, g, lantern, lm, glow, brazier, cord, smoke, k: 0 };
+    for (const o of [lantern, brazier, cord, ...caps]) o.visible = false;
+    asleep(g); return { pv, g, caps, lantern, lm, glow, brazier, cord, smoke, k: 0 };
   });
   const dir = new THREE.Vector2();
   return {
@@ -35,8 +36,8 @@ export function buildBeacons(scene: THREE.Scene) {
       for (const b of beacons) {
         const lit = sitters.some(s => Math.hypot(s.x - b.pv.x, s.z - b.pv.z) < b.pv.r + .6);
         b.k = damp(b.k, lit ? 1 : 0, lit ? 1.2 : .35, dt);    // lights up quickly, fades out slowly
-        const on = b.k > .01;
-        b.lantern.visible = b.brazier.visible = b.cord.visible = on;
+        const on = b.k > .01; b.g.visible = on; if (!on) continue;
+        b.lantern.visible = b.brazier.visible = b.cord.visible = on; for (const c of b.caps) c.visible = on;
         b.lm.emissive.setRGB(.75 * b.k, .25 * b.k, .12 * b.k);
         b.lantern.rotation.z = Math.sin(t * 1.3 + b.pv.x) * .05 * (1 + wind);
         const gm = b.glow.material as THREE.SpriteMaterial; gm.opacity = b.k * (.45 + night * .55); b.glow.scale.setScalar((1.2 + night * 5.5) * (.95 + Math.sin(t * 7 + b.pv.z) * .05));

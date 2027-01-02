@@ -4,10 +4,23 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { groundY, WATER_Y, SPOT, MEADOW, LAKE, walkable, isLake } from './terrain';
 import { damp, angDiff, rr, TAU, srand, rnd } from './util';
+import { asleep } from './grow';
 const CUTE = !(typeof location !== 'undefined' && new URLSearchParams(location.search).has('classic'));   // ?classic shows the old tall creatures
 
 const lam = (c: number) => new THREE.MeshLambertMaterial({ color: c });
 function m(g: THREE.BufferGeometry, mat: THREE.Material, p: THREE.Object3D, x = 0, y = 0, z = 0) { const o = new THREE.Mesh(g, mat); o.position.set(x, y, z); o.castShadow = true; p.add(o); return o; }
+
+const coat = new THREE.MeshLambertMaterial({ vertexColors: true });
+/** the parts of an animal that do not move on their own, made one: an animal is a handful of things to draw, not forty */
+function fuse<T extends { root: THREE.Group }>(a: T): T {
+  const own = new Set<unknown>(Object.values(a).flat()), groups: THREE.Object3D[] = []; a.root.traverse(o => { if (!(o instanceof THREE.Mesh)) groups.push(o); });
+  for (const p of groups) {
+    const ms = p.children.filter((o): o is THREE.Mesh<THREE.BufferGeometry, THREE.MeshLambertMaterial> => o instanceof THREE.Mesh && !own.has(o) && !o.children.length && o.material instanceof THREE.MeshLambertMaterial && o.material.side === THREE.FrontSide); if (ms.length < 2) continue;
+    const gs = ms.map(o => { o.updateMatrix(); const g = o.geometry.clone().applyMatrix4(o.matrix), n = g.attributes.position.count, c = new Float32Array(n * 3), k = o.material.color.clone().add(o.material.emissive); for (let i = 0; i < n; i++) k.toArray(c, i * 3); g.deleteAttribute('uv'); g.setAttribute('color', new THREE.BufferAttribute(c, 3)); return g; });
+    for (const o of ms) { p.remove(o); o.geometry.dispose(); o.material.dispose(); } p.add(new THREE.Mesh(mergeGeometries(gs), coat));
+  }
+  return a;
+}
 
 // ------------------------------------------------------------ the round, small versions (with ?cute): plump bodies, short legs, dot eyes
 const dotEyes = (p: THREE.Object3D, x: number, y: number, z: number, r: number, side = false) => {
@@ -153,13 +166,13 @@ function birdMesh(col: number, s: number) {
 type Shy = { root: THREE.Group; home: THREE.Vector3; at: THREE.Vector3; to: THREE.Vector3; yaw: number; state: 'idle' | 'walk' | 'flee' | 'fly' | 'away'; t: number; calm: number };
 
 export function buildLife(scene: THREE.Scene) {
-  const cranes = [0, 1, 2].map(i => { const c = craneMesh(); scene.add(c.root); const h = new THREE.Vector3(SPOT.cranes.x + i * 2.2 - 2, 0, SPOT.cranes.z + (i - 1) * 2.5); h.y = groundY(h.x, h.z); c.root.position.copy(h); return { ...c, s: { root: c.root, home: h.clone(), at: h.clone(), to: h.clone(), yaw: rr(0, TAU), state: 'idle', t: rr(0, 4), calm: 0 } as Shy, flap: 0, h: 0 }; });
-  const deer = [true, false, false].map((stag, i) => { const d = deerMesh(stag); scene.add(d.root); const h = new THREE.Vector3(MEADOW.x + i * 3 - 3, 0, MEADOW.z + (i % 2) * 3); h.y = groundY(h.x, h.z); d.root.position.copy(h); return { ...d, s: { root: d.root, home: h.clone(), at: h.clone(), to: h.clone(), yaw: rr(0, TAU), state: 'idle', t: rr(0, 4), calm: 0 } as Shy, graze: 0, gait: 0 }; });
-  const turtle = turtleMesh(); scene.add(turtle.root); turtle.root.position.set(SPOT.turtle.x, WATER_Y + .5, SPOT.turtle.z); turtle.root.rotation.y = 2.4;
+  const cranes = [0, 1, 2].map(i => { const c = fuse(craneMesh()); scene.add(asleep(c.root)); const h = new THREE.Vector3(SPOT.cranes.x + i * 2.2 - 2, 0, SPOT.cranes.z + (i - 1) * 2.5); h.y = groundY(h.x, h.z); c.root.position.copy(h); return { ...c, s: { root: c.root, home: h.clone(), at: h.clone(), to: h.clone(), yaw: rr(0, TAU), state: 'idle', t: rr(0, 4), calm: 0 } as Shy, flap: 0, h: 0 }; });
+  const deer = [true, false, false].map((stag, i) => { const d = fuse(deerMesh(stag)); scene.add(asleep(d.root)); const h = new THREE.Vector3(MEADOW.x + i * 3 - 3, 0, MEADOW.z + (i % 2) * 3); h.y = groundY(h.x, h.z); d.root.position.copy(h); return { ...d, s: { root: d.root, home: h.clone(), at: h.clone(), to: h.clone(), yaw: rr(0, TAU), state: 'idle', t: rr(0, 4), calm: 0 } as Shy, graze: 0, gait: 0 }; });
+  const turtle = fuse(turtleMesh()); scene.add(asleep(turtle.root)); turtle.root.position.set(SPOT.turtle.x, WATER_Y + .5, SPOT.turtle.z); turtle.root.rotation.y = 2.4;
   srand(4);
-  const carp = [0xd9572e, 0xf0ece0, 0xe08a2e, 0x2a2626, 0xd9572e, 0xf0ece0, 0xc4402a].map(col => { const c = carpMesh(col); scene.add(c.g); return { ...c, a: rnd() * TAU, r: rr(6, 20), sp: rr(.04, .08) * (rnd() < .5 ? -1 : 1), ph: rnd() * TAU, cx: LAKE.x + rr(-8, 8), cz: LAKE.z + rr(-6, 6) }; });
-  const flock = Array.from({ length: 7 }, () => { const b = birdMesh(0x1b1820, .35); scene.add(b.g); b.g.visible = false; return { ...b, off: new THREE.Vector3(rr(-6, 6), rr(-2, 2), rr(-6, 6)), ph: rnd() * TAU }; });
-  const geese = Array.from({ length: 9 }, (_, i) => { const b = birdMesh(0x3a3632, .9); scene.add(b.g); b.g.visible = false; const k = Math.ceil(i / 2) * (i % 2 ? 1 : -1); return { ...b, off: new THREE.Vector3(k * 2.6, 0, -Math.abs(k) * 2.4), ph: i * .7 }; });
+  const carp = [0xd9572e, 0xf0ece0, 0xe08a2e, 0x2a2626, 0xd9572e, 0xf0ece0, 0xc4402a].map(col => { const c = carpMesh(col); scene.add(asleep(c.g)); return { ...c, a: rnd() * TAU, r: rr(6, 20), sp: rr(.04, .08) * (rnd() < .5 ? -1 : 1), ph: rnd() * TAU, cx: LAKE.x + rr(-8, 8), cz: LAKE.z + rr(-6, 6) }; });
+  const flock = Array.from({ length: 7 }, () => { const b = birdMesh(0x1b1820, .35); scene.add(asleep(b.g)); b.g.visible = false; return { ...b, off: new THREE.Vector3(rr(-6, 6), rr(-2, 2), rr(-6, 6)), ph: rnd() * TAU }; });
+  const geese = Array.from({ length: 9 }, (_, i) => { const b = birdMesh(0x3a3632, .9); scene.add(asleep(b.g)); b.g.visible = false; const k = Math.ceil(i / 2) * (i % 2 ? 1 : -1); return { ...b, off: new THREE.Vector3(k * 2.6, 0, -Math.abs(k) * 2.4), ph: i * .7 }; });
   const sky = { flock: { on: false, p: new THREE.Vector3(), v: new THREE.Vector3(), t: 0 }, geese: { on: false, p: new THREE.Vector3(), v: new THREE.Vector3(), t: 0 }, nextFlock: 20, nextGeese: 40 };
   const tmp = new THREE.Vector3();
 
@@ -196,6 +209,11 @@ export function buildLife(scene: THREE.Scene) {
 
   return {
     cranes, deer, turtle,
+    /** whoever of them stands on the ground, for their shadows */
+    standing(out: { x: number; y: number; z: number; h: number; w: number }[]) {
+      for (const d of deer) out.push({ x: d.root.position.x, y: d.root.position.y, z: d.root.position.z, h: 1.15, w: 1.15 });
+      for (const c of cranes) if (c.h < .2) out.push({ x: c.root.position.x, y: c.root.position.y + .1, z: c.root.position.z, h: 1.35, w: .7 });
+    },
     /** returns 'crane-fly' / 'deer-run' when something bolts */
     update(dt: number, t: number, pp: THREE.Vector3, running: boolean, night: number, birdsOk: boolean, season: string) {
       const ev: string[] = [];
@@ -224,6 +242,9 @@ export function buildLife(scene: THREE.Scene) {
         d.neck.rotation.x = d.graze * 1.5 - .1;
         d.head.rotation.y = d.s.calm > 0 ? Math.sin(t * 1.5) * .1 : 0;
       }
+      // too far off to be told from a tuft of grass
+      for (const a of [...cranes, ...deer]) a.root.visible = Math.hypot(a.s.at.x - pp.x, a.s.at.z - pp.z) < 105;
+      turtle.root.visible = Math.hypot(SPOT.turtle.x - pp.x, SPOT.turtle.z - pp.z) < 90; for (const c of carp) c.g.visible = turtle.root.visible;
       turtle.head.position.z = (CUTE ? .48 : .55) + Math.sin(t * .3) * .08;
       for (const c of carp) {
         c.a += c.sp * dt * (1 + .5 * Math.sin(t * .2 + c.ph)); const r = c.r * (1 + .2 * Math.sin(t * .13 + c.ph));

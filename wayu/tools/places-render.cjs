@@ -14,6 +14,8 @@ const P = {
   falls: ['spring', 9, 'clear', '폭포 정자', 11, null, [5.5, 2.6, 1.8, 2]], pine: ['winter', 11, 'snow', '천년송', 7, null, [6, 2.2, 1.8, 2.2]],
   hill: ['spring', 14, 'rain', '언덕 정자', 11, null, [5.5, 2.4, -1.8, 1.9]], field: ['summer', 12, 'clear', 'field', 6, null, [5.5, 2.4, 1.6, 1.1]],
   east: ['summer', 6.5, 'clear', '동쪽 벼랑 정자', 10, null, [5.5, 2.4, 1.8, 1.7]],
+  silver: ['autumn', 16.3, 'clear', '억새 정자', 24, .25, [5.5, 2.4, 1.8, 2]], tea: ['spring', 9, 'clear', '차밭 정자', 26, 1.2, [6, 3, -1.8, 1.9]],
+  mirror: ['spring', 9.5, 'clear', [186, -92], 31, -1.2, [5, 2.6, 1.8, 1.2]], towers: ['autumn', 17.2, 'clear', [118, -182], 13, null, [5.5, 2.4, -1.8, 1.2]], moon: ['summer', 20, 'clear', '달맞이 정자', 12, .9, [5.5, 2.4, 1.8, 2]],
   spring: 2, summer: 9, autumn: 8, winter: 11,   // the 쉼 유형 that stands for the season
 };
 (async () => {
@@ -27,7 +29,7 @@ const P = {
       const w = __wayu, W = w.walker, T = await import('/src/terrain.ts'); w.setFlow(0); document.getElementById('startBtn').click();
       if (Array.isArray(P)) {
         const [season, hour, weather, on, far, bear, cam] = P; w.setSeason(season); w.setWeather(weather); w.setHour(hour);
-        const at = on === 'bridge' ? { x: T.rx(T.BRIDGE.z), z: T.BRIDGE.z } : on === 'ferry' ? T.LAKE : on === 'hut' ? T.HUT : on === 'grove' ? T.GROVE : on === 'field' ? T.FIELD : w.pavs.find(q => q.name === on) || w.PLACES.find(q => q.name === on);
+        const at = Array.isArray(on) ? { x: on[0], z: on[1] } : on === 'bridge' ? { x: T.rx(T.BRIDGE.z), z: T.BRIDGE.z } : on === 'ferry' ? T.LAKE : on === 'hut' ? T.HUT : on === 'grove' ? T.GROVE : on === 'field' ? T.FIELD : w.pavs.find(q => q.name === on) || w.PLACES.find(q => q.name === on);
         const bt = T.SPOT.boat, a = on === 'ferry' ? Math.atan2(bt.x - 3 - at.x, bt.z - 3 - at.z) : bear ?? Math.atan2(-at.x, 10 - at.z), x0 = on === 'ferry' ? bt.x - 3 : at.x + Math.sin(a) * far, z0 = on === 'ferry' ? bt.z - 3 : at.z + Math.cos(a) * far;
         // the nearest dry ground to there
         let x = x0, z = z0; for (let i = 0; i < 400; i++) { const r = Math.floor(i / 16) * .4, k = i % 16 / 16 * Math.PI * 2; x = x0 + Math.sin(k) * r; z = z0 + Math.cos(k) * r; if (T.walkable(x, z) && W.free(x, z) && w.floorY(x, z) > T.WATER_Y + .25) break; }

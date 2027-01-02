@@ -30,14 +30,17 @@ export function buildPost(renderer: THREE.WebGLRenderer, samples = 4) {
         float d = lin(uv), sky = step(uFar * .4, d), farK = smoothstep(25., 210., d) * (1. - sky);
         // ---- the line
         float pres = .7 + .6 * smoothstep(.3, .7, slow.b), R = S * mix(1.7, 1., smoothstep(8., 60., d)) * pres, sum = 0., nd = d, both = 0.; vec2 no = vec2(0.);
-        for (int i = 0; i < 8; i++) {
+        // nothing far off is outlined: where neither this spot nor any beside it is near (the sky, the far hills: half the
+        // picture) there is no line to look for
+        vec2 q1 = px * R * .72, q2 = vec2(q1.x, -q1.y); float line = 0.;
+        if (min(min(d, lin(uv + q1)), min(min(lin(uv - q1), lin(uv + q2)), lin(uv - q2))) < 75.) { for (int i = 0; i < 8; i++) {
           float a = float(i) * .7854 + .39; vec2 o = vec2(cos(a), sin(a)) * px;
           float dn = lin(uv + o * R), d2 = lin(uv - o * R * 2.5), d3 = lin(uv + o * R * 2.5);
           float h = smoothstep(.025, .11, (d - dn) / max(dn, .5)); sum += h; if (dn < nd) { nd = dn; no = o * R; }
           both += smoothstep(.02, .1, (d - d2) / max(d2, .5)) * smoothstep(.02, .1, (d - d3) / max(d3, .5));
         }
         // gaps between stalks and leaves are not drawn round: only an edge with open space on its other side is
-        float line = smoothstep(.06, .5, sum / 8.) * (1. - smoothstep(.5, 2.5, both)) * (1. - smoothstep(14., 75., nd));
+        line = smoothstep(.06, .5, sum / 8.) * (1. - smoothstep(.5, 2.5, both)) * (1. - smoothstep(14., 75., nd)); }
         // ---- the colour
         vec3 c = toS(texture2D(tCol, uv).rgb);
         vec3 soft = toS((texture2D(tCol, uv + vec2(2.5, 1.) * px * S).rgb + texture2D(tCol, uv - vec2(1., 2.5) * px * S).rgb + texture2D(tCol, uv + vec2(-2.5, 2.) * px * S).rgb) / 3.);

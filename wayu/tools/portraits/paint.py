@@ -25,6 +25,16 @@ def noise(h, w, cell, seed, octaves=4, sx=1.0, sy=1.0):
 step = lambda a, b, x: (lambda t: t * t * (3 - 2 * t))(np.clip((x - a) / (b - a), 0, 1))
 
 
+def shade(al, bot, cx, rx, k, h, w, seed):
+    """the shadow on the ground. The light comes from the left and a little from the front, so the figure lies down to the
+    right and back: dark and close where it sits, paler and softer the farther it reaches; its edge bleeds like ink"""
+    yy, xx = np.mgrid[0:h, 0:w].astype('f4'); base = bot - .045 * h; n = noise(h, w, 60 * k, seed + 6, 4) - .5; yy2 = yy + n * 26 * k; xx2 = xx + (noise(h, w, 50 * k, seed + 7, 4) - .5) * 30 * k
+    up = np.clip((base + .030 * h - yy2) / (.125 * h), 0, 1); sx = np.clip(xx2 - up * .34 * h, 0, w - 1).astype(int); sy = np.clip(base - up * .74 * h, 0, h - 1).astype(int)
+    lie = al[sy, sx] * (yy2 < base + .030 * h) * (yy2 > base - .11 * h); near, far = blur(lie.astype('f4'), 5 * k), blur(lie.astype('f4'), 16 * k); s = (near * (1 - up) + far * up) * (.68 - .50 * up)
+    sit = np.exp(-(np.abs((xx2 - cx - .02 * w) / (rx * 1.04)) ** 5 + ((yy2 - base - .002 * h) / (.034 * h)) ** 2)) * .66
+    out = np.clip(1 - (1 - s) * (1 - sit), 0, 1) * (.86 + .5 * n); edge = np.minimum(np.minimum(xx, w - 1 - xx) / (.07 * w), (h - 1 - yy) / (.03 * h)); return np.clip(out, 0, 1) * np.clip(edge, 0, 1)
+
+
 def paint(src, pas, seed=1, ground=True, robe=None):
     im = np.asarray(Image.open(src).convert('RGBA'), 'f4') / 255; rgb, al = im[..., :3], im[..., 3]; P = np.load(pas).astype('f4'); h, w = al.shape; k = h / 1080
     # the surface: normals and distance, with the empty paper far behind
@@ -49,7 +59,8 @@ def paint(src, pas, seed=1, ground=True, robe=None):
         yy, xx = np.mgrid[0:h, 0:w].astype('f4'); rows = np.where((al > .5).any(1))[0]; bot = rows.max(); cols = np.where((al[int(bot - .16 * h):bot] > .5).any(0))[0]; x0, x1 = cols.min(), cols.max(); cx, rx = (x0 + x1) / 2, (x1 - x0) / 2
         dry = noise(h, w, 20 * k, seed + 3, 4, 3.2, .8); t = step(bot - .070 * h, bot + .012 * h, yy + (noise(h, w, 120 * k, seed + 4, 3) - .5) * 46 * k); a *= 1 - np.clip(t * 1.15 * step(.30, .62, dry + t * .30 - .10), 0, 1) * (only if robe else 1)
         m = np.exp(-(((xx - cx) / (rx * 1.02)) ** 4 + ((yy - bot + .050 * h) / (.056 * h)) ** 2)); wash = np.clip(m * (.25 + .55 * noise(h, w, 90 * k, seed + 5, 5)) * (.55 + .7 * step(.35, .6, dry)), 0, 1) * .42
-        na = a + wash * (1 - a); c = (c * a[..., None] + np.array([.22, .22, .27], 'f4') * (wash * (1 - a))[..., None]) / np.maximum(na, 1e-4)[..., None]; a = na
+        under = np.maximum(wash, shade(al, bot, cx, rx, k, h, w, seed))
+        na = a + under * (1 - a); c = (c * a[..., None] + np.array([.17, .17, .22], 'f4') * (under * (1 - a))[..., None]) / np.maximum(na, 1e-4)[..., None]; a = na
     return Image.fromarray((np.dstack([np.clip(c, 0, 1), np.clip(a, 0, 1)]) * 255).round().astype('u1'), 'RGBA')
 
 

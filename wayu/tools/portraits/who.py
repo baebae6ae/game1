@@ -4,6 +4,7 @@ import sys, time
 from body import *
 from head import *
 import props as P
+import base
 
 LAP = ((.13, -.62, .78), (-.13, -.62, .78))          # hands folded before the belt
 WHITE, GREY = '#f1ede6', '#c9c5c0'
@@ -91,9 +92,10 @@ def nobody():     # whoever opens the letter: not painted yet
 
 WHO = [nagne, eunja, hallyang, siin, seonbi, iyagi, juin, seosaeng, yuram, eobu, mong, gosu, nobody]
 TURN = {3: .16, 9: .12}
+SILK = {2, 4, 6, 11}     # the rest wear ramie
 
 if __name__ == '__main__':
-    n, out, w = int(sys.argv[1]), sys.argv[2], int(sys.argv[3]) if len(sys.argv) > 3 else 900; t = time.time(); reset(); WHO[n]()
+    n, out, w = int(sys.argv[1]), sys.argv[2], int(sys.argv[3]) if len(sys.argv) > 3 else 900; t = time.time(); reset(); base.WEAVE = 'silk' if n in SILK else 'ramie'; WHO[n]()
     stage(w, w * 6 // 5, 24 if w < 700 else 56, look=(0, 0, 1.22), turn=TURN.get(n, -.20), exposure=-.05); shot(f'{out}/{n}.png'); passes(f'{out}/{n}p.png'); robe_only(f'{out}/{n}r.png')
     from paint import paint
     paint(f'{out}/{n}.png', f'{out}/{n}p.npy', n + 1, robe=f'{out}/{n}r.png').save(f'{out}/{n}-ink.png'); print('done', n, round(time.time() - t), flush=True)

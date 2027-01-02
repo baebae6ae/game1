@@ -191,6 +191,30 @@ export function shrubArt(seed: number, season: Season) {
   return c;
 }
 
+/** 억새: tall silver grass. Silver-white plumes in autumn, pale ones in the other seasons */
+export function silverArt(seed: number, season: Season) {
+  const [c, g] = canvas(192, 192); srand(seed); g.lineCap = 'round'; const wind = 16;
+  const blade = { spring: ['#86a36f', '#a8bf86', '#c3d09a'], summer: ['#6b8f66', '#8bab78', '#aac28c'], autumn: ['#b08a55', '#c9a66c', '#dcc08c'], winter: ['#b3a68a', '#c7bb9f', '#d8cfb8'] }[season], plume = { spring: ['#d9d2b4', '#ebe5cc'], summer: ['#cfae9c', '#e6cdb8'], autumn: ['#f4efe4', '#fffdf6'], winter: ['#e2d9c4', '#f1ebdc'] }[season];
+  for (let i = 0; i < 46; i++) { const x = 96 + (rnd() + rnd() - 1) * 70, h = 50 + rnd() * 70, b = (x - 96) * .35 + wind * .6 + rr(-16, 16), w = 1.5 + rnd() * 1.6; g.fillStyle = blade[Math.floor(rnd() * 3)]; g.beginPath(); g.moveTo(x - w, 192); g.quadraticCurveTo(x + b * .2 - w * .6, 192 - h * .7, x + b, 192 - h); g.quadraticCurveTo(x + b * .2 + w * .6, 192 - h * .62, x + w, 192); g.fill(); }
+  const n = season === 'spring' ? 4 : season === 'summer' ? 6 : 10;
+  for (let i = 0; i < n; i++) {
+    const x = 96 + (i / (n - 1) - .5) * 104 + rr(-8, 8), h = 128 + rnd() * 34, tx = x + (x - 96) * .22 + wind, ty = 192 - h; g.strokeStyle = blade[1]; g.lineWidth = 2; g.beginPath(); g.moveTo(96 + (x - 96) * .55, 192); g.quadraticCurveTo(x, 192 - h * .5, tx, ty + 18); g.stroke();
+    for (let k = 0; k < 30; k++) { const q = k / 30, px = tx + q * q * 22, py = ty + 22 - q * 34 + q * q * 12, l = (1 - Math.abs(q - .4)) * 11 + 3; g.strokeStyle = plume[k % 2]; g.lineWidth = 2.1; g.beginPath(); g.moveTo(px, py); g.lineTo(px + (k % 3 - .6) * l * .55 + 3, py + l * .9); g.stroke(); }
+  }
+  return c;
+}
+/** a length of clipped tea hedge: new leaves in spring, small white flowers in autumn, snow in winter */
+export function teaArt(seed: number, season: Season) {
+  const [c, g] = canvas(256, 144); srand(seed); const dark = season === 'winter' ? ['#3d5a45', '#4a6a50'] : ['#3f6b47', '#4d7d50'], mid = ['#5f9158', '#6fa263'], tip = { spring: '#b9d77c', summer: '#8fbb68', autumn: '#8aa85e', winter: '#7d9a72' }[season];
+  const top = (x: number) => 40 + 46 * Math.pow(Math.abs((x - 128) / 128), 3.2) + 3 * Math.sin(x * .09);
+  const leaf = (x: number, y: number, col: string) => { g.fillStyle = col; g.beginPath(); g.ellipse(x, y, 5 + rnd() * 4, 2.6 + rnd() * 1.8, rr(-.9, .9), 0, TAU); g.fill(); };
+  g.fillStyle = dark[0]; g.beginPath(); g.moveTo(10, 144); for (let x = 10; x <= 246; x += 6) g.lineTo(x, top(x) + 4); g.lineTo(246, 144); g.fill();
+  for (let i = 0; i < 520; i++) { const x = 8 + rnd() * 240, t = rnd(), y = top(x) + t * (140 - top(x)); leaf(x, y, t < .16 ? (rnd() < .6 ? tip : mid[1]) : t < .5 ? mid[i % 2] : dark[i % 2]); }
+  if (season === 'autumn') for (let i = 0; i < 9; i++) { const x = 30 + rnd() * 196, y = top(x) + 12 + rnd() * 40; g.fillStyle = '#fbf8ee'; for (let k = 0; k < 5; k++) { const a = k / 5 * TAU; g.beginPath(); g.arc(x + Math.cos(a) * 3.6, y + Math.sin(a) * 3.2, 3.1, 0, TAU); g.fill(); } g.fillStyle = '#e6b93e'; g.beginPath(); g.arc(x, y, 2.2, 0, TAU); g.fill(); }
+  if (season === 'winter') { g.fillStyle = 'rgba(250,250,248,.95)'; g.beginPath(); g.moveTo(16, 92); for (let x = 16; x <= 240; x += 6) g.lineTo(x, top(x) - 2); for (let x = 240; x >= 16; x -= 12) g.lineTo(x, top(x) + 12 + 7 * Math.sin(x * .13)); g.fill(); }
+  return c;
+}
+
 // ------------------------------------------------------------ particle sprites
 export function petalArt() { const [c, g] = canvas(64, 64); g.fillStyle = '#f4c6cf'; g.beginPath(); g.ellipse(32, 32, 22, 13, .4, 0, TAU); g.fill(); g.fillStyle = '#e79aab'; g.beginPath(); g.ellipse(26, 30, 7, 4, .4, 0, TAU); g.fill(); return c; }
 export function leafArt() {
